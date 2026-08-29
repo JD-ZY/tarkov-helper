@@ -15,8 +15,10 @@ public class MapNameResolverTests
     [InlineData("Lighthouse", "lighthouse")]
     [InlineData("TarkovStreets", "streets-of-tarkov")]
     [InlineData("laboratory", "the-lab")]
+    [InlineData("laboratory_dark", "the-lab")]
     [InlineData("Sandbox", "ground-zero")]
     [InlineData("Sandbox_high", "ground-zero")]
+    [InlineData("Sandbox_start", "ground-zero")]
     [InlineData("Labyrinth", "the-labyrinth")]
     public void ResolvesKnownNameIds(string nameId, string expectedNormalizedName)
     {

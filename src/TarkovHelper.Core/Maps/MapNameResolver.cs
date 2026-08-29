@@ -20,8 +20,17 @@ public static class MapNameResolver
         ["Lighthouse"] = "lighthouse",
         ["TarkovStreets"] = "streets-of-tarkov",
         ["laboratory"] = "the-lab",
+        // Verified against tarkov.dev's /maps data (nameId field): Lab's
+        // blackout variant and Ground Zero's tutorial variant are real
+        // distinct Location: values EFT can log, just like factory4_night
+        // and Sandbox_high above - without an entry here, MapLoaded's
+        // normalizedName would be null for these two raid variants and the
+        // map window would simply never update for them at all (see
+        // MainWindow's MapLoaded handler's null guard).
+        ["laboratory_dark"] = "the-lab",
         ["Sandbox"] = "ground-zero",
         ["Sandbox_high"] = "ground-zero",
+        ["Sandbox_start"] = "ground-zero",
         ["Labyrinth"] = "the-labyrinth",
     };
 

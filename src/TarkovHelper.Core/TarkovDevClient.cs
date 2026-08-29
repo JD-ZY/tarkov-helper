@@ -150,6 +150,34 @@ public class TarkovDevClient
         }
     }
 
+    // Ground Zero and Factory each have extra tarkov.dev map entries beyond
+    // their one calibrated/displayable map - Ground Zero by player-level
+    // bracket (ground-zero-21/ground-zero-tutorial) and Factory by time of
+    // day (night-factory) - but maps.json (the map-image/calibration data;
+    // see MapDataRepository) and MapNameResolver both only know the single
+    // base name ("ground-zero"/"factory"). Left unaliased, every objective
+    // zone tagged with one of these variant names would silently never
+    // match the map actually on screen and never render a marker - not
+    // hypothetical, this is the same real-user-reported gap
+    // JsonTarkovDevClient.NormalizedNameAliases fixes for the JSON-fallback
+    // path; TarkovDevClient (the GraphQL primary path, tried first) needs
+    // the identical fix since it parses normalizedName independently.
+    private static readonly Dictionary<string, string> NormalizedNameAliases = new(StringComparer.Ordinal)
+    {
+        ["ground-zero-21"] = "ground-zero",
+        ["ground-zero-tutorial"] = "ground-zero",
+        ["night-factory"] = "factory",
+        // No objective currently ships a precise zone/possibleLocations on
+        // this variant (only the map-wide "maps" list, which produces no
+        // marker either way - verified against live data), but aliasing it
+        // now costs nothing and avoids silently reintroducing this same bug
+        // class if tarkov.dev ever adds precise Lab-dark positions.
+        ["the-lab-dark"] = "the-lab",
+    };
+
+    private static string? NormalizeMapName(string? normalizedName) =>
+        normalizedName is null ? null : NormalizedNameAliases.GetValueOrDefault(normalizedName, normalizedName);
+
     private static List<ObjectiveZone> ParseZones(JsonElement rawObjective)
     {
         var zones = new List<ObjectiveZone>();
@@ -158,8 +186,8 @@ public class TarkovDevClient
         {
             foreach (var zone in zonesElement.EnumerateArray())
             {
-                var mapName = zone.TryGetProperty("map", out var mapEl) && mapEl.ValueKind == JsonValueKind.Object
-                    && mapEl.TryGetProperty("normalizedName", out var nameEl) ? nameEl.GetString() : null;
+                var mapName = NormalizeMapName(zone.TryGetProperty("map", out var mapEl) && mapEl.ValueKind == JsonValueKind.Object
+                    && mapEl.TryGetProperty("normalizedName", out var nameEl) ? nameEl.GetString() : null);
 
                 if (mapName is null || !zone.TryGetProperty("position", out var posEl) || posEl.ValueKind != JsonValueKind.Object)
                 {
@@ -179,8 +207,8 @@ public class TarkovDevClient
         {
             foreach (var location in locationsElement.EnumerateArray())
             {
-                var mapName = location.TryGetProperty("map", out var mapEl) && mapEl.ValueKind == JsonValueKind.Object
-                    && mapEl.TryGetProperty("normalizedName", out var nameEl) ? nameEl.GetString() : null;
+                var mapName = NormalizeMapName(location.TryGetProperty("map", out var mapEl) && mapEl.ValueKind == JsonValueKind.Object
+                    && mapEl.TryGetProperty("normalizedName", out var nameEl) ? nameEl.GetString() : null);
 
                 if (mapName is null || !location.TryGetProperty("positions", out var positionsEl) || positionsEl.ValueKind != JsonValueKind.Array)
                 {

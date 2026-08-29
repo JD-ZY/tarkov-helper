@@ -354,6 +354,12 @@ public class JsonTarkovDevClient
         ["ground-zero-21"] = "ground-zero",
         ["ground-zero-tutorial"] = "ground-zero",
         ["night-factory"] = "factory",
+        // No objective currently ships a precise zone/possibleLocations on
+        // this variant (only the map-wide "maps" list, which produces no
+        // marker either way - verified against live data), but aliasing it
+        // now costs nothing and avoids silently reintroducing this same bug
+        // class if tarkov.dev ever adds precise Lab-dark positions.
+        ["the-lab-dark"] = "the-lab",
     };
 
     // Objective zones reference maps by raw internal ID (e.g.

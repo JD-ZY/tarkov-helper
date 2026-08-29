@@ -27,7 +27,18 @@ public class QuestRepository
     // System.Text.Json silently dropped the real per-task map ID from the
     // raw JSON) - every task showed "Any map" in the quest grid regardless
     // of its real map. Bumping forces a refetch now that Map is parsed.
-    private const int CacheSchemaVersion = 4;
+    // v5: TarkovDevClient (the GraphQL primary path) never aliased
+    // "night-factory"/"ground-zero-21"/"ground-zero-tutorial" zone map
+    // names to their base map ("factory"/"ground-zero") the way
+    // JsonTarkovDevClient already did - 31 real quests' objective zones on
+    // those variant maps were cached with the unaliased name and silently
+    // never matched ObjectiveMarkerFactory's map filter, so their markers
+    // never rendered. Bumping forces a refetch now that both clients alias
+    // consistently (see TarkovDevClient.NormalizedNameAliases) - a schema
+    // bump is the only way to fix this for players whose cache predates
+    // the fix, since the cached zone data itself is what's wrong, not just
+    // the parsing code.
+    private const int CacheSchemaVersion = 5;
 
     private readonly TarkovDevClient _client;
     private readonly JsonTarkovDevClient _fallbackClient;
