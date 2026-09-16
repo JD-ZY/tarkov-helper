@@ -57,6 +57,20 @@ public partial class MapWindow : Window
     // picture on every subsequent frame).
     private SKSvg? _currentMapSvg;
     private SKPicture? _currentMapPicture;
+
+    // The Lab/The Labyrinth/Icebreaker have no single SVG in tarkov-dev's
+    // data (see MapCalibration.TilePath) - their ground layer is instead a
+    // Leaflet tile pyramid, stitched into one bitmap here and drawn/placed
+    // exactly like _currentMapPicture (same downstream Pois/Extracts/
+    // ObjectiveMarkers/player-position drawing code, which only cares about
+    // "pixel width/height of the rendered map image" - see OnPaintSurface).
+    // Mutually exclusive with _currentMapPicture: exactly one is non-null
+    // after a successful SetCurrentMapAsync, per calibration.SvgPath vs
+    // calibration.TilePath.
+    private SKBitmap? _currentTileBitmap;
+    private TileGrid _currentTileGrid;
+
+    private readonly string _appDataFolder;
     private PlayerPosition? _lastPosition;
 
     // Guards against a real race introduced once the map window could be
@@ -77,11 +91,13 @@ public partial class MapWindow : Window
     public MapWindow(string appDataFolder)
     {
         InitializeComponent();
+        _appDataFolder = appDataFolder;
         _mapDataRepository = new MapDataRepository(null, appDataFolder);
         Loaded += async (_, _) => await LoadCalibrationsAsync();
         Loaded += async (_, _) => await LoadExtractsAsync();
         Loaded += async (_, _) => await LoadLootContainersAsync();
         Closed += (_, _) => _currentMapSvg?.Dispose();
+        Closed += (_, _) => _currentTileBitmap?.Dispose();
     }
 
     private async Task LoadCalibrationsAsync()
@@ -274,6 +290,8 @@ public partial class MapWindow : Window
         _currentMapPicture = null;
         var previousSvg = _currentMapSvg;
         _currentMapSvg = null;
+        var previousTileBitmap = _currentTileBitmap;
+        _currentTileBitmap = null;
         MapStatusText.Text = $"Loading map image for {normalizedName}...";
 
         if (calibration.SvgPath is not null)
@@ -310,13 +328,150 @@ public partial class MapWindow : Window
                 MapStatusText.Text = $"Failed to load map image: {ex.Message}";
             }
         }
+        else if (calibration.TilePath is not null)
+        {
+            try
+            {
+                var (bitmap, grid) = await LoadTileMapAsync(calibration, requestGeneration);
 
-        // Safe to dispose only now that the new picture (if any) is fully
-        // loaded and assigned - the old one is no longer referenced by
-        // OnPaintSurface once _currentMapPicture has been reassigned above.
+                if (requestGeneration != _mapRequestGeneration)
+                {
+                    bitmap?.Dispose();
+                    return;
+                }
+
+                _currentTileBitmap = bitmap;
+                _currentTileGrid = grid;
+                MapStatusText.Text = bitmap is not null
+                    ? $"Map: {normalizedName}"
+                    : $"Failed to load map image for {normalizedName}: no tiles loaded";
+            }
+            catch (Exception ex)
+            {
+                if (requestGeneration != _mapRequestGeneration)
+                {
+                    return;
+                }
+
+                MapStatusText.Text = $"Failed to load map image: {ex.Message}";
+            }
+        }
+        else
+        {
+            // Neither SvgPath nor TilePath - tarkov.dev's own calibration
+            // data has no image source at all for this map. Previously
+            // this left MapStatusText stuck on "Loading map image..."
+            // forever (nothing further ever ran to change it), which read
+            // as a hang rather than what it actually was: there was never
+            // anything to load.
+            MapStatusText.Text = $"No map image available for {normalizedName}";
+        }
+
+        // Safe to dispose only now that the new picture/bitmap (if any) is
+        // fully loaded and assigned - the old one is no longer referenced
+        // by OnPaintSurface once the corresponding field has been
+        // reassigned above.
         previousSvg?.Dispose();
+        previousTileBitmap?.Dispose();
 
         MapCanvas.InvalidateVisual();
+    }
+
+    // Fetches every tile covering calibration.Bounds at a zoom level
+    // TileGridCalculator picks (see its remarks - a compromise between
+    // legibility and request count), then stitches them into one bitmap.
+    // Returns (null, default) rather than throwing if every single tile
+    // request fails, so a transient/partial outage degrades to "no image"
+    // instead of only ever surfacing the last tile's specific error.
+    private async Task<(SKBitmap? Bitmap, TileGrid Grid)> LoadTileMapAsync(MapCalibration calibration, int requestGeneration)
+    {
+        var zoom = TileGridCalculator.SelectZoom(calibration);
+        var grid = TileGridCalculator.ComputeGrid(calibration, zoom);
+        var tileSize = calibration.TileSize > 0 ? calibration.TileSize : 256;
+
+        var bitmap = new SKBitmap(grid.TileCountX * tileSize, grid.TileCountY * tileSize);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Transparent);
+
+        var anyTileLoaded = false;
+
+        for (var tileY = grid.MinTileY; tileY <= grid.MaxTileY; tileY++)
+        {
+            for (var tileX = grid.MinTileX; tileX <= grid.MaxTileX; tileX++)
+            {
+                if (requestGeneration != _mapRequestGeneration)
+                {
+                    bitmap.Dispose();
+                    return (null, default);
+                }
+
+                var tileBytes = await LoadTileBytesAsync(calibration, zoom, tileX, tileY);
+                if (tileBytes is null)
+                {
+                    // A missing tile (e.g. pure void/out-of-bounds area many
+                    // maps' rectangular bounds include, like Lab's corners)
+                    // just leaves that cell transparent - not a failure of
+                    // the whole map.
+                    continue;
+                }
+
+                using var tileBitmap = SKBitmap.Decode(tileBytes);
+                if (tileBitmap is null)
+                {
+                    continue;
+                }
+
+                var destX = (tileX - grid.MinTileX) * tileSize;
+                var destY = (tileY - grid.MinTileY) * tileSize;
+                canvas.DrawBitmap(tileBitmap, destX, destY);
+                anyTileLoaded = true;
+            }
+        }
+
+        return anyTileLoaded ? (bitmap, grid) : (null, default);
+    }
+
+    // Tiles are cached to disk (per map/zoom/x/y) since a single map can be
+    // 50-300+ tile requests (The Lab's default zoom alone is ~8x6) and the
+    // underlying images never change once published - refetching on every
+    // "Open map" click would be needless bandwidth and a slower open every
+    // single time, not just the first.
+    private async Task<byte[]?> LoadTileBytesAsync(MapCalibration calibration, int zoom, int tileX, int tileY)
+    {
+        var tileUrl = calibration.TilePath!
+            .Replace("{z}", zoom.ToString())
+            .Replace("{x}", tileX.ToString())
+            .Replace("{y}", tileY.ToString());
+
+        var cacheDir = Path.Combine(_appDataFolder, "map-tiles", calibration.NormalizedName, zoom.ToString());
+        var cachePath = Path.Combine(cacheDir, $"{tileX}_{tileY}.png");
+
+        if (File.Exists(cachePath))
+        {
+            return await File.ReadAllBytesAsync(cachePath);
+        }
+
+        try
+        {
+            using var response = await _http.GetAsync(tileUrl);
+            if (!response.IsSuccessStatusCode)
+            {
+                // A 404 here is a normal, expected gap (see LoadTileMapAsync's
+                // caller - many maps' rectangular tile grid extends past
+                // where any tile image actually exists), not an error worth
+                // surfacing to the user.
+                return null;
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync();
+            Directory.CreateDirectory(cacheDir);
+            await File.WriteAllBytesAsync(cachePath, bytes);
+            return bytes;
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
     }
 
     public void UpdatePosition(PlayerPosition position)
@@ -341,42 +496,98 @@ public partial class MapWindow : Window
         var canvas = e.Surface.Canvas;
         canvas.Clear(new SKColor(0x11, 0x11, 0x11));
 
-        if (_currentMapPicture is null || _currentCalibration is null)
+        if (_currentCalibration is null)
         {
             return;
         }
 
-        var picture = _currentMapPicture;
-        var bounds = picture.CullRect;
-        if (bounds.Width <= 0 || bounds.Height <= 0)
-        {
-            return;
-        }
-
-        // Fit the map image to the canvas, preserving aspect ratio.
+        // imageWidth/imageHeight is "pixel size of calibration.Bounds'
+        // rectangle" - every DrawXxx below (and MapCoordinateTransform.
+        // WorldToSvgPixel, despite its SVG-specific name) only cares about
+        // that, not the specific image source, so the two branches below
+        // exist purely to get a picture/bitmap on screen at the right
+        // canvas offset - everything after is shared.
+        float imageWidth, imageHeight;
         var canvasWidth = e.Info.Width;
         var canvasHeight = e.Info.Height;
-        var scale = Math.Min(canvasWidth / bounds.Width, canvasHeight / bounds.Height);
-        var offsetX = (canvasWidth - bounds.Width * scale) / 2f;
-        var offsetY = (canvasHeight - bounds.Height * scale) / 2f;
 
-        canvas.Save();
-        canvas.Translate(offsetX, offsetY);
-        canvas.Scale(scale);
-        canvas.DrawPicture(picture);
-        canvas.Restore();
+        if (_currentMapPicture is { } picture)
+        {
+            var bounds = picture.CullRect;
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+            {
+                return;
+            }
 
-        DrawPois(canvas, _currentCalibration, bounds.Width, bounds.Height, scale, offsetX, offsetY);
+            imageWidth = bounds.Width;
+            imageHeight = bounds.Height;
+
+            var scale = Math.Min(canvasWidth / imageWidth, canvasHeight / imageHeight);
+            var offsetX = (canvasWidth - imageWidth * scale) / 2f;
+            var offsetY = (canvasHeight - imageHeight * scale) / 2f;
+
+            canvas.Save();
+            canvas.Translate(offsetX, offsetY);
+            canvas.Scale(scale);
+            canvas.DrawPicture(picture);
+            canvas.Restore();
+
+            DrawMapContents(canvas, imageWidth, imageHeight, scale, offsetX, offsetY);
+        }
+        else if (_currentTileBitmap is { } tileBitmap)
+        {
+            var grid = _currentTileGrid;
+            imageWidth = grid.PixelWidth;
+            imageHeight = grid.PixelHeight;
+            if (imageWidth <= 0 || imageHeight <= 0)
+            {
+                return;
+            }
+
+            var scale = Math.Min(canvasWidth / imageWidth, canvasHeight / imageHeight);
+            // The stitched bitmap's own (0,0) is the top-left of its FIRST
+            // tile, not of calibration.Bounds' rectangle - PixelOffsetX/Y is
+            // how far into the bitmap that rectangle actually starts (see
+            // TileGridCalculator), so the draw origin must be pulled back
+            // by that amount for the bounds rectangle (where every marker
+            // coordinate is anchored) to land at (offsetX, offsetY) like
+            // the SVG branch above.
+            var offsetX = (canvasWidth - imageWidth * scale) / 2f - grid.PixelOffsetX * scale;
+            var offsetY = (canvasHeight - imageHeight * scale) / 2f - grid.PixelOffsetY * scale;
+
+            canvas.Save();
+            canvas.Translate(offsetX, offsetY);
+            canvas.Scale(scale);
+            canvas.DrawBitmap(tileBitmap, 0, 0);
+            canvas.Restore();
+
+            // DrawXxx below expect (offsetX, offsetY) to be the canvas
+            // position of the bounds rectangle's own origin, not the
+            // stitched bitmap's - re-add the offset's own contribution
+            // back in for that rectangle specifically.
+            DrawMapContents(canvas, imageWidth, imageHeight, scale,
+                offsetX + grid.PixelOffsetX * scale, offsetY + grid.PixelOffsetY * scale);
+        }
+    }
+
+    private void DrawMapContents(SKCanvas canvas, float imageWidth, float imageHeight, float scale, float offsetX, float offsetY)
+    {
+        if (_currentCalibration is not { } calibration)
+        {
+            return;
+        }
+
+        DrawPois(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         if (ShowLootCheckBox.IsChecked == true)
         {
-            DrawLootContainers(canvas, _currentLootContainers, _currentCalibration, bounds.Width, bounds.Height, scale, offsetX, offsetY);
+            DrawLootContainers(canvas, _currentLootContainers, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         }
-        DrawExtracts(canvas, _currentExtracts, _currentCalibration, bounds.Width, bounds.Height, scale, offsetX, offsetY);
-        DrawObjectiveMarkers(canvas, _currentObjectiveMarkers, _currentCalibration, bounds.Width, bounds.Height, scale, offsetX, offsetY);
+        DrawExtracts(canvas, _currentExtracts, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+        DrawObjectiveMarkers(canvas, _currentObjectiveMarkers, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
 
         if (_lastPosition is { } position)
         {
-            DrawMarker(canvas, position, _currentCalibration, bounds.Width, bounds.Height, scale, offsetX, offsetY);
+            DrawMarker(canvas, position, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         }
     }
 

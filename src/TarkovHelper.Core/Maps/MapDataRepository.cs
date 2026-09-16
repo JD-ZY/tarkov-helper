@@ -62,6 +62,10 @@ public class MapDataRepository
                 Transform = interactive.Transform,
                 CoordinateRotationDegrees = interactive.CoordinateRotation ?? 0f,
                 SvgPath = interactive.SvgPath,
+                TilePath = interactive.TilePath,
+                TileSize = interactive.TileSize ?? 256,
+                MinZoom = interactive.MinZoom ?? 0,
+                MaxZoom = interactive.MaxZoom ?? 0,
                 // svgBounds overrides bounds for the base/ground layer only
                 // (verified: height layers always use plain bounds) - not
                 // modeled separately yet since no current map needs it for
@@ -74,6 +78,7 @@ public class MapDataRepository
                 {
                     Name = l.Name ?? string.Empty,
                     SvgLayer = l.SvgLayer,
+                    TilePath = l.TilePath,
                     Extents = (l.Extents ?? new List<MapExtentDto>())
                         .Where(e => e.Height is { Length: 2 })
                         .Select(e => new MapHeightExtent { MinHeight = e.Height![0], MaxHeight = e.Height[1] })
@@ -121,6 +126,18 @@ public class MapDataRepository
         [JsonPropertyName("svgPath")]
         public string? SvgPath { get; set; }
 
+        [JsonPropertyName("tilePath")]
+        public string? TilePath { get; set; }
+
+        [JsonPropertyName("tileSize")]
+        public int? TileSize { get; set; }
+
+        [JsonPropertyName("minZoom")]
+        public int? MinZoom { get; set; }
+
+        [JsonPropertyName("maxZoom")]
+        public int? MaxZoom { get; set; }
+
         [JsonPropertyName("heightRange")]
         public float[]? HeightRange { get; set; }
 
@@ -150,6 +167,9 @@ public class MapDataRepository
 
         [JsonPropertyName("svgLayer")]
         public string? SvgLayer { get; set; }
+
+        [JsonPropertyName("tilePath")]
+        public string? TilePath { get; set; }
 
         [JsonPropertyName("extents")]
         public List<MapExtentDto>? Extents { get; set; }
