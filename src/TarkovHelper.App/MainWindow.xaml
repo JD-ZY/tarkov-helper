@@ -63,7 +63,7 @@
              built-in search must be off, not on. -->
         <WrapPanel Grid.Row="2" Margin="0,0,0,10">
             <TextBlock Text="Look up an item:" VerticalAlignment="Center" Margin="0,0,5,0" />
-            <ComboBox x:Name="ItemSearchComboBox" Width="300" IsEditable="True" IsTextSearchEnabled="False"
+            <ComboBox x:Name="ItemSearchComboBox" Width="240" IsEditable="True" IsTextSearchEnabled="False"
                       StaysOpenOnEdit="True" TextBoxBase.TextChanged="OnItemSearchTextChanged"
                       SelectionChanged="OnItemSearchSelectionChanged"
                       DisplayMemberPath="Name" ToolTip="Type an item name, then pick it from the dropdown to see prices and whether to keep it" />
@@ -87,6 +87,9 @@
             </ComboBox>
             <Button x:Name="QuestScreenHotkeyButton" Content="Read quest screen: End" Margin="25,0,0,0" Click="OnChangeQuestScreenHotkeyClick"
                     ToolTip="In Tarkov, open a quest so its name and steps are showing, then press this key to tick off the steps you've done. Click here to change the key." />
+            <CheckBox x:Name="QuestPopupsCheckBox" Content="Tick steps during raids" Margin="15,0,0,0" VerticalAlignment="Center"
+                      Click="OnQuestPopupsChanged"
+                      ToolTip="Looks at the bottom right corner of Tarkov's screen once a second for its &quot;Subtask completed&quot; pop-ups. Only while Tarkov is the window in front." />
         </WrapPanel>
 
         <TabControl x:Name="MainTabControl" Grid.Row="3">

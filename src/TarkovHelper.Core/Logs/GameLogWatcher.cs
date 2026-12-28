@@ -87,6 +87,9 @@ public sealed class GameLogWatcher : IDisposable
     public event EventHandler? RaidStarting;
     public event EventHandler? RaidStarted;
     public event EventHandler<RaidExitedEventArgs>? RaidExited;
+
+    // Between GameStarted and the end of that raid.
+    private bool _isRaidActive;
     public event EventHandler<TaskStatusChangedEventArgs>? TaskStatusChanged;
     public event EventHandler<GameModeChangedEventArgs>? GameModeChanged;
 
@@ -159,6 +162,7 @@ public sealed class GameLogWatcher : IDisposable
             // to be treated as a genuine change and reported.
             LastReplayedGameMode = _currentGameMode;
             _currentGameMode = null;
+            _isRaidActive = false;
             _isReplaying = false;
         }
 
@@ -360,6 +364,10 @@ public sealed class GameLogWatcher : IDisposable
         // for a raid to actually start.
         if (message.Contains("application|Session mode: "))
         {
+            // Only logged in the menus, so a raid that was still going never
+            // got an ending - EFT crashed or was closed.
+            EndRaid();
+
             var mode = message.Contains("Session mode: Pve", StringComparison.Ordinal) ? GameMode.Pve
                 : message.Contains("Session mode: PvpSeason", StringComparison.Ordinal) ? GameMode.PvpSeason
                 : GameMode.Regular;
@@ -445,9 +453,31 @@ public sealed class GameLogWatcher : IDisposable
                 _mapLoadedFiredForPendingMap = true;
             }
 
+            _isRaidActive = true;
             if (!_isReplaying)
             {
                 RaidStarted?.Invoke(this, EventArgs.Empty);
+            }
+            return;
+        }
+
+        // The anti-cheat is shut down after every raid, whichever way it
+        // ended. The UserMatchOver notification is hardly ever logged any
+        // more: 8 of about 200 real raids had one, all of them had this.
+        if (message.Contains("application|BEClient exit successfully"))
+        {
+            EndRaid();
+        }
+    }
+
+    private void EndRaid()
+    {
+        if (_isRaidActive)
+        {
+            _isRaidActive = false;
+            if (!_isReplaying)
+            {
+                RaidExited?.Invoke(this, new RaidExitedEventArgs());
             }
         }
     }
@@ -463,6 +493,7 @@ public sealed class GameLogWatcher : IDisposable
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
+            _isRaidActive = false;
             RaidExited?.Invoke(this, new RaidExitedEventArgs
             {
                 Location = root.TryGetProperty("location", out var loc) ? loc.GetString() : null,

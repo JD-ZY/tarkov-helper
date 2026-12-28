@@ -133,12 +133,12 @@ public static class QuestScreenMatcher
     private static string WithoutIcon(string text) =>
         text.IndexOf(' ') is > 0 and <= 3 and var end ? text[(end + 1)..] : text;
 
-    private static string Normalize(string text) =>
+    internal static string Normalize(string text) =>
         string.Join(' ', Regex.Split(Regex.Replace(text.ToLowerInvariant(), @"['’‘`]", string.Empty), @"[^\p{L}\p{N}]+")
             .Where(w => w.Length > 0));
 
     // Doesn't bother working it out when it's bound to be over the limit.
-    private static int EditDistance(string a, string b, int limit)
+    internal static int EditDistance(string a, string b, int limit)
     {
         if (Math.Abs(a.Length - b.Length) > limit)
         {

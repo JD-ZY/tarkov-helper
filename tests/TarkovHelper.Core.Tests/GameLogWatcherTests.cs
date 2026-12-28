@@ -158,6 +158,28 @@ public class GameLogWatcherTests
         Assert.True(fired);
     }
 
+    // How raids really end in the logs now. The anti-cheat also exits when
+    // there was no raid.
+    [Theory]
+    [InlineData("BEClient exit successfully")]
+    [InlineData("Session mode: PvpSeason")] // EFT closed mid-raid and started again
+    public void RaidExited_FiresOncePerRaid(string endLine)
+    {
+        var watcher = new GameLogWatcher();
+        var exits = 0;
+        watcher.RaidExited += (_, _) => exits++;
+        void Log(string message) => watcher.ProcessChunk(TimestampPrefix + "application|" + message + "\n", isApplicationLog: true);
+
+        Log(endLine);
+        Assert.Equal(0, exits);
+
+        Log("GameStarted:87.4(11.34) real:105.65(12.01) diff:18.25");
+        Assert.Equal(0, exits);
+        Log(endLine);
+        Log(endLine);
+        Assert.Equal(1, exits);
+    }
+
     [Fact]
     public void UserMatchOverNotification_FiresRaidExitedWithLocationAndRaidId()
     {

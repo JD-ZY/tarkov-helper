@@ -87,6 +87,12 @@ public static class RaidPlanner
         return plan;
     }
 
+    // Unfinished steps that could be done in a raid on this map.
+    public static List<TaskObjective> StepsLeftOn(QuestTask task, string? mapNormalizedName) =>
+        StepsLeft(task)
+            .Where(o => mapNormalizedName is null || MapsFor(task, o) is var maps && (maps.Count == 0 || maps.Contains(mapNormalizedName)))
+            .ToList();
+
     private static IEnumerable<TaskObjective> StepsLeft(QuestTask task) =>
         task.Objectives.Where(o => !o.IsComplete && InRaidTypes.Contains(o.Type));
 

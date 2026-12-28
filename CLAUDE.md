@@ -102,6 +102,13 @@ Don't read game memory or network traffic for it. It comes from the player:
   is reported and left alone, because a step wrongly marked done vanishes from
   the map. A clear "not done" does untick a step.
 - Tick boxes in the quest's details panel.
+- Pop-ups at the bottom right of the game's screen, checked once a second
+  while Tarkov is the foreground window (`MainWindow.QuestPopups.cs`,
+  `QuestPopupTracker` in Core). "Task X is ready to be completed" means every
+  step is done. "Subtask completed: X" doesn't say which step, so it's only
+  used when just one is possible on that map; otherwise the player is asked to
+  press the key. "Find" steps count for that raid only and aren't saved, since
+  dying loses the item and the logs don't say whether the player survived.
 
 Saved per mode in `quest-steps*.json` as quest ID -> objective IDs (a few PvE
 objective IDs are shared between quests). The game lists steps in a different
@@ -115,6 +122,9 @@ screen, and neither was the quest view on a trader's page.
 EFT creates a new log folder every launch. `GameLogWatcher.Start` tails the
 newest one and rechecks every 5 seconds, so this app can be opened before EFT
 and survives EFT restarts.
+
+The end of a raid is `BEClient exit successfully` in application.log. The
+`UserMatchOver` notification is hardly ever logged any more.
 
 ## Self-update
 

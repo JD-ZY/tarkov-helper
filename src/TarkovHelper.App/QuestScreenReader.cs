@@ -5,7 +5,7 @@ using Tesseract;
 namespace TarkovHelper.App;
 
 // Reads the objective rows of the quest that's open on the game's quest
-// screen. Like ItemTooltipReader, it only ever looks at pixels on screen.
+// screen, and the pop-ups about quest progress in a raid. Like ItemTooltipReader, it only ever looks at pixels on screen.
 //
 // The rows are found by colour: each is a wide, flat bar, dark teal once the
 // step is done and dark grey until then. Measured on real 1920x1080 captures,
@@ -29,6 +29,40 @@ public sealed class QuestScreenReader : IDisposable
     public QuestScreenReader(string tessdataPath)
     {
         _engine = new TesseractEngine(tessdataPath, "eng", EngineMode.Default);
+    }
+
+    // The part of the screen ReadPopups needs: this fraction of its width and
+    // height, from the bottom right.
+    public const double PopupCorner = 0.4;
+
+    // The lines of text in the notification strips at the bottom right. Each
+    // one has a yellow icon at a fixed distance from the edge, so without one
+    // there there's nothing to read, which is nearly always.
+    public List<string> ReadPopups(Mat cornerBgr, int screenHeight)
+    {
+        var scale = screenHeight / 1080.0; // measured at 1920x1080
+        using var hsv = cornerBgr.CvtColor(ColorConversionCodes.BGR2HSV);
+        using var yellow = hsv.InRange(new Scalar(18, 130, 150), new Scalar(35, 255, 255));
+        using var joined = yellow.Dilate(Mat.Ones(3, 3, MatType.CV_8UC1));
+
+        var lines = new List<string>();
+        foreach (var contour in Cv2.FindContoursAsArray(joined, RetrievalModes.External, ContourApproximationModes.ApproxSimple))
+        {
+            var icon = Cv2.BoundingRect(contour);
+            var fromRight = (cornerBgr.Width - icon.X) / scale;
+            if (icon.Width < 10 * scale || icon.Width > 20 * scale || icon.Height < 10 * scale || icon.Height > 20 * scale ||
+                fromRight is < 480 or > 500)
+            {
+                continue;
+            }
+
+            var left = icon.Right + (int)(4 * scale);
+            var top = Math.Max(0, icon.Top + icon.Height / 2 - (int)(13 * scale));
+            var bottom = Math.Min(cornerBgr.Height, top + (int)(26 * scale));
+            lines.AddRange(ReadLines(cornerBgr, OpenCvSharp.Rect.FromLTRB(left, top, cornerBgr.Width, bottom), PageSegMode.SingleLine));
+        }
+
+        return lines;
     }
 
     // TextAbove is everything written above the first row, top to bottom,
@@ -112,8 +146,11 @@ public sealed class QuestScreenReader : IDisposable
         Cv2.BitwiseNot(large, inverted);
 
         using var pix = Pix.LoadFromMemory(inverted.ImEncode(".png"));
-        using var page = _engine.Process(pix, layout);
-        return page.GetText().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        lock (_engine) // pop-ups and the quest screen can be read at once
+        {
+            using var page = _engine.Process(pix, layout);
+            return page.GetText().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        }
     }
 
     public void Dispose() => _engine.Dispose();

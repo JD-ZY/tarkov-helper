@@ -71,6 +71,33 @@ public sealed class DxgiScreenCapture : IDisposable
         var width = Math.Min(regionWidth, display.Width);
         var height = Math.Min(regionHeight, display.Height);
 
+        return Capture(capture, left, top, width, height);
+    }
+
+    // The bottom right corner of the display showing the window, as a
+    // fraction of its size. Also says how tall the whole display is.
+    public (Mat? Corner, int ScreenHeight) CaptureBottomRight(IntPtr window, double fraction)
+    {
+        var (display, capture) = GetOrCreateCapture(Screen.FromHandle(window));
+        var width = (int)(display.Width * fraction);
+        var height = (int)(display.Height * fraction);
+        return (Capture(capture, display.Width - width, display.Height - height, width, height), display.Height);
+    }
+
+    // One at a time: the pop-up check runs in the background, item lookup and
+    // the quest screen on the UI thread.
+    private readonly object _captureLock = new();
+
+    private Mat? Capture(IScreenCapture capture, int left, int top, int width, int height)
+    {
+        lock (_captureLock)
+        {
+            return CaptureLocked(capture, left, top, width, height);
+        }
+    }
+
+    private static Mat? CaptureLocked(IScreenCapture capture, int left, int top, int width, int height)
+    {
         var zone = capture.RegisterCaptureZone(left, top, width, height);
 
         try
@@ -110,6 +137,14 @@ public sealed class DxgiScreenCapture : IDisposable
     }
 
     private (Display, IScreenCapture) GetOrCreateCapture(Screen screen)
+    {
+        lock (_captureLock)
+        {
+            return GetOrCreateCaptureLocked(screen);
+        }
+    }
+
+    private (Display, IScreenCapture) GetOrCreateCaptureLocked(Screen screen)
     {
         if (_capturesByDeviceName.TryGetValue(screen.DeviceName, out var existing))
         {

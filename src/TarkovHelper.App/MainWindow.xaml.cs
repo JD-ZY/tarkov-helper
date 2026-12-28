@@ -887,10 +887,16 @@ public partial class MainWindow : Window
             RaidStatusText.Text = "Raid starting...");
 
         _logWatcher.RaidStarted += (_, _) => Dispatcher.Invoke(() =>
-            RaidStatusText.Text = "In raid");
+        {
+            RaidStatusText.Text = "In raid";
+            _isInRaid = true;
+        });
 
-        _logWatcher.RaidExited += (_, e) => Dispatcher.Invoke(() =>
-            RaidStatusText.Text = $"Raid ended ({e.Location ?? "unknown"})");
+        _logWatcher.RaidExited += (_, _) => Dispatcher.Invoke(() =>
+        {
+            RaidStatusText.Text = "Raid ended";
+            OnRaidEnded();
+        });
 
         // Bootstrap quest state from every retained past session before
         // live-tailing begins - EFT has no separate save file for quest
@@ -975,6 +981,7 @@ public partial class MainWindow : Window
                 {
                     task.IsComplete = true;
                     task.IsActive = false;
+                    OnStepsKnown(task, task.Objectives);
                 }
                 break;
 
@@ -993,6 +1000,7 @@ public partial class MainWindow : Window
     private async Task ReloadForCurrentCharacterAsync()
     {
         ShowCharacter();
+        ForgetQuestPopups();
         _mapWindow?.SetGameMode(_currentGameMode);
         await Task.WhenAll(LoadTasksAsync(forceRefresh: false), LoadHideoutAsync(forceRefresh: false));
     }

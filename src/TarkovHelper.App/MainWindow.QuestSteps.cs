@@ -27,6 +27,7 @@ public partial class MainWindow
             inputHook.QuestScreenBinding = ParseSavedBinding(savedBinding);
         }
 
+        StartQuestPopups();
         inputHook.QuestScreenActivated += async (_, _) => await ReadQuestScreenAsync();
         ShowQuestScreenHotkey();
     }
@@ -118,6 +119,7 @@ public partial class MainWindow
             return;
         }
 
+        OnStepsKnown(task, match.Steps.Select(s => s.Objective));
         SetSteps(task, match.Steps.Select(s => (s.Objective.Id!, s.IsComplete)).ToList());
 
         if (QuestGrid.Items.OfType<QuestListItem>().FirstOrDefault(i => i.Task == task) is { } row)
@@ -129,7 +131,8 @@ public partial class MainWindow
         var done = match.Steps.Count(s => s.IsComplete);
         ShowQuestScreenResult(
             $"{task.Name}: read {match.Steps.Count} {(match.Steps.Count == 1 ? "step" : "steps")}, {done} done." +
-            (match.UnreadRows > 0 ? $" Couldn't be sure about {match.UnreadRows} more, so tick those yourself if they're done." : string.Empty),
+            (match.UnreadRows > 0 ? $" Couldn't be sure about {match.UnreadRows} more, so tick those yourself if they're done." : string.Empty) +
+            (_questsToCheck.Count > 0 ? $" Still to check: {string.Join(", ", _questsToCheck)}." : string.Empty),
             success: match.UnreadRows == 0);
     }
 
@@ -137,9 +140,14 @@ public partial class MainWindow
     // stays where it is: the player may be going through several quests.
     private void ShowQuestScreenResult(string message, bool success)
     {
+        ShowQuestMessage(message);
+        (success ? SystemSounds.Asterisk : SystemSounds.Hand).Play();
+    }
+
+    private void ShowQuestMessage(string message)
+    {
         QuestScreenBannerText.Text = message;
         QuestScreenBanner.Visibility = Visibility.Visible;
-        (success ? SystemSounds.Asterisk : SystemSounds.Hand).Play();
     }
 
     private void SetSteps(QuestTask task, IReadOnlyCollection<(string ObjectiveId, bool IsComplete)> steps)
@@ -165,7 +173,11 @@ public partial class MainWindow
                 IsEnabled = task.Id is not null && objective.Id is not null,
                 Margin = new Thickness(0, 2, 0, 2),
             };
-            checkBox.Click += (_, _) => SetSteps(task, new[] { (objective.Id!, checkBox.IsChecked == true) });
+            checkBox.Click += (_, _) =>
+            {
+                OnStepsKnown(task, new[] { objective });
+                SetSteps(task, new[] { (objective.Id!, checkBox.IsChecked == true) });
+            };
             QuestDetailsBody.Children.Add(checkBox);
         }
     }

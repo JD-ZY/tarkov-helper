@@ -29,6 +29,8 @@ public class AppSettings
         public int? QuestScreenKeyCode { get; set; }
         public string? QuestScreenMouseButton { get; set; }
         public string? QuestScreenModifier { get; set; }
+
+        public bool ReadQuestPopups { get; set; } = true;
     }
 
     private SettingsData _data = new();
@@ -82,6 +84,15 @@ public class AppSettings
         _data.QuestScreenKeyCode = keyCode;
         _data.QuestScreenMouseButton = mouseButton;
         _data.QuestScreenModifier = modifier;
+        Save();
+    }
+
+    // Whether to watch for Tarkov's "Subtask completed" pop-ups.
+    public bool ReadQuestPopups => _data.ReadQuestPopups;
+
+    public void SetReadQuestPopups(bool value)
+    {
+        _data.ReadQuestPopups = value;
         Save();
     }
 
