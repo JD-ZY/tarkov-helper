@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\TarkovHelper.Core\TarkovHelper.Core.csproj" />
@@ -32,6 +32,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- RatEye's licence requires both of these to come with every copy. -->
+    <None Include="assets\THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" Link="THIRD_PARTY_NOTICES.md" />
+    <None Include="assets\RatEye-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Link="RatEye-LICENSE.txt" />
     <None Include="tessdata\eng.traineddata" CopyToOutputDirectory="PreserveNewest" />
     <None Include="icons\manifest.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="icons\images\**\*.webp" CopyToOutputDirectory="PreserveNewest" LinkBase="icons\images" />

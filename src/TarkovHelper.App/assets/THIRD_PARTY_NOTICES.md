@@ -7,12 +7,10 @@ detection and icon template-matching logic from RatEye
 (https://github.com/RatScanner/RatEye), and `assets/cell_full_border.png` is
 copied directly from that project's Resources folder.
 
-RatEye is licensed under the Elastic License 2.0 (ELv2):
+RatEye's licence is based on the Elastic License 2.0 (ELv2). A full copy is in
+`RatEye-LICENSE.txt` next to this file, taken from
 https://github.com/RatScanner/RatEye/blob/master/LICENSE
 
-This project uses that code/asset for private, personal, non-commercial use
-only, per ELv2's terms - it is not sold, rented, leased, or commercially
-distributed. Per the ELv2 "Notices" clause: this file constitutes the
-required notice that portions of this software have been copied/modified
-from RatEye, and anyone receiving a copy of this project should also receive
-a copy of ELv2's terms (linked above) alongside it.
+The code has been modified: it was ported to this project and adapted to its
+own screen capture and matching. This file is the notice of that required by
+the licence, and must be kept with every copy of the app.
