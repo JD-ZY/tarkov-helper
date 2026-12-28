@@ -10,6 +10,10 @@
         </Grid.RowDefinitions>
 
         <DockPanel Grid.Row="0" Margin="10">
+            <CheckBox x:Name="ShowDangersCheckBox" Content="Show dangers" Foreground="LightGray" IsChecked="True"
+                      DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0"
+                      ToolTip="Mines, sniper areas and where bosses can appear"
+                      Checked="OnShowDangersChanged" Unchecked="OnShowDangersChanged" />
             <CheckBox x:Name="ShowLootCheckBox" Content="Show loot containers" Foreground="LightGray"
                       DockPanel.Dock="Right" VerticalAlignment="Center"
                       Checked="OnShowLootChanged" Unchecked="OnShowLootChanged" />
@@ -29,6 +33,24 @@
             <skia:SKElement x:Name="MapCanvas" PaintSurface="OnPaintSurface" SizeChanged="OnSizeChanged" />
 
             <DockPanel Grid.Column="1" Margin="0,0,10,10" TextElement.Foreground="LightGray">
+                <TextBlock x:Name="RaidTimeText" DockPanel.Dock="Top" FontSize="15" FontWeight="Bold" Foreground="White"
+                           TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"
+                           ToolTip="Counted from when the raid started. The clock in game is exact." />
+                <StackPanel x:Name="BossPanel" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="BossHeaderText" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
+                    <ItemsControl x:Name="BossList" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="White" Margin="0,1" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="SeasonChancesText" Text="These are normal PvP chances. The season's may differ." Foreground="#ffd75a"
+                               TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="DangerKeyText" TextWrapping="Wrap" Margin="0,6,0,0">
+                        <Run x:Name="MineKeyRun" /><Run x:Name="SniperKeyRun" /><Run x:Name="BossKeyRun" />
+                    </TextBlock>
+                </StackPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                     <ComboBox x:Name="ExtractFactionComboBox" DockPanel.Dock="Right" Width="110" SelectedIndex="0"
                               SelectionChanged="OnExtractFactionChanged">
@@ -40,14 +62,27 @@
                 </DockPanel>
                 <TextBlock x:Name="SeasonWarningText" DockPanel.Dock="Top" Foreground="#ffd75a" TextWrapping="Wrap"
                            Margin="0,0,0,8" Visibility="Collapsed" />
-                <TextBlock x:Name="ExtractListStatusText" DockPanel.Dock="Top" TextWrapping="Wrap" />
+                <TextBlock x:Name="ExtractListStatusText" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,4" />
                 <ListBox x:Name="ExtractList" Background="Transparent" BorderThickness="0" SelectionChanged="OnExtractSelected"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ToolTip="Click one to highlight it on the map">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <DockPanel Margin="0,2">
                                 <Ellipse Width="9" Height="9" Fill="{Binding Brush}" Margin="0,4,7,0" VerticalAlignment="Top" />
-                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="White" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="White" />
+                                    <TextBlock Text="{Binding Distance}" Foreground="LightGray">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Distance}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
                             </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

@@ -134,7 +134,8 @@
                             <StackPanel>
                                 <TextBlock x:Name="ItemLookupResultName" FontSize="15" FontWeight="Bold" Foreground="White" />
                                 <TextBlock x:Name="ItemLookupResultVerdict" FontWeight="Bold" Foreground="#ffd75a" Margin="0,2,0,0" TextWrapping="Wrap" />
-                                <TextBlock x:Name="ItemLookupResultPrices" Foreground="#a0e0a0" Margin="0,2,0,0" />
+                                <TextBlock x:Name="ItemLookupResultValue" Foreground="White" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ItemLookupResultPrices" Foreground="#a0e0a0" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 <TextBlock x:Name="ItemLookupResultHideout" Foreground="LightGray" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>

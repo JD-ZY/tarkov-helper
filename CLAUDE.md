@@ -117,6 +117,29 @@ order from tarkov.dev, so never match them by position. Only one
 Counters ("3/5") are stripped from the text but were never tested on a real
 screen, and neither was the quest view on a trader's page.
 
+## Raid info on the map, and item value
+
+`MapWindow.RaidInfo.cs` (timer, hazards, bosses), `ExtractRow` (distances),
+and in Core `MapDetailsRepository`, `RaidClock`, `RelativePosition`,
+`ItemValue`. The player only wants things that inform or display: nothing may
+touch the game's code or memory.
+
+- `MapDetails` is keyed by tarkov.dev's variant names (`night-factory`), unlike
+  everything else, which uses `MapNames.BaseName`. Night Factory has its own
+  bosses and raid length. Use `MapNameResolver.ToVariantName` for it.
+- Boss chances and flea prices differ in PvE, so both are loaded per mode.
+  PvP Season has no data of its own; the UI says so.
+- Some bosses only come when triggered (`spawnTrigger`, or a `spawnTime` past
+  the end of the raid). Don't show those as ordinary chances.
+- `GameStarting` (the countdown) is only logged for PMCs, which is how Scav
+  raids are recognised. Scavs join late, so their timer is an upper limit.
+- The timer needs the app to be open when the raid starts.
+- Distances come from the last screenshot, and only for the map being played.
+  tarkov.dev doesn't say which extracts are open to a player this raid.
+- The flea fee formula follows tarkov.dev's `flea-market-fee.mjs`, with rates
+  from the data's `fleaMarket`. Items can need a higher level than the flea
+  itself (`minLevelForFlea`).
+
 ## EFT log sessions
 
 EFT creates a new log folder every launch. `GameLogWatcher.Start` tails the

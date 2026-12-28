@@ -16,6 +16,7 @@ public partial class MapWindow : Window
 {
     private readonly MapDataRepository _mapDataRepository;
     private readonly ExtractRepository _extractRepository;
+    private readonly MapDetailsRepository _mapDetailsRepository;
     private readonly JsonTarkovDevClient _lootClient = new();
     private readonly HttpClient _http = new();
     private Dictionary<string, MapCalibration>? _calibrations;
@@ -93,11 +94,13 @@ public partial class MapWindow : Window
     // the most recent request when its async work completes.
     private int _mapRequestGeneration;
 
-    public MapWindow(string appDataFolder, ExtractRepository extractRepository)
+    public MapWindow(string appDataFolder, ExtractRepository extractRepository, MapDetailsRepository mapDetailsRepository)
     {
         InitializeComponent();
         _appDataFolder = appDataFolder;
         _extractRepository = extractRepository;
+        _mapDetailsRepository = mapDetailsRepository;
+        SetUpRaidInfo();
         _mapDataRepository = new MapDataRepository(null, appDataFolder);
         Loaded += async (_, _) => await LoadCalibrationsAsync();
         Loaded += async (_, _) => await LoadExtractsAsync();
@@ -216,11 +219,18 @@ public partial class MapWindow : Window
     {
         var extracts = _currentMapName is not null ? _extractsByMap?.GetValueOrDefault(_currentMapName) : null;
         _currentExtracts = (extracts ?? new()).Where(e => ExtractRow.IsUsableBy(e, SelectedExtractFaction)).ToList();
-        _highlightedExtract = null;
-        ExtractList.ItemsSource = ExtractRow.For(_currentExtracts, SelectedExtractFaction);
+        var position = PositionOnShownMap;
+        var highlighted = _highlightedExtract;
+        var rows = ExtractRow.For(_currentExtracts, SelectedExtractFaction, position);
+        ExtractList.ItemsSource = rows;
+        ExtractList.SelectedItem = rows.Find(r => r.Extract == highlighted);
+        _highlightedExtract = (ExtractList.SelectedItem as ExtractRow)?.Extract;
         ExtractListStatusText.Text = _currentMapName is null ? "Pick a map to see its extracts."
             : _extractsByMap is not null && _currentExtracts.Count == 0 ? "No extracts known for this map."
+            : position is not null ? "Nearest first, from your last screenshot. Not all are open to you: double-tap O in game to check."
+            : _currentExtracts.Count > 0 && !IsShowingAnotherMap ? "Take a screenshot in game to see how far away each one is."
             : string.Empty;
+        UpdateDangers();
         MapCanvas.InvalidateVisual();
     }
 
@@ -243,6 +253,7 @@ public partial class MapWindow : Window
     {
         SeasonWarningText.Text = ExtractRow.SeasonWarning;
         SeasonWarningText.Visibility = mode == GameMode.PvpSeason ? Visibility.Visible : Visibility.Collapsed;
+        _ = LoadMapDetailsAsync(mode);
     }
 
     private async Task LoadLootContainersAsync()
@@ -512,7 +523,7 @@ public partial class MapWindow : Window
     public void UpdatePosition(PlayerPosition position)
     {
         _lastPosition = position;
-        MapCanvas.InvalidateVisual();
+        UpdateCurrentExtracts();
     }
 
     // Caller (MainWindow) is responsible for filtering to active/incomplete
@@ -612,15 +623,23 @@ public partial class MapWindow : Window
             return;
         }
 
+        if (ShowDangersCheckBox.IsChecked == true)
+        {
+            DrawHazards(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+        }
         DrawPois(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         if (ShowLootCheckBox.IsChecked == true)
         {
             DrawLootContainers(canvas, _currentLootContainers, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         }
+        if (ShowDangersCheckBox.IsChecked == true)
+        {
+            DrawBosses(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+        }
         DrawExtracts(canvas, _currentExtracts, _highlightedExtract, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         DrawObjectiveMarkers(canvas, _currentObjectiveMarkers, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
 
-        if (_lastPosition is { } position)
+        if (PositionOnShownMap is { } position)
         {
             DrawMarker(canvas, position, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         }

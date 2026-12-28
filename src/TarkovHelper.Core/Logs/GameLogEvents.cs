@@ -57,6 +57,12 @@ public class MapLoadedEventArgs : EventArgs
     public string? RaidId { get; init; }
 }
 
+public class RaidStartedEventArgs : EventArgs
+{
+    // Scavs join a raid that's already running.
+    public bool IsScav { get; init; }
+}
+
 public class RaidExitedEventArgs : EventArgs
 {
     public string? Location { get; init; }

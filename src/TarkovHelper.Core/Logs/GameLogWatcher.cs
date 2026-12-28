@@ -69,6 +69,10 @@ public sealed class GameLogWatcher : IDisposable
     private bool _mapLoadedFiredForPendingMap;
     private GameMode? _currentGameMode;
 
+    // GameStarting is the countdown before a raid, and only PMCs get one. Of
+    // 200 real raids 56 had none, and those loaded Scav gear.
+    private bool _hasCountdown;
+
     // True only while ReplayHistory is processing a past session's
     // application.log to recover that session's mode (see ReplayHistory).
     // Suppresses MapLoading/MapLoaded/RaidStarting/RaidStarted/
@@ -85,7 +89,7 @@ public sealed class GameLogWatcher : IDisposable
     public event EventHandler<MapLoadingEventArgs>? MapLoading;
     public event EventHandler<MapLoadedEventArgs>? MapLoaded;
     public event EventHandler? RaidStarting;
-    public event EventHandler? RaidStarted;
+    public event EventHandler<RaidStartedEventArgs>? RaidStarted;
     public event EventHandler<RaidExitedEventArgs>? RaidExited;
 
     // Between GameStarted and the end of that raid.
@@ -394,6 +398,7 @@ public sealed class GameLogWatcher : IDisposable
                     MapLoading?.Invoke(this, new MapLoadingEventArgs { ScenePath = m.Groups["scenePath"].Value });
                 }
                 _pendingMapNameId = m.Groups["rcid"].Value;
+                _hasCountdown = false;
                 _mapLoadedFiredForPendingMap = false;
             }
             return;
@@ -420,6 +425,7 @@ public sealed class GameLogWatcher : IDisposable
 
         if (message.Contains("application|GameStarting"))
         {
+            _hasCountdown = true;
             if (!_isReplaying)
             {
                 RaidStarting?.Invoke(this, EventArgs.Empty);
@@ -453,10 +459,12 @@ public sealed class GameLogWatcher : IDisposable
                 _mapLoadedFiredForPendingMap = true;
             }
 
+            var isScav = !_hasCountdown;
+            _hasCountdown = false;
             _isRaidActive = true;
             if (!_isReplaying)
             {
-                RaidStarted?.Invoke(this, EventArgs.Empty);
+                RaidStarted?.Invoke(this, new RaidStartedEventArgs { IsScav = isScav });
             }
             return;
         }

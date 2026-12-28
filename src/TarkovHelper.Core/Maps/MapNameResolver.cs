@@ -37,7 +37,28 @@ public static class MapNameResolver
         ["Icebreaker"] = "icebreaker",
         ["Terminal"] = "terminal",
         ["End_of_line"] = "end-of-the-line",
+        // Scene names. Some offline raids log no Location, and then
+        // GameLogWatcher only has the scene to go by.
+        ["factory_day"] = "factory",
+        ["woods"] = "woods",
+        ["shoreline"] = "shoreline",
+        ["Shopping_Mall"] = "interchange",
+        ["city"] = "streets-of-tarkov",
+        ["sandbox"] = "ground-zero",
+        ["Sandbox_SL"] = "ground-zero",
     };
+
+    // Raids that tarkov.dev lists as a map of their own, with other bosses
+    // and raid times. They share the image, extracts and quest markers of the
+    // ordinary map, so only MapDetails is looked up by this.
+    private static readonly Dictionary<string, string> NameIdToVariantName = new(StringComparer.Ordinal)
+    {
+        ["factory4_night"] = "night-factory",
+        ["laboratory_dark"] = "the-lab-dark",
+        ["Sandbox_high"] = "ground-zero-21",
+    };
+
+    public static string? ToVariantName(string nameId) => NameIdToVariantName.GetValueOrDefault(nameId) ?? ToNormalizedName(nameId);
 
     public static string? ToNormalizedName(string nameId) =>
         NameIdToNormalizedName.TryGetValue(nameId, out var normalizedName) ? normalizedName : null;

@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using TarkovHelper.Core.Models;
+using TarkovHelper.Core.Position;
 
 namespace TarkovHelper.App;
 
@@ -10,9 +11,17 @@ public class ExtractRow
         "PvP Season changes which extracts are open, and this data doesn't include that. " +
         "Check the list in game (double-tap O) before relying on one.";
 
-    private ExtractRow(MapExtract extract) => Extract = extract;
+    private ExtractRow(MapExtract extract, PlayerPosition? player)
+    {
+        Extract = extract;
+        FromPlayer = player is { } position ? RelativePosition.Of(extract.X, extract.Z, position) : null;
+    }
 
     public MapExtract Extract { get; }
+    public RelativePosition? FromPlayer { get; }
+
+    // Empty until the player's position is known.
+    public string Distance => FromPlayer is { } from ? $"{from.Arrow} {from.Metres} m, {from.Direction}" : string.Empty;
 
     public string Label => Extract.Name +
         (Extract.IsPaid ? " - costs money, check the price in game"
@@ -31,15 +40,17 @@ public class ExtractRow
     private static readonly System.Windows.Media.Brush ScavBrush = ToBrush(MapWindow.ScavExtractColor);
     private static readonly System.Windows.Media.Brush SharedBrush = ToBrush(MapWindow.SharedExtractColor);
 
-    private static System.Windows.Media.Brush ToBrush(SkiaSharp.SKColor color) =>
+    internal static System.Windows.Media.Brush ToBrush(SkiaSharp.SKColor color) =>
         new SolidColorBrush(System.Windows.Media.Color.FromRgb(color.Red, color.Green, color.Blue));
 
-    // faction is "pmc", "scav" or null for everyone's.
-    public static List<ExtractRow> For(IEnumerable<MapExtract> extracts, string? faction) =>
+    // faction is "pmc", "scav" or null for everyone's. Nearest first if
+    // player is given, otherwise by name.
+    public static List<ExtractRow> For(IEnumerable<MapExtract> extracts, string? faction, PlayerPosition? player = null) =>
         extracts.Where(e => IsUsableBy(e, faction))
-            .Select(e => new ExtractRow(e))
+            .Select(e => new ExtractRow(e, player))
+            .OrderBy(r => r.FromPlayer?.Metres)
+            .ThenBy(r => r.Label)
             .DistinctBy(r => (r.Label, r.Extract.Faction))
-            .OrderBy(r => r.Label)
             .ToList();
 
     public static bool IsUsableBy(MapExtract extract, string? faction) =>

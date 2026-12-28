@@ -1,0 +1,136 @@
+using System.Text.Json;
+using TarkovHelper.Core.JsonFallback;
+using TarkovHelper.Core.Logs;
+using TarkovHelper.Core.Maps;
+using TarkovHelper.Core.Models;
+using TarkovHelper.Core.Position;
+
+namespace TarkovHelper.Core.Tests;
+
+public class RaidInfoTests
+{
+    private static readonly DateTime Start = new(2026, 12, 28, 18, 0, 0);
+
+    [Theory]
+    [InlineData(0, 100, 0, "ahead")]
+    [InlineData(100, 0, 0, "right")]
+    [InlineData(-100, 0, 0, "left")]
+    [InlineData(0, -100, 0, "behind")]
+    [InlineData(100, 0, 90, "ahead")]
+    [InlineData(100, 100, 0, "ahead, right")]
+    [InlineData(0, 100, 170, "behind")]
+    [InlineData(-1, 100, 0, "ahead")]
+    [InlineData(0, -100, -180, "ahead")]
+    public void Direction_IsRelativeToWhereThePlayerFaces(float x, float z, float yaw, string expected)
+    {
+        var player = new PlayerPosition(500, 3, -200, yaw, Start);
+
+        var result = RelativePosition.Of(500 + x, -200 + z, player);
+
+        Assert.Equal(expected, result.Direction);
+        Assert.Equal((int)MathF.Round(MathF.Sqrt(x * x + z * z)), result.Metres);
+    }
+
+    [Theory]
+    [InlineData(0, false, "About 35 min left")]
+    [InlineData(20.5, false, "About 15 min left")]
+    [InlineData(20.5, true, "At most 15 min left (Scavs join late)")]
+    [InlineData(36, false, "Raid time should be up")]
+    public void RaidClock_CountsDownFromTheStart(double minutesIn, bool isScav, string expected) =>
+        Assert.Equal(expected, new RaidClock(Start, isScav).Describe(35, Start.AddMinutes(minutesIn)));
+
+    [Theory]
+    [InlineData("factory4_night", "night-factory")]
+    [InlineData("Sandbox_high", "ground-zero-21")]
+    [InlineData("laboratory_dark", "the-lab-dark")]
+    [InlineData("bigmap", "customs")]
+    [InlineData("nonsense", null)]
+    public void VariantName_TellsNightFactoryApart(string nameId, string? expected)
+    {
+        Assert.Equal(expected, MapNameResolver.ToVariantName(nameId));
+        if (expected is not null)
+        {
+            Assert.Equal(MapNameResolver.ToNormalizedName(nameId), MapNames.BaseName(expected));
+        }
+    }
+
+    private const string Prefix = "2026-12-28 18:00:00.000|1.4.0.0.49581|Info|application|";
+    private const string Scene = Prefix + "scene preset path:maps/customs_preset.bundle rcid:bigmap.scenespreset.asset\n";
+    private const string Countdown = Prefix + "GameStarting:51.49(24.38) real:59.99(24.95) diff:8.5\n";
+    private const string Started = Prefix + "GameStarted:63.21(11.71) real:72.03(12.03) diff:8.82\n";
+
+    [Fact]
+    public void RaidStarted_IsScavOnlyWithoutACountdown()
+    {
+        using var watcher = new GameLogWatcher();
+        var raids = new List<bool>();
+        watcher.RaidStarted += (_, e) => raids.Add(e.IsScav);
+
+        watcher.ProcessChunk(Scene + Countdown + Started, isApplicationLog: true);
+        watcher.ProcessChunk(Scene + Started, isApplicationLog: true);
+
+        // A countdown that was cancelled says nothing about the next raid.
+        watcher.ProcessChunk(Scene + Countdown, isApplicationLog: true);
+        watcher.ProcessChunk(Scene + Started, isApplicationLog: true);
+
+        Assert.Equal(new[] { false, true, true }, raids);
+    }
+
+    // Trimmed from json.tarkov.dev's real /maps response.
+    private const string MapsJson = """
+        { "data": { "maps": { "1": { "normalizedName": "reserve", "raidDuration": 40,
+          "hazards": [
+            { "hazardType": "minefield", "outline": [ {"x":1,"y":0,"z":2}, {"x":3,"y":0,"z":4}, {"x":5,"y":0,"z":6} ] },
+            { "hazardType": "sniper", "outline": [] } ],
+          "bosses": [
+            { "mob": "bossGluhar", "spawnChance": 0.6, "spawnTime": -1, "spawnTrigger": null, "spawnLocations": [
+              { "name": "ZoneBarrack", "spawnKey": "ZoneBarrack", "chance": 0.25, "positions": [ {"x":10,"y":0,"z":20} ] } ] },
+            { "mob": "PmcBot", "spawnChance": 0.4, "spawnTime": 1470, "spawnTrigger": null, "spawnLocations": [
+              { "name": "ZoneRail", "spawnKey": "ZoneRail", "chance": 1, "positions": [ {"x":1,"y":0,"z":1} ] } ] },
+            { "mob": "PmcBot", "spawnChance": 0.8, "spawnTime": -1, "spawnTrigger": "Switch", "spawnLocations": [
+              { "name": "ZoneSub", "spawnKey": "ZoneSub", "chance": 1, "positions": [ {"x":2,"y":0,"z":2} ] } ] },
+            { "mob": "bossWedge", "spawnChance": 1, "spawnTime": 9999, "spawnTrigger": null, "spawnLocations": [] },
+            { "mob": "bossPartisan", "spawnChance": 0.25, "spawnTime": 900, "spawnTrigger": null, "spawnLocations": [] },
+            { "mob": "pmcBEAR", "spawnChance": 1, "spawnTime": -1, "spawnTrigger": null, "spawnLocations": [] },
+            { "mob": "gifter", "spawnChance": 1, "spawnTime": -1, "spawnTrigger": null, "spawnLocations": [] },
+            { "mob": "followerBully", "spawnChance": 1, "spawnTime": -1, "spawnTrigger": null, "spawnLocations": [] }
+          ] } } } }
+        """;
+
+    private static MapDetails Reserve() => JsonTarkovDevClient.ParseMapDetails(
+        JsonSerializer.Deserialize<JsonElement>(MapsJson),
+        new Dictionary<string, string> { ["bossGluhar"] = "Glukhar", ["PmcBot"] = "Raider", ["bossWedge"] = "The\nWedge" })["reserve"];
+
+    [Fact]
+    public void MapDetails_HasRaidLengthAndHazardsWithAnOutline()
+    {
+        Assert.Equal(40, Reserve().RaidMinutes);
+        var hazard = Assert.Single(Reserve().Hazards);
+        Assert.Equal("minefield", hazard.Type);
+        Assert.Equal(6, hazard.Outline[2].Z);
+    }
+
+    [Fact]
+    public void MapDetails_ListsOnlyBosses() =>
+        Assert.Equal(new[] { "The Wedge", "Glukhar", "Raider", "bossPartisan" }, Reserve().Bosses.Select(b => b.Name));
+
+    [Fact]
+    public void BossLocation_IncludesTheChanceOfTheBossBeingThereAtAll()
+    {
+        var location = Assert.Single(Reserve().Bosses.Single(b => b.Name == "Glukhar").Locations);
+        Assert.Equal(0.15, location.Chance, precision: 5);
+        Assert.Equal(20, Assert.Single(location.Positions).Z);
+    }
+
+    [Fact]
+    public void TriggeredSpawns_DontRaiseTheChanceOfOnesThatComeByThemselves()
+    {
+        var raiders = Reserve().Bosses.Single(b => b.Name == "Raider");
+        Assert.Equal(0.4, raiders.Chance);
+        Assert.False(raiders.IsTriggered);
+        Assert.Equal(24, raiders.FromMinutes);
+        Assert.Equal("ZoneRail", Assert.Single(raiders.Locations).Zone);
+
+        Assert.True(Reserve().Bosses.Single(b => b.Name == "The Wedge").IsTriggered);
+    }
+}

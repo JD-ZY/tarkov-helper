@@ -24,4 +24,14 @@ public class ItemDetails
     // priceRUB field is the pre-converted value, avoiding a currency
     // conversion step here) - null if no trader buys this item at all.
     public TraderOffer? BestTraderOffer { get; init; }
+
+    public int Width { get; init; } = 1;
+    public int Height { get; init; } = 1;
+    public int Slots => Math.Max(1, Width * Height);
+    public int StackSize { get; init; } = 1;
+
+    // What listing it at FleaPriceRub costs, and the level needed to do so -
+    // valuable items have a higher one than the flea market itself.
+    public int FleaFeeRub { get; init; }
+    public int MinFleaLevel { get; init; }
 }

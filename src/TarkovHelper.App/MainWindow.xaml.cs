@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly HideoutRepository _hideoutRepository;
     private readonly AmmoRepository _ammoRepository;
     private readonly ExtractRepository _extractRepository;
+    private readonly MapDetailsRepository _mapDetailsRepository;
     private readonly PlayerCharacterRepository _characterRepository;
     private readonly JsonTarkovDevClient _itemNamesClient = new();
     private readonly GameLogWatcher _logWatcher = new();
@@ -35,6 +36,10 @@ public partial class MainWindow : Window
     private bool _isLoaded;
     private MapWindow? _mapWindow;
     private string? _currentMapNormalizedName;
+
+    // The same map, but telling night Factory and the like apart.
+    private string? _currentMapVariantName;
+    private RaidClock? _raidClock;
 
     // Tracks which mode's quest data is currently loaded, driven live by
     // GameLogWatcher.GameModeChanged (parsed from application.log's
@@ -95,6 +100,7 @@ public partial class MainWindow : Window
         _hideoutRepository = new HideoutRepository(new JsonTarkovDevClient(), _appDataFolder);
         _ammoRepository = new AmmoRepository(new JsonTarkovDevClient(), _appDataFolder);
         _extractRepository = new ExtractRepository(new JsonTarkovDevClient(), _appDataFolder);
+        _mapDetailsRepository = new MapDetailsRepository(new JsonTarkovDevClient(), _appDataFolder);
         _characterRepository = new PlayerCharacterRepository(_appDataFolder);
         _settings = new AppSettings(_appDataFolder);
 
@@ -136,6 +142,42 @@ public partial class MainWindow : Window
 
     private string ItemNamesCacheFilePath => Path.Combine(_appDataFolder, "item-names-cache.json");
 
+    private GameMode? _itemPricesMode;
+
+    // PvE has its own flea market, so its own prices.
+    private async Task LoadItemPricesAsync()
+    {
+        var mode = _currentGameMode;
+        _itemPricesMode = mode;
+        var details = await _itemNamesClient.GetItemDetailsAsync(mode);
+
+        // The player may have switched mode while this was loading.
+        if (_itemPricesMode == mode)
+        {
+            _itemDetails = details;
+        }
+    }
+
+    private async Task ReloadItemPricesIfModeChangedAsync()
+    {
+        // Not loaded yet, or the prices are the same: PvP Season has none of its own.
+        if (_itemPricesMode is not { } loaded || (loaded == GameMode.Pve) == (_currentGameMode == GameMode.Pve))
+        {
+            return;
+        }
+
+        // Better no prices than another game mode's.
+        _itemDetails = new Dictionary<string, ItemDetails>();
+        try
+        {
+            await LoadItemPricesAsync();
+        }
+        catch (Exception)
+        {
+            // The item lookup says there's no price data.
+        }
+    }
+
     private async Task LoadItemNamesAsync()
     {
         // Real bug this retry loop fixes: tarkov.dev's item data endpoint
@@ -155,7 +197,7 @@ public partial class MainWindow : Window
             try
             {
                 _itemNames = await _itemNamesClient.GetItemNamesAsync();
-                _itemDetails = await _itemNamesClient.GetItemDetailsAsync();
+                await LoadItemPricesAsync();
                 LastItemNamesLoadError = null;
 
                 try
@@ -426,7 +468,14 @@ public partial class MainWindow : Window
                 priceParts.Add($"Best trader: {bestOffer.TraderName} {bestOffer.PriceRub:N0}₽");
             }
         }
-        ItemLookupResultPrices.Text = priceParts.Count > 0 ? string.Join("   ", priceParts) : "No price data available";
+        ItemLookupResultPrices.Text = priceParts.Count > 0
+            ? string.Join("   ", priceParts) + (_currentGameMode == GameMode.PvpSeason ? "   (normal PvP prices, the season's may differ)" : string.Empty)
+            : "No price data available";
+
+        var hasFeeDiscount = _allStations.Any(s => s.NormalizedName == "intelligence-center" && s.CurrentLevel >= 3);
+        var value = details is not null ? ItemValue.Describe(details, _character.Level, hasFeeDiscount) : string.Empty;
+        ItemLookupResultValue.Text = value;
+        ItemLookupResultValue.Visibility = value.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var hideoutNeeds = ItemLookup.FindHideoutNeedsForItemId(_allStations, itemId);
         ItemLookupResultHideout.Text = hideoutNeeds.Count > 0
@@ -704,8 +753,9 @@ public partial class MainWindow : Window
     {
         if (_mapWindow is null || !_mapWindow.IsLoaded)
         {
-            _mapWindow = new MapWindow(_appDataFolder, _extractRepository);
+            _mapWindow = new MapWindow(_appDataFolder, _extractRepository, _mapDetailsRepository);
             _mapWindow.SetGameMode(_currentGameMode);
+            _mapWindow.SetRaid(_currentMapVariantName, _raidClock);
             _mapWindow.Closed += (_, _) => _mapWindow = null;
             _mapWindow.MapSelectionChanged += OnMapWindowSelectionChanged;
             _displayedMapNormalizedName = _currentMapNormalizedName;
@@ -864,6 +914,10 @@ public partial class MainWindow : Window
             var mapName = normalizedName is not null ? MapNames.Display(normalizedName) : e.MapNameId ?? "unknown";
             RaidStatusText.Text = $"Map: {mapName} ({(e.IsOnline ? "online" : "offline")})";
             _currentMapNormalizedName = normalizedName;
+            _currentMapVariantName = e.MapNameId is not null ? MapNameResolver.ToVariantName(e.MapNameId) : null;
+            _raidClock = null;
+            _mapWindow?.ForgetPosition();
+            _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
             if (normalizedName is not null)
             {
                 _ = _mapWindow?.SetCurrentMapAsync(normalizedName);
@@ -886,8 +940,10 @@ public partial class MainWindow : Window
         _logWatcher.RaidStarting += (_, _) => Dispatcher.Invoke(() =>
             RaidStatusText.Text = "Raid starting...");
 
-        _logWatcher.RaidStarted += (_, _) => Dispatcher.Invoke(() =>
+        _logWatcher.RaidStarted += (_, e) => Dispatcher.Invoke(() =>
         {
+            _raidClock = new RaidClock(DateTime.Now, e.IsScav);
+            _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
             RaidStatusText.Text = "In raid";
             _isInRaid = true;
         });
@@ -895,6 +951,8 @@ public partial class MainWindow : Window
         _logWatcher.RaidExited += (_, _) => Dispatcher.Invoke(() =>
         {
             RaidStatusText.Text = "Raid ended";
+            _raidClock = null;
+            _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
             OnRaidEnded();
         });
 
@@ -1002,7 +1060,10 @@ public partial class MainWindow : Window
         ShowCharacter();
         ForgetQuestPopups();
         _mapWindow?.SetGameMode(_currentGameMode);
-        await Task.WhenAll(LoadTasksAsync(forceRefresh: false), LoadHideoutAsync(forceRefresh: false));
+        await Task.WhenAll(
+            LoadTasksAsync(forceRefresh: false),
+            LoadHideoutAsync(forceRefresh: false),
+            ReloadItemPricesIfModeChangedAsync());
     }
 
     private static string ModeName(GameMode mode) => mode switch

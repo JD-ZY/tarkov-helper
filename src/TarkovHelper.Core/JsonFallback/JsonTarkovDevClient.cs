@@ -40,7 +40,10 @@ public class JsonTarkovDevClient
     // still take the raw "regular"/"pve" URL-path string) so QuestRepository
     // doesn't need to know the endpoints use lowercase string path segments.
     public Task<List<QuestTask>> GetTasksAsync(GameMode gameMode, CancellationToken ct = default) =>
-        GetTasksAsync(gameMode == GameMode.Pve ? "pve" : "regular", ct);
+        GetTasksAsync(PathFor(gameMode), ct);
+
+    // tarkov.dev has nothing separate for PvP Season.
+    private static string PathFor(GameMode gameMode) => gameMode == GameMode.Pve ? "pve" : "regular";
 
     public async Task<List<QuestTask>> GetTasksAsync(string gameMode = "regular", CancellationToken ct = default)
     {
@@ -65,6 +68,9 @@ public class JsonTarkovDevClient
     // separate fetch from GetItemNamesAsync since /items (the base data
     // file) carries basePrice/avg24hPrice/sellToTrader directly, unlike
     // /items_en which only carries translated display strings.
+    public Task<Dictionary<string, ItemDetails>> GetItemDetailsAsync(GameMode gameMode, CancellationToken ct = default) =>
+        GetItemDetailsAsync(PathFor(gameMode), ct);
+
     public async Task<Dictionary<string, ItemDetails>> GetItemDetailsAsync(string gameMode = "regular", CancellationToken ct = default)
     {
         var itemsJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/items", ct);
@@ -85,6 +91,10 @@ public class JsonTarkovDevClient
         {
             return result;
         }
+
+        var fleaMarket = dataElement.TryGetProperty("fleaMarket", out var fleaElement)
+            ? fleaElement.Deserialize<JsonFleaMarketDto>(JsonOptions)
+            : null;
 
         foreach (var itemProperty in itemsElement.EnumerateObject())
         {
@@ -119,6 +129,13 @@ public class JsonTarkovDevClient
                 Name = name,
                 FleaPriceRub = dto.Avg24hPrice,
                 BestTraderOffer = bestOffer,
+                Width = Math.Max(1, dto.Width),
+                Height = Math.Max(1, dto.Height),
+                StackSize = Math.Max(1, dto.StackMaxSize),
+                FleaFeeRub = fleaMarket is not null && dto.Avg24hPrice is { } fleaPrice
+                    ? ItemValue.FleaFee(dto.BasePrice, fleaPrice, fleaMarket.SellOfferFeeRate, fleaMarket.SellRequirementFeeRate)
+                    : 0,
+                MinFleaLevel = Math.Max(fleaMarket?.MinPlayerLevel ?? 0, dto.MinLevelForFlea ?? 0),
             };
         }
 
@@ -375,6 +392,99 @@ public class JsonTarkovDevClient
         var itemNames = await FetchItemNamesAsync(gameMode, ct);
 
         return ParseExtracts(mapsJson, translations, itemNames);
+    }
+
+    // Raid length, hazards and bosses, keyed by map normalizedName. Boss
+    // chances differ between PvE and PvP.
+    public async Task<Dictionary<string, MapDetails>> GetMapDetailsAsync(GameMode gameMode, CancellationToken ct = default)
+    {
+        var mapsJson = await FetchJsonAsync($"{BaseUrl}/{PathFor(gameMode)}/maps", ct);
+        var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{PathFor(gameMode)}/maps_en", ct);
+
+        return ParseMapDetails(mapsJson, translations);
+    }
+
+    // Internal (not private) so tests can feed captured JSON fixtures directly.
+    internal static Dictionary<string, MapDetails> ParseMapDetails(JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations)
+    {
+        var result = new Dictionary<string, MapDetails>();
+
+        if (!mapsRoot.TryGetProperty("data", out var dataElement) ||
+            !dataElement.TryGetProperty("maps", out var mapsElement))
+        {
+            return result;
+        }
+
+        foreach (var mapProperty in mapsElement.EnumerateObject())
+        {
+            var dto = mapProperty.Value.Deserialize<JsonMapDto>(JsonOptions);
+            if (dto?.NormalizedName is null)
+            {
+                continue;
+            }
+
+            result[dto.NormalizedName] = new MapDetails
+            {
+                RaidMinutes = dto.RaidDuration,
+                Hazards = (dto.Hazards ?? new List<JsonHazardDto>())
+                    .Where(h => h.HazardType is not null && h.Outline is { Count: >= 3 })
+                    .Select(h => new HazardZone { Type = h.HazardType!, Outline = ToPoints(h.Outline) })
+                    .ToList(),
+                Bosses = BuildBosses(dto, translations),
+            };
+        }
+
+        return result;
+    }
+
+    private static List<MapPoint> ToPoints(List<JsonPositionDto>? positions) =>
+        (positions ?? new List<JsonPositionDto>()).Select(p => new MapPoint { X = p.X, Z = p.Z }).ToList();
+
+    // The list also has the AI PMCs of PvE and the Christmas Santa, who aren't
+    // bosses, and guards that come with a boss anyway.
+    private static bool IsBoss(string mob) =>
+        !mob.StartsWith("pmcUSEC", StringComparison.Ordinal) && !mob.StartsWith("pmcBEAR", StringComparison.Ordinal) &&
+        !mob.StartsWith("follower", StringComparison.Ordinal) && mob != "gifter";
+
+    // Groups like raiders and rogues have an entry per squad; they become one
+    // entry with the best chance of any squad, since adding them up would
+    // claim more than the data says.
+    private static List<BossSpawn> BuildBosses(JsonMapDto map, IReadOnlyDictionary<string, string> translations)
+    {
+        bool IsTriggered(JsonBossDto b) => b.SpawnTrigger is not null || b.SpawnTime >= map.RaidDuration * 60;
+
+        return (map.Bosses ?? new List<JsonBossDto>())
+            .Where(b => b.Mob is not null && b.SpawnChance > 0 && IsBoss(b.Mob))
+            .GroupBy(b => string.Join(' ', translations.GetValueOrDefault(b.Mob!, b.Mob!)
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+            .Select(group =>
+            {
+                // Leave out the triggered ones if there are any that come by themselves.
+                var isTriggered = group.All(IsTriggered);
+                var spawns = group.Where(b => isTriggered || !IsTriggered(b)).ToList();
+                return new BossSpawn
+                {
+                    Name = group.Key,
+                    Chance = spawns.Max(b => b.SpawnChance),
+                    IsTriggered = isTriggered,
+                    FromMinutes = isTriggered ? 0 : Math.Max(0, spawns.Min(b => b.SpawnTime)) / 60,
+                    Locations = spawns
+                        .SelectMany(b => (b.SpawnLocations ?? new List<JsonBossLocationDto>())
+                            .Where(l => l.SpawnKey is not null && l.Positions is { Count: > 0 })
+                            .Select(l => new BossLocation
+                            {
+                                Zone = l.SpawnKey!,
+                                Chance = b.SpawnChance * l.Chance,
+                                Positions = ToPoints(l.Positions),
+                            }))
+                        .GroupBy(l => l.Zone)
+                        .Select(zone => zone.MaxBy(l => l.Chance)!)
+                        .ToList(),
+                };
+            })
+            .OrderByDescending(b => b.Chance)
+            .ThenBy(b => b.Name, StringComparer.Ordinal)
+            .ToList();
     }
 
     // Loot container spawn points live in the same /maps endpoint as
@@ -862,6 +972,56 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("lootContainers")]
         public List<JsonLootContainerPositionDto>? LootContainers { get; set; }
+
+        [JsonPropertyName("raidDuration")]
+        public int RaidDuration { get; set; }
+
+        [JsonPropertyName("hazards")]
+        public List<JsonHazardDto>? Hazards { get; set; }
+
+        [JsonPropertyName("bosses")]
+        public List<JsonBossDto>? Bosses { get; set; }
+    }
+
+    private class JsonHazardDto
+    {
+        [JsonPropertyName("hazardType")]
+        public string? HazardType { get; set; }
+
+        [JsonPropertyName("outline")]
+        public List<JsonPositionDto>? Outline { get; set; }
+    }
+
+    private class JsonBossDto
+    {
+        [JsonPropertyName("mob")]
+        public string? Mob { get; set; }
+
+        [JsonPropertyName("spawnChance")]
+        public double SpawnChance { get; set; }
+
+        // Seconds into the raid. -1 is from the start; 9999 means some event
+        // brings it in.
+        [JsonPropertyName("spawnTime")]
+        public int SpawnTime { get; set; }
+
+        [JsonPropertyName("spawnTrigger")]
+        public string? SpawnTrigger { get; set; }
+
+        [JsonPropertyName("spawnLocations")]
+        public List<JsonBossLocationDto>? SpawnLocations { get; set; }
+    }
+
+    private class JsonBossLocationDto
+    {
+        [JsonPropertyName("spawnKey")]
+        public string? SpawnKey { get; set; }
+
+        [JsonPropertyName("chance")]
+        public double Chance { get; set; }
+
+        [JsonPropertyName("positions")]
+        public List<JsonPositionDto>? Positions { get; set; }
     }
 
     private class JsonLootContainerPositionDto
@@ -1007,8 +1167,35 @@ public class JsonTarkovDevClient
         [JsonPropertyName("avg24hPrice")]
         public int? Avg24hPrice { get; set; }
 
+        [JsonPropertyName("basePrice")]
+        public double BasePrice { get; set; }
+
+        [JsonPropertyName("width")]
+        public int Width { get; set; }
+
+        [JsonPropertyName("height")]
+        public int Height { get; set; }
+
+        [JsonPropertyName("stackMaxSize")]
+        public int StackMaxSize { get; set; }
+
+        [JsonPropertyName("minLevelForFlea")]
+        public int? MinLevelForFlea { get; set; }
+
         [JsonPropertyName("sellToTrader")]
         public List<JsonSellToTraderDto>? SellToTrader { get; set; }
+    }
+
+    private class JsonFleaMarketDto
+    {
+        [JsonPropertyName("minPlayerLevel")]
+        public int MinPlayerLevel { get; set; }
+
+        [JsonPropertyName("sellOfferFeeRate")]
+        public double SellOfferFeeRate { get; set; }
+
+        [JsonPropertyName("sellRequirementFeeRate")]
+        public double SellRequirementFeeRate { get; set; }
     }
 
     private class JsonSellToTraderDto

@@ -23,6 +23,13 @@ public class MapNameResolverTests
     [InlineData("Icebreaker", "icebreaker")]
     [InlineData("Terminal", "terminal")]
     [InlineData("End_of_line", "end-of-the-line")]
+    [InlineData("factory_day", "factory")]
+    [InlineData("city", "streets-of-tarkov")]
+    [InlineData("Shopping_Mall", "interchange")]
+    [InlineData("shoreline", "shoreline")]
+    [InlineData("woods", "woods")]
+    [InlineData("sandbox", "ground-zero")]
+    [InlineData("Sandbox_SL", "ground-zero")]
     public void ResolvesKnownNameIds(string nameId, string expectedNormalizedName)
     {
         Assert.Equal(expectedNormalizedName, MapNameResolver.ToNormalizedName(nameId));
