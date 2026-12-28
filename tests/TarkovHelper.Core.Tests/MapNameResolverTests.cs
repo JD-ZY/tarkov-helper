@@ -20,10 +20,20 @@ public class MapNameResolverTests
     [InlineData("Sandbox_high", "ground-zero")]
     [InlineData("Sandbox_start", "ground-zero")]
     [InlineData("Labyrinth", "the-labyrinth")]
+    [InlineData("Icebreaker", "icebreaker")]
+    [InlineData("Terminal", "terminal")]
+    [InlineData("End_of_line", "end-of-the-line")]
     public void ResolvesKnownNameIds(string nameId, string expectedNormalizedName)
     {
         Assert.Equal(expectedNormalizedName, MapNameResolver.ToNormalizedName(nameId));
     }
+
+    [Theory]
+    [InlineData("end-of-the-line", "End of the Line")]
+    [InlineData("the-lab", "The Lab")]
+    [InlineData("streets-of-tarkov", "Streets of Tarkov")]
+    public void DisplayName_ReadsNaturally(string normalizedName, string expected) =>
+        Assert.Equal(expected, MapNames.Display(normalizedName));
 
     [Fact]
     public void UnknownNameId_ReturnsNull()

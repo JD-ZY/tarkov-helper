@@ -20,7 +20,39 @@
                        Text="Waiting for map/position data..." />
         </DockPanel>
 
-        <skia:SKElement x:Name="MapCanvas" Grid.Row="1" PaintSurface="OnPaintSurface"
-                         SizeChanged="OnSizeChanged" />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="240" />
+            </Grid.ColumnDefinitions>
+
+            <skia:SKElement x:Name="MapCanvas" PaintSurface="OnPaintSurface" SizeChanged="OnSizeChanged" />
+
+            <DockPanel Grid.Column="1" Margin="0,0,10,10" TextElement.Foreground="LightGray">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <ComboBox x:Name="ExtractFactionComboBox" DockPanel.Dock="Right" Width="110" SelectedIndex="0"
+                              SelectionChanged="OnExtractFactionChanged">
+                        <ComboBoxItem Content="PMC and Scav" />
+                        <ComboBoxItem Content="PMC" />
+                        <ComboBoxItem Content="Scav" />
+                    </ComboBox>
+                    <TextBlock Text="Extracts" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock x:Name="SeasonWarningText" DockPanel.Dock="Top" Foreground="#ffd75a" TextWrapping="Wrap"
+                           Margin="0,0,0,8" Visibility="Collapsed" />
+                <TextBlock x:Name="ExtractListStatusText" DockPanel.Dock="Top" TextWrapping="Wrap" />
+                <ListBox x:Name="ExtractList" Background="Transparent" BorderThickness="0" SelectionChanged="OnExtractSelected"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ToolTip="Click one to highlight it on the map">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,2">
+                                <Ellipse Width="9" Height="9" Fill="{Binding Brush}" Margin="0,4,7,0" VerticalAlignment="Top" />
+                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="White" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
     </Grid>
 </Window>

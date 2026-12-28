@@ -56,6 +56,10 @@ quest *data* (`tasks-cache.json`) but never *progress*.
   (`GameLogWatcher.CharacterCreated`). `QuestRepository.StartNewCharacter`
   then clears that mode (keeping a `.before-*.json` backup), and quest events
   older than the character are ignored on replay.
+- Things the player types in (hideout levels in `HideoutRepository`; level,
+  faction and trader level in `PlayerCharacterRepository`) are per mode too.
+  They're cleared when the file is older than the character
+  (`ModeFiles.ClearIfOlderThan`), so don't rewrite those files without reason.
 - `mode` is a required parameter on every `QuestRepository` method on purpose:
   a default value once let PvE progress be saved to the PvP files unnoticed.
 - `MainWindow` reloads quest data whenever `GameModeChanged` fires, so the
@@ -67,6 +71,23 @@ quest *data* (`tasks-cache.json`) but never *progress*.
   silently fail to fire `GameModeChanged` - see the regression test
   `ReplayHistory_ThenLiveSessionModeLine_StillFiresGameModeChangedEvenIfSameModeAsLastReplayedSession`
   in `GameLogWatcherHistoryTests.cs` for the exact failure mode this guards.
+
+## Planning features
+
+Logic is in Core (`KeepList`, `RaidPlanner`, `AmmoGuide`,
+`QuestAvailability.CanStart`), UI in `MainWindow.Planning.cs`. Things about
+tarkov.dev's data that are easy to get wrong:
+
+- "Find 3 X" and "hand over 3 X" are separate objectives about the same items.
+- Many hand-ins accept any one of several items; show those as one choice.
+- About 170 quests have a requirement tarkov.dev can't describe
+  (`otherRequirements` of type `globalVariable`). Never claim those are open.
+- Every Customs extract has `switch` set, so that field means nothing.
+- There's no data for PvP Season's extract changes; the UI warns about it.
+- The logs only record whole quests, never individual objectives.
+
+`MainWindow(appDataFolder, watchInput: false)` opens the window on a copy of
+the data without the input hook, which is handy for checking UI changes.
 
 ## EFT log sessions
 

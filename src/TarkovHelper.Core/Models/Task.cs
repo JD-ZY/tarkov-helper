@@ -61,6 +61,13 @@ public class TaskObjective
     public int? Count { get; set; }
     public bool? FoundInRaid { get; set; }
 
+    // Keys needed to get to the objective. Every entry is needed; an entry
+    // with several items means any one of them will do.
+    public List<List<Item>> RequiredKeys { get; set; } = new();
+
+    // Item placed by a "mark" objective (e.g. an MS2000 Marker).
+    public Item? MarkerItem { get; set; }
+
     // Exact in-raid position(s), when available - most objectives
     // reference a map (see Maps) but not all have a precise spot.
     public List<ObjectiveZone> Zones { get; set; } = new();
@@ -75,6 +82,12 @@ public class TaskStatusRequirement
 public class TaskRef
 {
     public string? Id { get; set; }
+}
+
+public class TaskTraderRequirement
+{
+    public string TraderName { get; set; } = string.Empty;
+    public int Level { get; set; }
 }
 
 public class QuestTask
@@ -92,6 +105,14 @@ public class QuestTask
     public string? WikiLink { get; set; }
     public bool? KappaRequired { get; set; }
     public List<TaskStatusRequirement> TaskRequirements { get; set; } = new();
+    public List<TaskTraderRequirement> TraderRequirements { get; set; } = new();
+
+    // The game also checks something tarkov.dev can't put into words (mostly
+    // internal counters), so there's no telling whether the quest is open.
+    public bool HasHiddenRequirement { get; set; }
+
+    // "BEAR" or "USEC" for the quests only one side gets, otherwise "Any".
+    public string? FactionName { get; set; }
     public List<TaskObjective> Objectives { get; set; } = new();
 
     // Local-only tracking state, not from the API.

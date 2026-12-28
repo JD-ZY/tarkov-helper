@@ -1,8 +1,9 @@
+using System.ComponentModel;
 using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.App;
 
-public class HideoutStationRow
+public class HideoutStationRow : INotifyPropertyChanged
 {
     public HideoutStationRow(HideoutStation station)
     {
@@ -17,8 +18,17 @@ public class HideoutStationRow
     public int CurrentLevel
     {
         get => Station.CurrentLevel;
-        set => Station.CurrentLevel = Math.Clamp(value, 0, MaxLevel);
+        set
+        {
+            Station.CurrentLevel = Math.Clamp(value, 0, MaxLevel);
+
+            // Empty name = every property: the "next level" columns follow
+            // from this one.
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        }
     }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     public string NextLevelStatus => CurrentLevel >= MaxLevel
         ? "Max level"

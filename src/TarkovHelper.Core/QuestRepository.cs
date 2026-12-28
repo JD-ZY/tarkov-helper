@@ -34,7 +34,9 @@ public class QuestRepository
     // filter and their markers never rendered. (That client is gone now -
     // api.tarkov.dev/graphql was retired and answers HTTP 410 - but its old
     // caches may still be on disk.)
-    private const int CacheSchemaVersion = 5;
+    // v6: added objective maps, required keys and marker items, trader level
+    // requirements and faction, for the raid plan and keep list.
+    private const int CacheSchemaVersion = 6;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;
@@ -72,17 +74,10 @@ public class QuestRepository
         Path.Combine(_appDataFolder, mode == GameMode.Pve ? "tasks-cache-pve.json" : "tasks-cache.json");
 
     private string ProgressFilePath(GameMode mode) =>
-        Path.Combine(_appDataFolder, $"quest-progress{ModeSuffix(mode)}.json");
+        Path.Combine(_appDataFolder, $"quest-progress{ModeFiles.Suffix(mode)}.json");
 
     private string ActiveFilePath(GameMode mode) =>
-        Path.Combine(_appDataFolder, $"active-quests{ModeSuffix(mode)}.json");
-
-    private static string ModeSuffix(GameMode mode) => mode switch
-    {
-        GameMode.Pve => "-pve",
-        GameMode.PvpSeason => "-season",
-        _ => string.Empty,
-    };
+        Path.Combine(_appDataFolder, $"active-quests{ModeFiles.Suffix(mode)}.json");
 
     // When each mode's current character was created, as far as we've seen.
     private string CharactersFilePath => Path.Combine(_appDataFolder, "characters.json");
@@ -251,8 +246,8 @@ public class QuestRepository
             return false;
         }
 
-        BackUp(ProgressFilePath(mode), createdAt);
-        BackUp(ActiveFilePath(mode), createdAt);
+        ModeFiles.BackUp(ProgressFilePath(mode), createdAt);
+        ModeFiles.BackUp(ActiveFilePath(mode), createdAt);
         SaveIdSet(ProgressFilePath(mode), new HashSet<string>());
         SaveIdSet(ActiveFilePath(mode), new HashSet<string>());
 
@@ -283,19 +278,9 @@ public class QuestRepository
 
             if (ids.Overlaps(seasonOnlyIds))
             {
-                BackUp(pathFor(GameMode.Regular), DateTime.Now);
+                ModeFiles.BackUp(pathFor(GameMode.Regular), DateTime.Now);
                 SaveIdSet(pathFor(GameMode.Regular), ids.Except(seasonOnlyIds).ToHashSet());
             }
-        }
-    }
-
-    // Keeps a copy of progress that's about to be cleared, since quests
-    // ticked off by hand can't be recovered from the logs.
-    private static void BackUp(string filePath, DateTime time)
-    {
-        if (File.Exists(filePath))
-        {
-            File.Copy(filePath, Path.ChangeExtension(filePath, $".before-{time:yyyyMMdd-HHmmss}.json"), overwrite: true);
         }
     }
 

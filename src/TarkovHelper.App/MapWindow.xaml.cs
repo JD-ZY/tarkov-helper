@@ -4,6 +4,7 @@ using System.Windows;
 using SkiaSharp;
 using SkiaSharp.Views.Desktop;
 using Svg.Skia;
+using TarkovHelper.Core;
 using TarkovHelper.Core.JsonFallback;
 using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
@@ -14,13 +15,17 @@ namespace TarkovHelper.App;
 public partial class MapWindow : Window
 {
     private readonly MapDataRepository _mapDataRepository;
-    private readonly JsonTarkovDevClient _extractsClient = new();
+    private readonly ExtractRepository _extractRepository;
+    private readonly JsonTarkovDevClient _lootClient = new();
     private readonly HttpClient _http = new();
     private Dictionary<string, MapCalibration>? _calibrations;
     private Dictionary<string, List<MapExtract>>? _extractsByMap;
     private Dictionary<string, List<LootContainerSpawn>>? _lootContainersByMap;
 
+    // Set even when there's no image (and so no calibration) for the map.
+    private string? _currentMapName;
     private MapCalibration? _currentCalibration;
+    private MapExtract? _highlightedExtract;
     private List<MapExtract> _currentExtracts = new();
     private List<ObjectiveMarker> _currentObjectiveMarkers = new();
     private List<LootContainerSpawn> _currentLootContainers = new();
@@ -88,10 +93,11 @@ public partial class MapWindow : Window
     // the most recent request when its async work completes.
     private int _mapRequestGeneration;
 
-    public MapWindow(string appDataFolder)
+    public MapWindow(string appDataFolder, ExtractRepository extractRepository)
     {
         InitializeComponent();
         _appDataFolder = appDataFolder;
+        _extractRepository = extractRepository;
         _mapDataRepository = new MapDataRepository(null, appDataFolder);
         Loaded += async (_, _) => await LoadCalibrationsAsync();
         Loaded += async (_, _) => await LoadExtractsAsync();
@@ -123,18 +129,16 @@ public partial class MapWindow : Window
 
         var options = new List<MapOption> { new("Follow current raid", null) };
         options.AddRange(_calibrations.Keys
+            .Union((_extractsByMap ?? new()).Where(m => m.Value.Count > 0).Select(m => MapNames.BaseName(m.Key)))
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-            .Select(name => new MapOption(TitleCaseNormalizedName(name), name)));
+            .Select(name => new MapOption(MapNames.Display(name), name)));
 
         MapSelector.SelectionChanged -= OnMapSelectorChanged;
+        var pickedMap = _isManualMapOverride ? (MapSelector.SelectedItem as MapOption)?.NormalizedName : null;
         MapSelector.ItemsSource = options;
-        MapSelector.SelectedIndex = 0;
+        MapSelector.SelectedItem = options.Find(o => o.NormalizedName == pickedMap) ?? options[0];
         MapSelector.SelectionChanged += OnMapSelectorChanged;
     }
-
-    private static string TitleCaseNormalizedName(string normalizedName) =>
-        string.Join(' ', normalizedName.Split('-', StringSplitOptions.RemoveEmptyEntries)
-            .Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
 
     // Keeps the dropdown's displayed selection truthful after a
     // SetCurrentMapAsync call it didn't itself originate (e.g. MainWindow
@@ -188,35 +192,64 @@ public partial class MapWindow : Window
     {
         try
         {
-            _extractsByMap = await _extractsClient.GetExtractsByMapAsync();
-            if (_currentCalibration is not null)
-            {
-                UpdateCurrentExtracts(_currentCalibration.NormalizedName);
-                MapCanvas.InvalidateVisual();
-            }
+            _extractsByMap = await _extractRepository.LoadExtractsAsync();
+
+            // Maps without an image can still show their extracts.
+            PopulateMapSelector();
+            UpdateCurrentExtracts();
         }
         catch (Exception)
         {
             // Extracts are a display enhancement, not core functionality -
-            // fail quietly and just show the map without them rather than
-            // blocking on this fetch or clobbering MapStatusText's more
-            // important calibration/image-load status.
+            // show the map without them rather than blocking on this fetch
+            // or clobbering MapStatusText's more important status.
             _extractsByMap = null;
+            ExtractListStatusText.Text = "Couldn't load the extract list.";
         }
     }
 
-    private void UpdateCurrentExtracts(string normalizedName)
+    private string? SelectedExtractFaction => ExtractFactionComboBox.SelectedIndex switch { 1 => "pmc", 2 => "scav", _ => null };
+
+    // Shows the current map's extracts for the chosen faction, both in the
+    // list and on the map.
+    private void UpdateCurrentExtracts()
     {
-        _currentExtracts = _extractsByMap is not null && _extractsByMap.TryGetValue(normalizedName, out var extracts)
-            ? extracts
-            : new List<MapExtract>();
+        var extracts = _currentMapName is not null ? _extractsByMap?.GetValueOrDefault(_currentMapName) : null;
+        _currentExtracts = (extracts ?? new()).Where(e => ExtractRow.IsUsableBy(e, SelectedExtractFaction)).ToList();
+        _highlightedExtract = null;
+        ExtractList.ItemsSource = ExtractRow.For(_currentExtracts, SelectedExtractFaction);
+        ExtractListStatusText.Text = _currentMapName is null ? "Pick a map to see its extracts."
+            : _extractsByMap is not null && _currentExtracts.Count == 0 ? "No extracts known for this map."
+            : string.Empty;
+        MapCanvas.InvalidateVisual();
+    }
+
+    private void OnExtractFactionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        // Also raised while the window is being built.
+        if (IsLoaded)
+        {
+            UpdateCurrentExtracts();
+        }
+    }
+
+    private void OnExtractSelected(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        _highlightedExtract = (ExtractList.SelectedItem as ExtractRow)?.Extract;
+        MapCanvas.InvalidateVisual();
+    }
+
+    public void SetGameMode(GameMode mode)
+    {
+        SeasonWarningText.Text = ExtractRow.SeasonWarning;
+        SeasonWarningText.Visibility = mode == GameMode.PvpSeason ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task LoadLootContainersAsync()
     {
         try
         {
-            _lootContainersByMap = await _extractsClient.GetLootContainersByMapAsync();
+            _lootContainersByMap = await _lootClient.GetLootContainersByMapAsync();
             if (_currentCalibration is not null)
             {
                 UpdateCurrentLootContainers(_currentCalibration.NormalizedName);
@@ -275,14 +308,16 @@ public partial class MapWindow : Window
         {
             _currentCalibration = null;
             _currentMapPicture = null;
-            _currentExtracts = new List<MapExtract>();
             _currentLootContainers = new List<LootContainerSpawn>();
-            MapStatusText.Text = $"No map data available for '{normalizedName}'";
-            MapCanvas.InvalidateVisual();
+            _currentMapName = normalizedName;
+            SyncMapSelectorTo(normalizedName, isUserSelection);
+            UpdateCurrentExtracts();
+            MapStatusText.Text = $"There's no map image for {MapNames.Display(normalizedName)} yet";
             return;
         }
 
-        UpdateCurrentExtracts(normalizedName);
+        _currentMapName = normalizedName;
+        UpdateCurrentExtracts();
         UpdateCurrentLootContainers(normalizedName);
         SyncMapSelectorTo(normalizedName, isUserSelection);
 
@@ -292,7 +327,7 @@ public partial class MapWindow : Window
         _currentMapSvg = null;
         var previousTileBitmap = _currentTileBitmap;
         _currentTileBitmap = null;
-        MapStatusText.Text = $"Loading map image for {normalizedName}...";
+        MapStatusText.Text = $"Loading map image for {MapNames.Display(normalizedName)}...";
 
         if (calibration.SvgPath is not null)
         {
@@ -316,7 +351,7 @@ public partial class MapWindow : Window
                 using var stream = new MemoryStream(svgBytes);
                 _currentMapPicture = svg.Load(stream);
                 _currentMapSvg = svg;
-                MapStatusText.Text = $"Map: {normalizedName}";
+                MapStatusText.Text = $"Map: {MapNames.Display(normalizedName)}";
             }
             catch (Exception ex)
             {
@@ -343,7 +378,7 @@ public partial class MapWindow : Window
                 _currentTileBitmap = bitmap;
                 _currentTileGrid = grid;
                 MapStatusText.Text = bitmap is not null
-                    ? $"Map: {normalizedName}"
+                    ? $"Map: {MapNames.Display(normalizedName)}"
                     : $"Failed to load map image for {normalizedName}: no tiles loaded";
             }
             catch (Exception ex)
@@ -364,7 +399,7 @@ public partial class MapWindow : Window
             // forever (nothing further ever ran to change it), which read
             // as a hang rather than what it actually was: there was never
             // anything to load.
-            MapStatusText.Text = $"No map image available for {normalizedName}";
+            MapStatusText.Text = $"There's no map image for {MapNames.Display(normalizedName)} yet";
         }
 
         // Safe to dispose only now that the new picture/bitmap (if any) is
@@ -582,7 +617,7 @@ public partial class MapWindow : Window
         {
             DrawLootContainers(canvas, _currentLootContainers, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         }
-        DrawExtracts(canvas, _currentExtracts, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+        DrawExtracts(canvas, _currentExtracts, _highlightedExtract, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         DrawObjectiveMarkers(canvas, _currentObjectiveMarkers, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
 
         if (_lastPosition is { } position)
@@ -625,12 +660,12 @@ public partial class MapWindow : Window
         }
     }
 
-    private static readonly SKColor PmcExtractColor = new(0x00, 0xe5, 0x99);
-    private static readonly SKColor ScavExtractColor = new(0xff, 0x78, 0x00);
-    private static readonly SKColor SharedExtractColor = new(0x00, 0xe4, 0xe5);
+    internal static readonly SKColor PmcExtractColor = new(0x00, 0xe5, 0x99);
+    internal static readonly SKColor ScavExtractColor = new(0xff, 0x78, 0x00);
+    internal static readonly SKColor SharedExtractColor = new(0x00, 0xe4, 0xe5);
 
     private static void DrawExtracts(
-        SKCanvas canvas, List<MapExtract> extracts, MapCalibration calibration,
+        SKCanvas canvas, List<MapExtract> extracts, MapExtract? highlighted, MapCalibration calibration,
         float svgViewBoxWidth, float svgViewBoxHeight, float scale, float offsetX, float offsetY)
     {
         if (extracts.Count == 0)
@@ -667,6 +702,12 @@ public partial class MapWindow : Window
             using var dotFillPaint = new SKPaint { Color = color, IsAntialias = true, Style = SKPaintStyle.Fill };
             canvas.DrawCircle(canvasX, canvasY, 4, dotFillPaint);
             canvas.DrawCircle(canvasX, canvasY, 4, dotStrokePaint);
+
+            if (extract == highlighted)
+            {
+                using var ringPaint = new SKPaint { Color = SKColors.White, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 3 };
+                canvas.DrawCircle(canvasX, canvasY, 14, ringPaint);
+            }
 
             var textX = canvasX + 6;
             var textY = canvasY + 4;

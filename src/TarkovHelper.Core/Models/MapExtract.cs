@@ -8,6 +8,12 @@ public class MapExtract
     // "pmc", "scav", or "shared" - verified exhaustive against live data.
     public string Faction { get; set; } = string.Empty;
 
+    // Something the player must hand over to leave here: an item's name, or
+    // money (IsPaid). The amount is left out because a patch can change it
+    // before tarkov.dev catches up.
+    public string? RequiredItemName { get; set; }
+    public bool IsPaid { get; set; }
+
     public float X { get; set; }
     public float Z { get; set; }
 }

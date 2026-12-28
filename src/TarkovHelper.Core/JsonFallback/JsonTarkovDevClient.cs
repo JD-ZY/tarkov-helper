@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.Core.JsonFallback;
@@ -330,36 +331,6 @@ public class JsonTarkovDevClient
         return result;
     }
 
-    // Ground Zero has three separate map entries in /maps by player-level
-    // bracket (Sandbox/Sandbox_high/Sandbox_start -> ground-zero/
-    // ground-zero-21/ground-zero-tutorial - verified against live data),
-    // but only ONE calibration entry exists in tarkov-dev's maps.json
-    // ("ground-zero") and MapNameResolver always resolves the current map
-    // to that single name regardless of player level. Left unnormalized,
-    // objective zones tagged "ground-zero-21" would never match the
-    // "ground-zero" the map window is actually showing, silently dropping
-    // markers for higher-level players - not a hypothetical, this
-    // reproduced for a real user.
-    // Same issue as Ground Zero above: Factory has a separate map ID/
-    // normalizedName for the night variant ("night-factory") in quest data,
-    // but only one "factory" calibration exists and MapNameResolver
-    // collapses both factory4_day and factory4_night to "factory" - left
-    // unaliased, every Factory-night-tagged objective zone (verified: 14
-    // real quests, 59 zone entries) silently never renders on either
-    // Factory raid variant.
-    private static readonly Dictionary<string, string> NormalizedNameAliases = new(StringComparer.Ordinal)
-    {
-        ["ground-zero-21"] = "ground-zero",
-        ["ground-zero-tutorial"] = "ground-zero",
-        ["night-factory"] = "factory",
-        // No objective currently ships a precise zone/possibleLocations on
-        // this variant (only the map-wide "maps" list, which produces no
-        // marker either way - verified against live data), but aliasing it
-        // now costs nothing and avoids silently reintroducing this same bug
-        // class if tarkov.dev ever adds precise Lab-dark positions.
-        ["the-lab-dark"] = "the-lab",
-    };
-
     // Objective zones reference maps by raw internal ID (e.g.
     // "653e6760052c01c1c805532f"), not normalizedName - resolve via the
     // same /maps endpoint used for extracts.
@@ -386,7 +357,7 @@ public class JsonTarkovDevClient
                 nameElement.ValueKind == JsonValueKind.String)
             {
                 var normalizedName = nameElement.GetString()!;
-                result[mapProperty.Name] = NormalizedNameAliases.GetValueOrDefault(normalizedName, normalizedName);
+                result[mapProperty.Name] = MapNames.BaseName(normalizedName);
             }
         }
 
@@ -401,8 +372,9 @@ public class JsonTarkovDevClient
     {
         var mapsJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/maps", ct);
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/maps_en", ct);
+        var itemNames = await FetchItemNamesAsync(gameMode, ct);
 
-        return ParseExtracts(mapsJson, translations);
+        return ParseExtracts(mapsJson, translations, itemNames);
     }
 
     // Loot container spawn points live in the same /maps endpoint as
@@ -492,7 +464,7 @@ public class JsonTarkovDevClient
 
     // Internal (not private) so tests can feed captured JSON fixtures directly.
     internal static Dictionary<string, List<MapExtract>> ParseExtracts(
-        JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations)
+        JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string>? itemNames = null)
     {
         var result = new Dictionary<string, List<MapExtract>>();
 
@@ -519,6 +491,10 @@ public class JsonTarkovDevClient
                     Id = e.Id ?? string.Empty,
                     Name = e.Name is not null ? Translate(e.Name) : string.Empty,
                     Faction = e.Faction ?? "shared",
+                    IsPaid = KeepList.IsCurrency(e.TransferItem?.Item),
+                    RequiredItemName = e.TransferItem?.Item is { } itemId && !KeepList.IsCurrency(itemId)
+                        ? itemNames?.GetValueOrDefault(itemId) ?? "a special item"
+                        : null,
                     X = e.Position!.X,
                     Z = e.Position.Z,
                 })
@@ -548,6 +524,8 @@ public class JsonTarkovDevClient
         }
 
         string Translate(string key) => translations.TryGetValue(key, out var text) ? text : key;
+        string TraderName(string id) => traderNames.TryGetValue(id, out var name) ? name : id;
+        Item ToItem(string id) => new() { Id = id, Name = itemNames.TryGetValue(id, out var name) ? name : id };
 
         foreach (var taskProperty in tasksElement.EnumerateObject())
         {
@@ -564,9 +542,7 @@ public class JsonTarkovDevClient
                 Trader = new Trader
                 {
                     Id = dto.Trader,
-                    Name = dto.Trader is not null && traderNames.TryGetValue(dto.Trader, out var traderName)
-                        ? traderName
-                        : dto.Trader ?? string.Empty,
+                    Name = dto.Trader is not null ? TraderName(dto.Trader) : string.Empty,
                 },
                 Map = BuildTaskMap(dto.Map, mapNames),
                 MinPlayerLevel = dto.MinPlayerLevel,
@@ -577,6 +553,15 @@ public class JsonTarkovDevClient
                         Task = new TaskRef { Id = r.Task },
                         Status = r.Status ?? new List<string>(),
                     }).ToList(),
+                TraderRequirements = (dto.TraderRequirements ?? new List<JsonTaskTraderRequirementDto>())
+                    .Where(r => r.RequirementType == "level" && r.Trader is not null)
+                    .Select(r => new TaskTraderRequirement { TraderName = TraderName(r.Trader!), Level = (int)r.Value })
+                    .ToList(),
+                // "dialogue" just means the trader offers it in conversation.
+                HasHiddenRequirement =
+                    (dto.OtherRequirements ?? new List<JsonTaskOtherRequirementDto>()).Any(r => r.Type != "dialogue") ||
+                    (dto.TraderRequirements ?? new List<JsonTaskTraderRequirementDto>()).Any(r => r.RequirementType != "level"),
+                FactionName = dto.FactionName,
                 Objectives = (dto.Objectives ?? new List<JsonObjectiveDto>()).Select(o => new TaskObjective
                 {
                     Id = o.Id,
@@ -585,11 +570,11 @@ public class JsonTarkovDevClient
                     Optional = o.Optional,
                     Count = o.Count,
                     FoundInRaid = o.FoundInRaid,
-                    Items = (o.Items ?? new List<string>()).Select(itemId => new Item
-                    {
-                        Id = itemId,
-                        Name = itemNames.TryGetValue(itemId, out var itemName) ? itemName : itemId,
-                    }).ToList(),
+                    Items = (o.Items ?? new List<string>()).Select(ToItem).ToList(),
+                    RequiredKeys = (o.RequiredKeys ?? new List<List<string>>()).Select(k => k.Select(ToItem).ToList()).ToList(),
+                    MarkerItem = o.MarkerItem is not null ? ToItem(o.MarkerItem) : null,
+                    Maps = (o.Maps ?? new List<string>()).Select(id => BuildTaskMap(id, mapNames)).OfType<GameMap>()
+                        .DistinctBy(m => m.NormalizedName).ToList(),
                     Zones = BuildZones(o, mapNames),
                 }).ToList(),
             };
@@ -618,13 +603,9 @@ public class JsonTarkovDevClient
         {
             Id = mapId,
             NormalizedName = normalizedName,
-            Name = TitleCaseNormalizedName(normalizedName),
+            Name = MapNames.Display(normalizedName),
         };
     }
-
-    private static string TitleCaseNormalizedName(string normalizedName) =>
-        string.Join(' ', normalizedName.Split('-', StringSplitOptions.RemoveEmptyEntries)
-            .Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
 
     // Combines two distinct position sources into one unified Zones list:
     // "zones" (a single fixed spot) and, for findQuestItem objectives only,
@@ -763,6 +744,15 @@ public class JsonTarkovDevClient
         [JsonPropertyName("objectives")]
         public List<JsonObjectiveDto>? Objectives { get; set; }
 
+        [JsonPropertyName("traderRequirements")]
+        public List<JsonTaskTraderRequirementDto>? TraderRequirements { get; set; }
+
+        [JsonPropertyName("otherRequirements")]
+        public List<JsonTaskOtherRequirementDto>? OtherRequirements { get; set; }
+
+        [JsonPropertyName("factionName")]
+        public string? FactionName { get; set; }
+
         // Raw map ID (e.g. "653e6760052c01c1c805532f"), not a normalizedName
         // or nested object - same raw-ID shape as objective zones' "map"
         // field, resolved via the same mapNames lookup. Real bug: this
@@ -782,6 +772,26 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("status")]
         public List<string>? Status { get; set; }
+    }
+
+    private class JsonTaskOtherRequirementDto
+    {
+        [JsonPropertyName("type")]
+        public string? Type { get; set; }
+    }
+
+    private class JsonTaskTraderRequirementDto
+    {
+        [JsonPropertyName("trader")]
+        public string? Trader { get; set; }
+
+        // "level" is a loyalty level; other types (e.g. reputation) can have
+        // fractional values.
+        [JsonPropertyName("requirementType")]
+        public string? RequirementType { get; set; }
+
+        [JsonPropertyName("value")]
+        public double Value { get; set; }
     }
 
     private class JsonObjectiveDto
@@ -809,6 +819,16 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("zones")]
         public List<JsonZoneDto>? Zones { get; set; }
+
+        // Raw map IDs, like the task's own "map".
+        [JsonPropertyName("maps")]
+        public List<string>? Maps { get; set; }
+
+        [JsonPropertyName("requiredKeys")]
+        public List<List<string>>? RequiredKeys { get; set; }
+
+        [JsonPropertyName("markerItem")]
+        public string? MarkerItem { get; set; }
 
         [JsonPropertyName("possibleLocations")]
         public List<JsonPossibleLocationDto>? PossibleLocations { get; set; }
@@ -870,6 +890,12 @@ public class JsonTarkovDevClient
         public string? NormalizedName { get; set; }
     }
 
+    private class JsonTransferItemDto
+    {
+        [JsonPropertyName("item")]
+        public string? Item { get; set; }
+    }
+
     private class JsonExtractDto
     {
         [JsonPropertyName("id")]
@@ -880,6 +906,9 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("faction")]
         public string? Faction { get; set; }
+
+        [JsonPropertyName("transferItem")]
+        public JsonTransferItemDto? TransferItem { get; set; }
 
         [JsonPropertyName("position")]
         public JsonPositionDto? Position { get; set; }

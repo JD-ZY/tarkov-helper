@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     private readonly QuestRepository _repository;
     private readonly HideoutRepository _hideoutRepository;
     private readonly AmmoRepository _ammoRepository;
+    private readonly ExtractRepository _extractRepository;
+    private readonly PlayerCharacterRepository _characterRepository;
     private readonly JsonTarkovDevClient _itemNamesClient = new();
     private readonly GameLogWatcher _logWatcher = new();
     private readonly AppSettings _settings;
@@ -48,6 +50,9 @@ public partial class MainWindow : Window
     // that reads or saves progress for a task in _allTasks must use this.
     private GameMode _allTasksMode = GameMode.Regular;
 
+    // Which character _allStations' levels belong to.
+    private GameMode _allStationsMode = GameMode.Regular;
+
     // The map the map window is actually displaying, which can differ from
     // _currentMapNormalizedName (the live raid map) once the user picks a
     // different map from MapWindow's dropdown - objective markers must be
@@ -71,15 +76,25 @@ public partial class MainWindow : Window
     private string? _itemLookupItemId;
 
     public MainWindow()
+        : this(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TarkovHelper"),
+            watchInput: true)
+    {
+    }
+
+    // watchInput: false leaves out the item-lookup hotkey and screenshot
+    // tracking, so the window can be opened on test data without reacting
+    // to a game that's running.
+    public MainWindow(string appDataFolder, bool watchInput)
     {
         InitializeComponent();
 
-        _appDataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "TarkovHelper");
+        _appDataFolder = appDataFolder;
         _repository = new QuestRepository(new JsonTarkovDevClient(), _appDataFolder);
         _hideoutRepository = new HideoutRepository(new JsonTarkovDevClient(), _appDataFolder);
         _ammoRepository = new AmmoRepository(new JsonTarkovDevClient(), _appDataFolder);
+        _extractRepository = new ExtractRepository(new JsonTarkovDevClient(), _appDataFolder);
+        _characterRepository = new PlayerCharacterRepository(_appDataFolder);
         _settings = new AppSettings(_appDataFolder);
 
         // Order matters: wire the log watcher's event handlers and replay
@@ -90,11 +105,15 @@ public partial class MainWindow : Window
         // next full app restart.
         Loaded += (_, _) => StartLogWatcher();
         Loaded += async (_, _) => await LoadTasksAsync(forceRefresh: false);
-        Loaded += (_, _) => StartPositionWatcher();
+        Loaded += async (_, _) => await LoadExtractsAsync();
         Loaded += async (_, _) => await LoadHideoutAsync(forceRefresh: false);
         Loaded += async (_, _) => await LoadAmmoAsync(forceRefresh: false);
         Loaded += async (_, _) => await LoadItemNamesAsync();
-        Loaded += (_, _) => StartItemLookupHotkey();
+        if (watchInput)
+        {
+            Loaded += (_, _) => StartPositionWatcher();
+            Loaded += (_, _) => StartItemLookupHotkey();
+        }
         Loaded += async (_, _) => await CheckForUpdatesAsync();
         Closed += (_, _) => _logWatcher.Dispose();
         Closed += (_, _) => _positionWatcher.Dispose();
@@ -381,11 +400,15 @@ public partial class MainWindow : Window
         ItemLookupModeCheckBox.IsChecked = true;
         SearchBox.Text = itemName;
 
-        // Uncheck "active quests only" so quests that need this item but
+        // Show all quests so ones that need this item but
         // aren't started yet (or are still locked behind a prerequisite)
         // show up too - a "keep or sell" decision needs the full picture,
         // not just what's immediately actionable.
-        ActiveOnlyCheckBox.IsChecked = false;
+        QuestViewComboBox.SelectedIndex = (int)QuestView.All;
+
+        ItemLookupResultVerdict.Text = _keepList.Count > 0
+            ? KeepList.Describe(itemId, _keepList) is { Length: > 0 } verdict ? verdict : "Money: spend or save it"
+            : "Can't tell whether to keep it yet: quest or hideout data hasn't loaded";
 
         var priceParts = new List<string>();
         if (_itemDetails.TryGetValue(itemId, out var details))
@@ -545,13 +568,23 @@ public partial class MainWindow : Window
 
         try
         {
-            var stations = await _hideoutRepository.LoadStationsAsync(forceRefresh);
+            var mode = _currentGameMode;
+            var stations = await _hideoutRepository.LoadStationsAsync(mode, forceRefresh);
+
+            // The player switched mode while this was loading - see LoadTasksAsync.
+            if (mode != _currentGameMode)
+            {
+                return;
+            }
+
             _allStations = stations;
+            _allStationsMode = mode;
             HideoutGrid.ItemsSource = stations
                 .OrderBy(s => s.Name)
                 .Select(s => new HideoutStationRow(s))
                 .ToList();
-            HideoutStatusText.Text = $"{stations.Count} stations loaded";
+            HideoutStatusText.Text = $"{ModeName(mode)} hideout. Click a \"Current Level\" to set it; Tarkov doesn't record it where this app can read it.";
+            OnProgressChanged();
         }
         catch (Exception ex)
         {
@@ -607,12 +640,14 @@ public partial class MainWindow : Window
     private void ApplyAmmoFilter()
     {
         var query = AmmoSearchBox.Text;
-        var filtered = string.IsNullOrWhiteSpace(query)
-            ? _allAmmoRows
-            : _allAmmoRows
-                .Where(r => r.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                    || r.Caliber.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+        var buyableOnly = AmmoBuyableCheckBox.IsChecked == true;
+        var completedQuests = _allTasks.Where(t => t.IsComplete).Select(t => t.Name).ToHashSet();
+        var filtered = _allAmmoRows
+            .Where(r => string.IsNullOrWhiteSpace(query)
+                || r.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || r.Caliber.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Where(r => !buyableOnly || AmmoGuide.CanBuy(r.AmmoData, _character.TraderLevel, completedQuests))
+            .ToList();
 
         // DataGrid grouping requires an ICollectionView with a
         // GroupDescription, not a plain List<T> assigned directly
@@ -629,6 +664,8 @@ public partial class MainWindow : Window
         AmmoGrid.ItemsSource = view;
     }
 
+    private void OnAmmoBuyableChanged(object sender, RoutedEventArgs e) => ApplyAmmoFilter();
+
     private void OnAmmoSearchTextChanged(object sender, TextChangedEventArgs e) => ApplyAmmoFilter();
 
     private async void OnRefreshAmmoClick(object sender, RoutedEventArgs e) =>
@@ -644,7 +681,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        Dispatcher.InvokeAsync(() => _hideoutRepository.SetStationLevel(row.Station.Id, row.CurrentLevel));
+        var mode = _allStationsMode;
+        Dispatcher.InvokeAsync(() =>
+        {
+            _hideoutRepository.SetStationLevel(row.Station.Id, row.CurrentLevel, mode);
+            RefreshKeepList();
+        });
     }
 
     private void OnOpenMapClick(object sender, RoutedEventArgs e) => ShowMapWindow();
@@ -658,7 +700,8 @@ public partial class MainWindow : Window
     {
         if (_mapWindow is null || !_mapWindow.IsLoaded)
         {
-            _mapWindow = new MapWindow(_appDataFolder);
+            _mapWindow = new MapWindow(_appDataFolder, _extractRepository);
+            _mapWindow.SetGameMode(_currentGameMode);
             _mapWindow.Closed += (_, _) => _mapWindow = null;
             _mapWindow.MapSelectionChanged += OnMapWindowSelectionChanged;
             _displayedMapNormalizedName = _currentMapNormalizedName;
@@ -805,7 +848,7 @@ public partial class MainWindow : Window
             }
 
             _currentGameMode = e.Mode;
-            await LoadTasksAsync(forceRefresh: false);
+            await ReloadForCurrentCharacterAsync();
         });
 
         _logWatcher.MapLoading += (_, e) => Dispatcher.Invoke(() =>
@@ -813,9 +856,9 @@ public partial class MainWindow : Window
 
         _logWatcher.MapLoaded += (_, e) => Dispatcher.Invoke(() =>
         {
-            RaidStatusText.Text = $"Map: {e.MapNameId ?? "unknown"} ({(e.IsOnline ? "online" : "offline")})";
-
             var normalizedName = e.MapNameId is not null ? MapNameResolver.ToNormalizedName(e.MapNameId) : null;
+            var mapName = normalizedName is not null ? MapNames.Display(normalizedName) : e.MapNameId ?? "unknown";
+            RaidStatusText.Text = $"Map: {mapName} ({(e.IsOnline ? "online" : "offline")})";
             _currentMapNormalizedName = normalizedName;
             if (normalizedName is not null)
             {
@@ -829,6 +872,8 @@ public partial class MainWindow : Window
                 {
                     _displayedMapNormalizedName = normalizedName;
                 }
+
+                RefreshRaidPlan(selectMap: normalizedName);
             }
 
             UpdateObjectiveMarkers();
@@ -862,19 +907,28 @@ public partial class MainWindow : Window
         _logWatcher.CharacterCreated -= CollectCharacter;
 
         _repository.SyncWithLogs(questEvents, charactersCreated);
+        foreach (var created in charactersCreated)
+        {
+            _hideoutRepository.StartNewCharacter(created.Mode, created.Time);
+            _characterRepository.StartNewCharacter(created.Mode, created.Time);
+        }
 
         // Start on the character the player used last rather than always
         // loading PvP first and switching once the live logs are read.
         _currentGameMode = _logWatcher.LastReplayedGameMode ?? GameMode.Regular;
+        ShowCharacter();
 
         _logWatcher.TaskStatusChanged += (_, e) => Dispatcher.Invoke(() => OnTaskStatusChanged(e));
 
         // A wipe or new season while the app is open.
         _logWatcher.CharacterCreated += (_, e) => Dispatcher.Invoke(async () =>
         {
-            if (_repository.StartNewCharacter(e.Mode, e.Time) && e.Mode == _currentGameMode)
+            var isNew = _repository.StartNewCharacter(e.Mode, e.Time);
+            isNew |= _hideoutRepository.StartNewCharacter(e.Mode, e.Time);
+            isNew |= _characterRepository.StartNewCharacter(e.Mode, e.Time);
+            if (isNew && e.Mode == _currentGameMode)
             {
-                await LoadTasksAsync(forceRefresh: false);
+                await ReloadForCurrentCharacterAsync();
             }
         });
 
@@ -923,9 +977,22 @@ public partial class MainWindow : Window
                 break;
         }
 
-        ApplyFilter();
-        UpdateObjectiveMarkers();
+        OnProgressChanged();
     }
+
+    private async Task ReloadForCurrentCharacterAsync()
+    {
+        ShowCharacter();
+        _mapWindow?.SetGameMode(_currentGameMode);
+        await Task.WhenAll(LoadTasksAsync(forceRefresh: false), LoadHideoutAsync(forceRefresh: false));
+    }
+
+    private static string ModeName(GameMode mode) => mode switch
+    {
+        GameMode.Pve => "PvE",
+        GameMode.PvpSeason => "PvP Season",
+        _ => "PvP",
+    };
 
     private async Task LoadTasksAsync(bool forceRefresh)
     {
@@ -950,18 +1017,11 @@ public partial class MainWindow : Window
 
             var missingCount = _repository.CountActiveIdsMissingFrom(_allTasks, _allTasksMode);
             var activeCount = _allTasks.Count(t => t.IsActive && !t.IsComplete);
-            var modeName = mode switch
-            {
-                GameMode.Pve => "PvE",
-                GameMode.PvpSeason => "PvP Season",
-                _ => "PvP",
-            };
-            StatusText.Text = $"{modeName}: {activeCount} active, {_allTasks.Count} quests loaded" +
+            StatusText.Text = $"{ModeName(mode)}: {activeCount} active, {_allTasks.Count} quests loaded" +
                 (missingCount > 0 ? $" ({missingCount} more active but not in tarkov.dev's data)" : string.Empty);
 
             _isLoaded = true;
-            ApplyFilter();
-            UpdateObjectiveMarkers();
+            OnProgressChanged();
         }
         catch (Exception ex)
         {
@@ -1025,6 +1085,14 @@ public partial class MainWindow : Window
         _selfUpdater.ApplyUpdateAndRestart(_pendingUpdateZipPath, installDir, "TarkovHelper.App.exe");
     }
 
+    // Order matches QuestViewComboBox's items.
+    private enum QuestView
+    {
+        Active,
+        CanStart,
+        All,
+    }
+
     private void ApplyFilter()
     {
         if (!_isLoaded)
@@ -1033,8 +1101,7 @@ public partial class MainWindow : Window
         }
 
         var searchText = SearchBox.Text?.Trim() ?? string.Empty;
-        var availableOnly = AvailableOnlyCheckBox.IsChecked == true;
-        var activeOnly = ActiveOnlyCheckBox.IsChecked == true;
+        var view = (QuestView)QuestViewComboBox.SelectedIndex;
         var hideComplete = HideCompleteCheckBox.IsChecked == true;
         var itemLookupMode = ItemLookupModeCheckBox.IsChecked == true;
 
@@ -1079,15 +1146,12 @@ public partial class MainWindow : Window
             filtered = filtered.Where(t => !t.IsComplete);
         }
 
-        if (availableOnly)
+        filtered = view switch
         {
-            filtered = filtered.Where(t => QuestAvailability.IsAvailable(t, _tasksById));
-        }
-
-        if (activeOnly)
-        {
-            filtered = filtered.Where(t => t.IsActive);
-        }
+            QuestView.Active => filtered.Where(t => t.IsActive),
+            QuestView.CanStart => filtered.Where(t => QuestAvailability.CanStart(t, _tasksById, _character)),
+            _ => filtered.Where(t => QuestAvailability.IsForFaction(t, _character)),
+        };
 
         var items = filtered
             .OrderBy(t => t.MinPlayerLevel ?? 0)
@@ -1100,8 +1164,19 @@ public partial class MainWindow : Window
             item.PropertyChanged += OnQuestItemChanged;
         }
 
+        // The rows are rebuilt every time, so carry the selection (and with
+        // it the details panel) over by quest.
+        var selectedId = (QuestGrid.SelectedItem as QuestListItem)?.Task.Id;
         QuestGrid.ItemsSource = items;
-        CountText.Text = $"Showing {items.Count} of {_allTasks.Count} quests";
+        QuestGrid.SelectedItem = selectedId is not null ? items.Find(i => i.Task.Id == selectedId) : null;
+        CountText.Text = $"Showing {items.Count} of {_allTasks.Count} quests. Click one for details.";
+        if (view == QuestView.CanStart)
+        {
+            var hidden = _allTasks.Count(t =>
+                t.HasHiddenRequirement && QuestAvailability.MeetsKnownRequirements(t, _tasksById, _character));
+            CountText.Text += $" {hidden} more might be open too: Tarkov checks something for them that isn't published. " +
+                "The trader's own list in game is the final word.";
+        }
     }
 
     private void OnQuestItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -1114,11 +1189,14 @@ public partial class MainWindow : Window
         if (item.Task.Id is not null)
         {
             _repository.SetTaskComplete(item.Task.Id, item.IsComplete, _allTasksMode);
+
+            // The repository does the same with the saved copy.
+            item.Task.IsActive &= !item.IsComplete;
         }
 
-        // Completing a task can unlock others, so availability filtering
-        // needs to be recomputed rather than just leaving the grid stale.
-        ApplyFilter();
+        // Completing a task can unlock others and frees up its items, so
+        // everything derived from progress is recomputed.
+        OnProgressChanged();
     }
 
     private void OnFilterChanged(object sender, RoutedEventArgs e) => ApplyFilter();

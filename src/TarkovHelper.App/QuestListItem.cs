@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using TarkovHelper.Core;
 using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.App;
@@ -19,24 +20,11 @@ public class QuestListItem : INotifyPropertyChanged
     public string Name => Task.Name;
     public string TraderName => Task.Trader.Name;
     public string MapName => Task.Map?.Name ?? "Any map";
-    public int MinPlayerLevel => Task.MinPlayerLevel ?? 0;
+    public int? MinPlayerLevel => Task.MinPlayerLevel > 0 ? Task.MinPlayerLevel : null;
     public bool IsActive => Task.IsActive;
 
-    public string ItemsNeeded
-    {
-        get
-        {
-            var itemObjectives = Task.Objectives.Where(o => o.Items.Count > 0).ToList();
-            if (itemObjectives.Count == 0)
-            {
-                return string.Empty;
-            }
-
-            return string.Join("; ", itemObjectives.Select(o =>
-                $"{o.Count ?? 1}x {string.Join("/", o.Items.Select(i => i.ShortName ?? i.Name))}" +
-                (o.FoundInRaid == true ? " (FIR)" : string.Empty)));
-        }
-    }
+    public string ItemsNeeded => string.Join("; ", KeepList.ItemsUsedUp(Task).Select(use =>
+        $"{use.Count}x {RaidPlanner.ChoiceName(use.Items)}" + (use.FoundInRaid ? " (FIR)" : string.Empty)));
 
     public bool IsComplete
     {

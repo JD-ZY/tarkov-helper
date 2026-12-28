@@ -1,3 +1,4 @@
+using TarkovHelper.Core;
 using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.App;
@@ -13,6 +14,7 @@ public class AmmoRow
 
     public string Name => AmmoData.ShortName;
     public string Caliber => FormatCaliber(AmmoData.Caliber);
+    public string GoodFor => AmmoGuide.Describe(AmmoData);
     public int Damage => AmmoData.Damage;
     public int ArmorDamage => AmmoData.ArmorDamage;
     public int PenetrationPower => AmmoData.PenetrationPower;

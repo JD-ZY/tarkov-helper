@@ -1,0 +1,119 @@
+using TarkovHelper.Core.Models;
+
+namespace TarkovHelper.Core;
+
+public record RaidPlanQuest(string Name, string TraderName, List<string> Objectives);
+
+public class RaidPlan
+{
+    public List<RaidPlanQuest> Quests { get; } = new();
+
+    // Active quests with something to do in a raid that isn't tied to a map.
+    public List<RaidPlanQuest> AnyMapQuests { get; } = new();
+    public List<string> Keys { get; } = new();
+    public List<string> ItemsToBring { get; } = new();
+}
+
+// "I'm about to play this map - what can I get done, and what do I need?"
+public static class RaidPlanner
+{
+    // The rest (handing items in, reaching a trader level...) happens
+    // outside a raid.
+    private static readonly HashSet<string> InRaidTypes = new()
+    {
+        "visit", "shoot", "findItem", "findQuestItem", "plantItem", "plantQuestItem", "mark", "extract", "experience", "useItem",
+    };
+
+    public static RaidPlan Build(IEnumerable<QuestTask> tasks, string mapNormalizedName)
+    {
+        var plan = new RaidPlan();
+        var keys = new Dictionary<string, List<string>>();
+        var items = new Dictionary<string, (int Count, List<string> Quests)>();
+
+        foreach (var task in tasks.Where(t => t.IsActive && !t.IsComplete).OrderBy(t => t.Name))
+        {
+            var here = new List<TaskObjective>();
+            var anywhere = new List<TaskObjective>();
+            foreach (var objective in task.Objectives.Where(o => InRaidTypes.Contains(o.Type)))
+            {
+                var maps = MapsFor(task, objective);
+                if (maps.Count == 0)
+                {
+                    anywhere.Add(objective);
+                }
+                else if (maps.Contains(mapNormalizedName))
+                {
+                    here.Add(objective);
+                }
+            }
+
+            if (here.Count > 0)
+            {
+                plan.Quests.Add(new RaidPlanQuest(task.Name, task.Trader.Name, here.Select(DescribeObjective).ToList()));
+            }
+            if (anywhere.Any(o => !o.Optional))
+            {
+                plan.AnyMapQuests.Add(new RaidPlanQuest(task.Name, task.Trader.Name, anywhere.Select(DescribeObjective).ToList()));
+            }
+
+            foreach (var key in here.SelectMany(o => o.RequiredKeys).Where(k => k.Count > 0).Select(ChoiceName).Distinct())
+            {
+                if (!keys.TryGetValue(key, out var quests))
+                {
+                    keys[key] = quests = new List<string>();
+                }
+                quests.Add(task.Name);
+            }
+
+            foreach (var objective in here)
+            {
+                var needed = objective.MarkerItem is { } marker ? new List<Item> { marker }
+                    : objective.Type == "plantItem" ? objective.Items
+                    : new List<Item>();
+                if (needed.Count == 0)
+                {
+                    continue;
+                }
+
+                var name = ChoiceName(needed);
+                var (count, quests) = items.GetValueOrDefault(name, (0, new List<string>()));
+                quests.Add(task.Name);
+                items[name] = (count + (objective.Count ?? 1), quests);
+            }
+        }
+
+        plan.Keys.AddRange(keys.Select(k => $"{k.Key} ({string.Join(", ", k.Value)})"));
+        plan.ItemsToBring.AddRange(items.Select(i => $"{i.Value.Count}x {i.Key} ({string.Join(", ", i.Value.Quests.Distinct())})"));
+        return plan;
+    }
+
+    // How many active quests have something to do on each map.
+    public static Dictionary<string, int> CountQuestsByMap(IEnumerable<QuestTask> tasks) =>
+        tasks.Where(t => t.IsActive && !t.IsComplete)
+            .SelectMany(t => t.Objectives.Where(o => InRaidTypes.Contains(o.Type)).SelectMany(o => MapsFor(t, o)).Distinct())
+            .GroupBy(m => m)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+    // tarkov.dev's descriptions leave the number out ("Eliminate Scavs").
+    public static string DescribeObjective(TaskObjective objective) =>
+        objective.Description +
+        (objective.Count > 1 ? $" (x{objective.Count})" : string.Empty) +
+        (objective.Optional ? " (optional)" : string.Empty);
+
+    public static string ChoiceName(IReadOnlyCollection<Item> items) =>
+        string.Join(" or ", items.Take(4).Select(i => i.Name)) + (items.Count > 4 ? $" (+{items.Count - 4} more)" : string.Empty);
+
+    private static HashSet<string> MapsFor(QuestTask task, TaskObjective objective)
+    {
+        var maps = objective.Maps.Select(m => m.NormalizedName)
+            .Concat(objective.Zones.Select(z => z.MapNormalizedName).OfType<string>())
+            .ToHashSet();
+
+        if (maps.Count == 0 && task.Map is { } taskMap)
+        {
+            maps.Add(taskMap.NormalizedName);
+        }
+
+        return maps;
+    }
+}

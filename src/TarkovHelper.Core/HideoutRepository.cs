@@ -18,7 +18,7 @@ public class HideoutRepository
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _cacheFilePath;
-    private readonly string _levelsFilePath;
+    private readonly string _appDataFolder;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -33,10 +33,44 @@ public class HideoutRepository
         _client = client;
         Directory.CreateDirectory(appDataFolder);
         _cacheFilePath = Path.Combine(appDataFolder, "hideout-cache.json");
-        _levelsFilePath = Path.Combine(appDataFolder, "hideout-levels.json");
+        _appDataFolder = appDataFolder;
+        SplitSharedLevels();
     }
 
-    public async Task<List<HideoutStation>> LoadStationsAsync(bool forceRefresh = false, CancellationToken ct = default)
+    private string LevelsFilePath(GameMode mode) =>
+        Path.Combine(_appDataFolder, $"hideout-levels{ModeFiles.Suffix(mode)}.json");
+
+    // One-time upgrade: all three characters used to share one set of
+    // levels. There's no telling whose they were, so each starts from a copy.
+    // File.Copy keeps the original's timestamp, which lets
+    // StartNewCharacter clear a copy that's older than its character.
+    private void SplitSharedLevels()
+    {
+        foreach (var mode in new[] { GameMode.Pve, GameMode.PvpSeason })
+        {
+            if (File.Exists(LevelsFilePath(mode)))
+            {
+                continue;
+            }
+
+            if (File.Exists(LevelsFilePath(GameMode.Regular)))
+            {
+                File.Copy(LevelsFilePath(GameMode.Regular), LevelsFilePath(mode));
+            }
+            else
+            {
+                File.WriteAllText(LevelsFilePath(mode), "{}");
+            }
+        }
+    }
+
+    // A wipe or new season means an empty hideout. Returns false if the
+    // levels were already entered for this character.
+    public bool StartNewCharacter(GameMode mode, DateTime createdAt) =>
+        ModeFiles.ClearIfOlderThan(LevelsFilePath(mode), createdAt);
+
+    // The station data is the same in every mode; only the levels differ.
+    public async Task<List<HideoutStation>> LoadStationsAsync(GameMode mode, bool forceRefresh = false, CancellationToken ct = default)
     {
         var stations = await JsonCache.LoadAsync(
             _cacheFilePath,
@@ -47,7 +81,7 @@ public class HideoutRepository
             ParseCache,
             ct);
 
-        ApplyLocalLevels(stations);
+        ApplyLocalLevels(stations, mode);
         return stations;
     }
 
@@ -57,25 +91,25 @@ public class HideoutRepository
         return envelope?.SchemaVersion == CacheSchemaVersion && envelope.Stations.Count > 0 ? envelope.Stations : null;
     }
 
-    private void ApplyLocalLevels(List<HideoutStation> stations)
+    private void ApplyLocalLevels(List<HideoutStation> stations, GameMode mode)
     {
-        var levels = LoadLevels();
+        var levels = LoadLevels(mode);
         foreach (var station in stations)
         {
             station.CurrentLevel = levels.TryGetValue(station.Id, out var level) ? level : 0;
         }
     }
 
-    private Dictionary<string, int> LoadLevels()
+    private Dictionary<string, int> LoadLevels(GameMode mode)
     {
-        if (!File.Exists(_levelsFilePath))
+        if (!File.Exists(LevelsFilePath(mode)))
         {
             return new Dictionary<string, int>();
         }
 
         try
         {
-            var json = File.ReadAllText(_levelsFilePath);
+            var json = File.ReadAllText(LevelsFilePath(mode));
             return JsonSerializer.Deserialize<Dictionary<string, int>>(json) ?? new Dictionary<string, int>();
         }
         catch (JsonException)
@@ -84,9 +118,9 @@ public class HideoutRepository
         }
     }
 
-    public void SetStationLevel(string stationId, int level)
+    public void SetStationLevel(string stationId, int level, GameMode mode)
     {
-        var levels = LoadLevels();
+        var levels = LoadLevels(mode);
         if (level <= 0)
         {
             levels.Remove(stationId);
@@ -96,6 +130,6 @@ public class HideoutRepository
             levels[stationId] = level;
         }
 
-        File.WriteAllText(_levelsFilePath, JsonSerializer.Serialize(levels, JsonOptions));
+        File.WriteAllText(LevelsFilePath(mode), JsonSerializer.Serialize(levels, JsonOptions));
     }
 }

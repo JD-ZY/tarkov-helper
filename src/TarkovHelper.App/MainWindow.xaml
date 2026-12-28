@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:TarkovHelper.App"
         mc:Ignorable="d"
-        Title="Tarkov Helper" Height="650" Width="900">
+        Title="Tarkov Helper" Height="720" Width="1150">
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -26,10 +26,11 @@
             </StackPanel>
         </Border>
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+        <WrapPanel Grid.Row="1" Margin="0,0,0,10">
             <TextBlock Text="Tarkov Helper" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+            <Button x:Name="OpenMapButton" Content="Open map" Padding="10,3" Margin="15,0,0,0" VerticalAlignment="Center" Click="OnOpenMapClick" />
             <TextBlock x:Name="StatusText" Text="" Margin="15,0,0,0" VerticalAlignment="Center" Foreground="Gray"
-                       MaxWidth="260" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                       MaxWidth="330" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
             <Border Background="#222" CornerRadius="4" Margin="15,0,0,0" Padding="8,3">
                 <TextBlock x:Name="RaidStatusText" Text="Raid tracking: not started" Foreground="LightGray" />
             </Border>
@@ -42,8 +43,7 @@
                       VerticalAlignment="Center" Checked="OnAlwaysOnTopChanged" Unchecked="OnAlwaysOnTopChanged" />
             <Button x:Name="ItemLookupHotkeyButton" Content="Item lookup: Alt+Left Click" Margin="15,0,0,0"
                     Click="OnChangeItemLookupHotkeyClick" ToolTip="Click, then press the key or mouse button you want to use for item lookup" />
-            <Button x:Name="OpenMapButton" Content="Open map" Margin="15,0,0,0" Click="OnOpenMapClick" />
-        </StackPanel>
+        </WrapPanel>
 
         <!-- Manual alternative to the Alt+Click hover hotkey - type an
              item name, pick a match from the dropdown, and get the exact
@@ -61,13 +61,31 @@
              instead of appending to it). This app already filters
              ItemsSource itself on every text change, so WPF's competing
              built-in search must be off, not on. -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+        <WrapPanel Grid.Row="2" Margin="0,0,0,10">
             <TextBlock Text="Look up an item:" VerticalAlignment="Center" Margin="0,0,5,0" />
             <ComboBox x:Name="ItemSearchComboBox" Width="300" IsEditable="True" IsTextSearchEnabled="False"
                       StaysOpenOnEdit="True" TextBoxBase.TextChanged="OnItemSearchTextChanged"
                       SelectionChanged="OnItemSearchSelectionChanged"
-                      DisplayMemberPath="Name" ToolTip="Type an item name, then pick it from the dropdown to see prices and hideout needs" />
-        </StackPanel>
+                      DisplayMemberPath="Name" ToolTip="Type an item name, then pick it from the dropdown to see prices and whether to keep it" />
+            <TextBlock Text="My level:" VerticalAlignment="Center" Margin="25,0,5,0" />
+            <TextBox x:Name="PlayerLevelBox" Width="40" MaxLength="2" TextChanged="OnCharacterChanged"
+                     ToolTip="Tarkov doesn't record your level where this app can read it. Enter it to hide quests you're too low for." />
+            <TextBlock Text="Faction:" VerticalAlignment="Center" Margin="15,0,5,0" />
+            <ComboBox x:Name="FactionComboBox" Width="90" SelectedIndex="0" SelectionChanged="OnCharacterChanged"
+                      ToolTip="Hides quests that only the other faction gets">
+                <ComboBoxItem Content="Not set" />
+                <ComboBoxItem Content="BEAR" />
+                <ComboBoxItem Content="USEC" />
+            </ComboBox>
+            <TextBlock Text="Best trader level:" VerticalAlignment="Center" Margin="15,0,5,0" />
+            <ComboBox x:Name="TraderLevelComboBox" Width="45" SelectedIndex="0" SelectionChanged="OnCharacterChanged"
+                      ToolTip="Your highest trader loyalty level. Used for which quests you can start and which ammo you can buy.">
+                <ComboBoxItem Content="1" />
+                <ComboBoxItem Content="2" />
+                <ComboBoxItem Content="3" />
+                <ComboBoxItem Content="4" />
+            </ComboBox>
+        </WrapPanel>
 
         <TabControl x:Name="MainTabControl" Grid.Row="3">
             <TabItem x:Name="QuestsTabItem" Header="Quests &amp; Item Lookup">
@@ -78,36 +96,44 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                    <WrapPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10">
                         <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0" />
                         <TextBox x:Name="SearchBox" Width="220" TextChanged="OnFilterChanged" />
                         <CheckBox x:Name="ItemLookupModeCheckBox" Content="Search as item (what quests need this)" Margin="10,0,0,0"
                                   VerticalAlignment="Center" Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
-                        <CheckBox x:Name="ActiveOnlyCheckBox" Content="Active quests only" Margin="15,0,0,0"
-                                  VerticalAlignment="Center" IsChecked="True" Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
-                        <CheckBox x:Name="AvailableOnlyCheckBox" Content="Available only" Margin="15,0,0,0"
-                                  VerticalAlignment="Center" IsChecked="False" Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
+                        <TextBlock Text="Show:" VerticalAlignment="Center" Margin="15,0,5,0" />
+                        <!-- Order matches MainWindow's QuestView enum. -->
+                        <ComboBox x:Name="QuestViewComboBox" Width="150" SelectedIndex="0" SelectionChanged="OnFilterChanged">
+                            <ComboBoxItem Content="My active quests" />
+                            <ComboBoxItem Content="What can I do next?" />
+                            <ComboBoxItem Content="All quests" />
+                        </ComboBox>
                         <CheckBox x:Name="HideCompleteCheckBox" Content="Hide completed" Margin="15,0,0,0"
                                   VerticalAlignment="Center" IsChecked="True" Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
                         <Button x:Name="RefreshButton" Content="Refresh from tarkov.dev" Margin="15,0,0,0" Click="OnRefreshClick" />
-                    </StackPanel>
+                    </WrapPanel>
 
                     <!-- Only visible right after an item-lookup hotkey match - a
                          prominent, high-contrast banner (unlike the small gray
                          top-bar StatusText) so a price/hideout-need result is
                          easy to actually notice, not something you have to
                          hunt for. -->
-                    <Border x:Name="ItemLookupResultBanner" Grid.Row="1" Background="#2a3a2a" BorderBrush="#4a7a4a"
+                    <Border x:Name="ItemLookupResultBanner" Grid.Row="1" Grid.ColumnSpan="2" Background="#2a3a2a" BorderBrush="#4a7a4a"
                             BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
                         <StackPanel>
                             <TextBlock x:Name="ItemLookupResultName" FontSize="15" FontWeight="Bold" Foreground="White" />
+                            <TextBlock x:Name="ItemLookupResultVerdict" FontWeight="Bold" Foreground="#ffd75a" Margin="0,2,0,0" TextWrapping="Wrap" />
                             <TextBlock x:Name="ItemLookupResultPrices" Foreground="#a0e0a0" Margin="0,2,0,0" />
                             <TextBlock x:Name="ItemLookupResultHideout" Foreground="LightGray" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
-                    <DataGrid x:Name="QuestGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="False"
+                    <DataGrid x:Name="QuestGrid" Grid.Row="2" SelectionChanged="OnQuestSelectionChanged" AutoGenerateColumns="False" IsReadOnly="False"
                               CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn Header="Done" Binding="{Binding IsComplete, UpdateSourceTrigger=PropertyChanged}" Width="50" />
@@ -119,7 +145,83 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <TextBlock x:Name="CountText" Grid.Row="3" Margin="0,10,0,0" Foreground="Gray" />
+                    <Border x:Name="QuestDetailsPanel" Grid.Row="2" Grid.Column="1" Width="300" Margin="10,0,0,0" Padding="10,8"
+                            BorderBrush="#B0B0B0" BorderThickness="1" Background="White" Visibility="Collapsed">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel TextElement.Foreground="Black">
+                                <TextBlock x:Name="QuestDetailsName" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
+                                <TextBlock x:Name="QuestDetailsSummary" Foreground="Gray" TextWrapping="Wrap" />
+                                <Button x:Name="QuestWikiButton" Content="Open wiki guide" Padding="8,3" Margin="0,8,0,0"
+                                        HorizontalAlignment="Left" Click="OnQuestWikiClick" />
+                                <StackPanel x:Name="QuestDetailsBody" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <TextBlock x:Name="CountText" Grid.Row="3" Grid.ColumnSpan="2" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="Gray" />
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Raid plan">
+                <Grid Margin="0,10,0,0" Background="White" TextElement.Foreground="Black">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="10,10,10,0">
+                        <TextBlock Text="I'm going to:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <ComboBox x:Name="RaidPlanMapComboBox" Width="230" DisplayMemberPath="Label" SelectionChanged="OnRaidPlanMapChanged" />
+                        <TextBlock Text="Quest steps you've already done still show: Tarkov only records whole quests." Foreground="Gray"
+                                   VerticalAlignment="Center" Margin="15,0,0,0" />
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,0">
+                        <StackPanel x:Name="RaidPlanQuestsPanel" />
+                    </ScrollViewer>
+                    <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="10,0">
+                        <StackPanel x:Name="RaidPlanNeedsPanel" />
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Keep list">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <WrapPanel Margin="0,0,0,5">
+                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <TextBox x:Name="KeepListSearchBox" Width="220" TextChanged="OnKeepListFilterChanged" />
+                        <CheckBox x:Name="KeepListSoonCheckBox" Content="Only what I can use soon" Margin="15,0,0,0" VerticalAlignment="Center"
+                                  Checked="OnKeepListFilterChanged" Unchecked="OnKeepListFilterChanged"
+                                  ToolTip="Active quests, quests you can start now, and the next level of each hideout station" />
+                        <TextBlock x:Name="KeepListStatusText" Margin="15,0,0,0" VerticalAlignment="Center" Foreground="Gray" />
+                    </WrapPanel>
+                    <TextBlock Grid.Row="1" Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="Don't sell these: your remaining quests and hideout upgrades need them. Set your levels in the Hideout tab to keep this accurate. A quest counts in full until you finish it, even if you've handed some items in." />
+
+                    <DataGrid x:Name="KeepListGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">
+                        <DataGrid.Resources>
+                            <Style x:Key="Wrap" TargetType="TextBlock">
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                            </Style>
+                        </DataGrid.Resources>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="240" ElementStyle="{StaticResource Wrap}" />
+                            <DataGridTextColumn Header="Keep" Binding="{Binding Count}" Width="Auto" />
+                            <DataGridTextColumn Header="Found in raid" Binding="{Binding FoundInRaid}" Width="Auto" />
+                            <DataGridTextColumn Header="For quests" Binding="{Binding Quests}" Width="*" ElementStyle="{StaticResource Wrap}" />
+                            <DataGridTextColumn Header="For hideout" Binding="{Binding Hideout}" Width="*" ElementStyle="{StaticResource Wrap}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
                 </Grid>
             </TabItem>
 
@@ -130,18 +232,28 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
                         <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0" />
                         <TextBox x:Name="AmmoSearchBox" Width="220" TextChanged="OnAmmoSearchTextChanged"
                                  ToolTip="Filter by round name or caliber" />
+                        <CheckBox x:Name="AmmoBuyableCheckBox" Content="Only ammo I can buy" Margin="15,0,0,0"
+                                  VerticalAlignment="Center" Checked="OnAmmoBuyableChanged" Unchecked="OnAmmoBuyableChanged"
+                                  ToolTip="From traders at the level set at the top. Leaves out ammo locked behind a quest you haven't finished, and doesn't include the flea market." />
                         <TextBlock x:Name="AmmoStatusText" Text="" Margin="15,0,0,0" VerticalAlignment="Center" Foreground="Gray" />
                         <Button x:Name="RefreshAmmoButton" Content="Refresh from tarkov.dev" Margin="15,0,0,0" Click="OnRefreshAmmoClick" />
-                    </StackPanel>
+                    </WrapPanel>
 
                     <DataGrid x:Name="AmmoGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="Auto" MaxWidth="220" />
+                            <DataGridTextColumn Header="Good for" Binding="{Binding GoodFor}" Width="Auto">
+                                <DataGridTextColumn.HeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                        <Setter Property="ToolTip" Value="A rough guide for undamaged armour, based on a community rule of thumb. Armour gets weaker as it's hit." />
+                                    </Style>
+                                </DataGridTextColumn.HeaderStyle>
+                            </DataGridTextColumn>
                             <DataGridTextColumn Header="Damage" Binding="{Binding Damage}" Width="Auto" />
                             <DataGridTextColumn Header="Armor Dmg" Binding="{Binding ArmorDamage}" Width="Auto" />
                             <DataGridTextColumn Header="Penetration" Binding="{Binding PenetrationPower}" Width="Auto" />
@@ -192,7 +304,13 @@
                             <DataGridTextColumn Header="Station" Binding="{Binding Name}" Width="160" IsReadOnly="True" />
                             <DataGridTextColumn Header="Current Level" Binding="{Binding CurrentLevel, UpdateSourceTrigger=LostFocus}" Width="100" />
                             <DataGridTextColumn Header="Progress" Binding="{Binding NextLevelStatus}" Width="130" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Next Level Requires" Binding="{Binding NextLevelRequirements}" Width="*" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Next Level Requires" Binding="{Binding NextLevelRequirements}" Width="*" IsReadOnly="True">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

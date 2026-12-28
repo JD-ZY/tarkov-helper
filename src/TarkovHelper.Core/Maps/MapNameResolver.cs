@@ -32,6 +32,11 @@ public static class MapNameResolver
         ["Sandbox_high"] = "ground-zero",
         ["Sandbox_start"] = "ground-zero",
         ["Labyrinth"] = "the-labyrinth",
+        // From the same nameId field. End of the Line has extracts but no
+        // map image in tarkov-dev's maps.json yet (December 2026).
+        ["Icebreaker"] = "icebreaker",
+        ["Terminal"] = "terminal",
+        ["End_of_line"] = "end-of-the-line",
     };
 
     public static string? ToNormalizedName(string nameId) =>
