@@ -24,11 +24,18 @@ auto-update themselves (see "Self-update" below).
 
 ## Data sources
 
-- Primary: `api.tarkov.dev/graphql` (`TarkovDevClient`).
-- Fallback: `json.tarkov.dev` static mirror (`JsonTarkovDevClient`), used
-  when the GraphQL API is down (it has had real outages). Fetched data is
-  cached to disk in `%LocalAppData%\TarkovHelper\*.json`; a `CacheSchemaVersion`
-  bump in `QuestRepository` forces a refetch when a cached shape goes stale.
+- `json.tarkov.dev` static files (`JsonTarkovDevClient`) are the only source
+  for quests, hideout, ammo, items, extracts and loot. The old GraphQL API
+  (`api.tarkov.dev/graphql`) has been retired and answers HTTP 410 - don't
+  reintroduce it.
+- Map images/calibration come from `maps.json` in the-hideout/tarkov-dev
+  (`MapDataRepository`). Its `svgBounds`, when present, is the area the SVG
+  covers and differs from `bounds`; use `MapCalibration.ImageBounds` for
+  marker placement.
+- Fetched data is cached in `%LocalAppData%\TarkovHelper\*.json` through
+  `JsonCache`: refetched after 24 hours, falling back to the old copy if that
+  fails. A `CacheSchemaVersion` bump in a repository forces a refetch when a
+  cached shape goes stale.
 
 ## PvE vs PvP/PvP Season
 
@@ -43,6 +50,8 @@ PvP Season share `Regular` since tarkov.dev doesn't distinguish them).
   (active/completed quest IDs) in mode-scoped files (`tasks-cache-pve.json`
   vs `tasks-cache.json`, etc.) - Regular keeps the original unsuffixed
   names for backward compatibility with existing installs.
+- `mode` is a required parameter on every `QuestRepository` method on purpose:
+  a default value once let PvE progress be saved to the PvP files unnoticed.
 - `MainWindow` reloads quest data whenever `GameModeChanged` fires, so the
   quest list and the map's objective markers both reflect whichever mode
   is actually live.
@@ -52,6 +61,12 @@ PvP Season share `Regular` since tarkov.dev doesn't distinguish them).
   silently fail to fire `GameModeChanged` - see the regression test
   `ReplayHistory_ThenLiveSessionModeLine_StillFiresGameModeChangedEvenIfSameModeAsLastReplayedSession`
   in `GameLogWatcherHistoryTests.cs` for the exact failure mode this guards.
+
+## EFT log sessions
+
+EFT creates a new log folder every launch. `GameLogWatcher.Start` tails the
+newest one and rechecks every 5 seconds, so this app can be opened before EFT
+and survives EFT restarts.
 
 ## Self-update
 

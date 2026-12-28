@@ -71,12 +71,22 @@ public class MapCalibration
     public MapHeightExtent? HeightRange { get; set; }
     public List<MapLayer> Layers { get; set; } = new();
 
-    // World-space [[z0,x0],[z1,x1]] corners the SVG image is stretched to
-    // fill (maps.json's "bounds", or "svgBounds" if present) - needed to
-    // fit the transformed marker-coordinate space onto the SVG's own raw
-    // pixel/viewBox space, which is a separate, generally anisotropic scale
-    // from the marker transform itself. See MapCoordinateTransform remarks.
+    // World-space [[x0,z0],[x1,z1]] corners of the map (maps.json's
+    // "bounds") - what a tile-based map's image covers, and what an SVG
+    // covers too unless SvgBounds says otherwise.
     public float[][]? Bounds { get; set; }
+
+    // maps.json's "svgBounds": the area the SVG image covers when that
+    // differs from Bounds. tarkov-dev's frontend positions the SVG with this
+    // whenever it's present. Real bug from ignoring it: markers landed up to
+    // ~50m out on Interchange and ~28m on Reserve.
+    public float[][]? SvgBounds { get; set; }
+
+    // The rectangle the rendered map image is actually stretched across -
+    // needed to fit the transformed marker-coordinate space onto the image's
+    // own pixel space, which is a separate, generally anisotropic scale from
+    // the marker transform itself. See MapCoordinateTransform remarks.
+    public float[][]? ImageBounds => SvgPath is not null && SvgBounds is { Length: 2 } ? SvgBounds : Bounds;
 
     public List<MapPoi> Pois { get; set; } = new();
 }

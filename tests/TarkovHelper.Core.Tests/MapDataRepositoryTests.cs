@@ -94,4 +94,45 @@ public class MapDataRepositoryTests
         Assert.Equal(-215f, bigRed.X);
         Assert.Equal(-119f, bigRed.Z);
     }
+
+    // Real values from live maps.json (2026-12-28), trimmed.
+    private const string InterchangeJson = """
+        [{ "normalizedName": "interchange", "maps": [{
+          "key": "interchange", "projection": "interactive",
+          "transform": [0.23344884187488602, 149.40725879992706, 0.23344884187488602, 129.91593048969543],
+          "coordinateRotation": 180,
+          "bounds": [[640, -478.8], [-456.6, 462.4]],
+          "svgBounds": [[598, -442], [-433, 426]],
+          "svgPath": "https://assets.tarkov.dev/maps/svg/Interchange.svg" }] }]
+        """;
+
+    // Real bug: svgBounds was ignored, so markers were stretched across
+    // "bounds" while the image itself covers "svgBounds" - up to ~50m out
+    // here. The image's own corners must map exactly onto its pixel corners.
+    [Fact]
+    public void SvgMapWithSvgBounds_PlacesMarkersAgainstSvgBounds()
+    {
+        var calibration = MapDataRepository.ParseInteractiveCalibrations(InterchangeJson)["interchange"];
+
+        var (left, top) = MapCoordinateTransform.WorldToSvgPixel(598f, -442f, calibration, 1000f, 800f);
+        var (right, bottom) = MapCoordinateTransform.WorldToSvgPixel(-433f, 426f, calibration, 1000f, 800f);
+
+        Assert.Equal(0f, left, precision: 1);
+        Assert.Equal(0f, top, precision: 1);
+        Assert.Equal(1000f, right, precision: 1);
+        Assert.Equal(800f, bottom, precision: 1);
+    }
+
+    [Fact]
+    public void TileMap_IgnoresSvgBounds()
+    {
+        var calibration = new MapCalibration
+        {
+            TilePath = "https://example.invalid/{z}/{x}/{y}.png",
+            Bounds = [[10f, 0f], [0f, 10f]],
+            SvgBounds = [[5f, 0f], [0f, 5f]],
+        };
+
+        Assert.Same(calibration.Bounds, calibration.ImageBounds);
+    }
 }

@@ -66,7 +66,7 @@ public static class MapCoordinateTransform
     public static (float PixelX, float PixelY) WorldToSvgPixel(
         float worldX, float worldZ, MapCalibration calibration, float svgViewBoxWidth, float svgViewBoxHeight)
     {
-        if (calibration.Bounds is not { Length: 2 } bounds)
+        if (calibration.ImageBounds is not { Length: 2 } bounds)
         {
             throw new InvalidOperationException(
                 $"Map '{calibration.NormalizedName}' has no bounds data - cannot fit marker onto SVG.");

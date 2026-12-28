@@ -22,24 +22,14 @@ public class MapDataRepository
         _cacheFilePath = Path.Combine(appDataFolder, "maps-cache.json");
     }
 
-    public async Task<Dictionary<string, MapCalibration>> LoadCalibrationsAsync(
-        bool forceRefresh = false, CancellationToken ct = default)
-    {
-        string? rawJson = null;
-
-        if (!forceRefresh && File.Exists(_cacheFilePath))
-        {
-            rawJson = await File.ReadAllTextAsync(_cacheFilePath, ct);
-        }
-
-        if (rawJson is null)
-        {
-            rawJson = await _http.GetStringAsync(MapsJsonUrl, ct);
-            await File.WriteAllTextAsync(_cacheFilePath, rawJson, ct);
-        }
-
-        return ParseInteractiveCalibrations(rawJson);
-    }
+    public Task<Dictionary<string, MapCalibration>> LoadCalibrationsAsync(
+        bool forceRefresh = false, CancellationToken ct = default) =>
+        JsonCache.LoadAsync(
+            _cacheFilePath,
+            forceRefresh,
+            token => _http.GetStringAsync(MapsJsonUrl, token),
+            rawJson => ParseInteractiveCalibrations(rawJson) is { Count: > 0 } calibrations ? calibrations : null,
+            ct);
 
     // Internal (not private) so tests can feed raw JSON text directly.
     internal static Dictionary<string, MapCalibration> ParseInteractiveCalibrations(string rawJson)
@@ -66,11 +56,8 @@ public class MapDataRepository
                 TileSize = interactive.TileSize ?? 256,
                 MinZoom = interactive.MinZoom ?? 0,
                 MaxZoom = interactive.MaxZoom ?? 0,
-                // svgBounds overrides bounds for the base/ground layer only
-                // (verified: height layers always use plain bounds) - not
-                // modeled separately yet since no current map needs it for
-                // the base layer this app renders.
                 Bounds = interactive.Bounds,
+                SvgBounds = interactive.SvgBounds,
                 HeightRange = interactive.HeightRange is { Length: 2 }
                     ? new MapHeightExtent { MinHeight = interactive.HeightRange[0], MaxHeight = interactive.HeightRange[1] }
                     : null,
@@ -143,6 +130,9 @@ public class MapDataRepository
 
         [JsonPropertyName("bounds")]
         public float[][]? Bounds { get; set; }
+
+        [JsonPropertyName("svgBounds")]
+        public float[][]? SvgBounds { get; set; }
 
         [JsonPropertyName("layers")]
         public List<MapLayerDto>? Layers { get; set; }

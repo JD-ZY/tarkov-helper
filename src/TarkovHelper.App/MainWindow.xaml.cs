@@ -43,6 +43,11 @@ public partial class MainWindow : Window
     // every other live-log-driven field here already has.
     private GameMode _currentGameMode = GameMode.Regular;
 
+    // Which mode _allTasks was actually loaded for. Can lag behind
+    // _currentGameMode while a mode switch is still loading, so anything
+    // that reads or saves progress for a task in _allTasks must use this.
+    private GameMode _allTasksMode = GameMode.Regular;
+
     // The map the map window is actually displaying, which can differ from
     // _currentMapNormalizedName (the live raid map) once the user picks a
     // different map from MapWindow's dropdown - objective markers must be
@@ -72,7 +77,7 @@ public partial class MainWindow : Window
         _appDataFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "TarkovHelper");
-        _repository = new QuestRepository(new TarkovDevClient(), _appDataFolder);
+        _repository = new QuestRepository(new JsonTarkovDevClient(), _appDataFolder);
         _hideoutRepository = new HideoutRepository(new JsonTarkovDevClient(), _appDataFolder);
         _ammoRepository = new AmmoRepository(new JsonTarkovDevClient(), _appDataFolder);
         _settings = new AppSettings(_appDataFolder);
@@ -867,17 +872,19 @@ public partial class MainWindow : Window
 
         // EFT may not be installed on this machine, or the player has never
         // launched it (no session log folder exists yet) - both are normal,
-        // expected conditions, not errors, so degrade quietly rather than
-        // failing app startup.
+        // expected conditions, not errors. The watcher keeps checking, so
+        // tracking starts by itself once EFT is launched.
         if (!_logWatcher.Start())
         {
-            RaidStatusText.Text = "Raid tracking: EFT logs not found";
+            RaidStatusText.Text = "Raid tracking: waiting for EFT to start";
         }
     }
 
     private void OnTaskStatusChanged(TaskStatusChangedEventArgs e)
     {
-        var task = _allTasks.FirstOrDefault(t => t.Id == e.TaskId);
+        // Only touch the on-screen task if this event belongs to the same
+        // mode - the same quest ID exists in both.
+        var task = e.Mode == _allTasksMode ? _allTasks.FirstOrDefault(t => t.Id == e.TaskId) : null;
 
         switch (e.Status)
         {
@@ -918,10 +925,21 @@ public partial class MainWindow : Window
 
         try
         {
-            _allTasks = await _repository.LoadTasksAsync(_currentGameMode, forceRefresh);
+            var mode = _currentGameMode;
+            var tasks = await _repository.LoadTasksAsync(mode, forceRefresh);
+
+            // The player switched mode while this was loading - the reload
+            // that switch started owns the quest list now.
+            if (mode != _currentGameMode)
+            {
+                return;
+            }
+
+            _allTasks = tasks;
+            _allTasksMode = mode;
             _tasksById = QuestAvailability.IndexById(_allTasks);
 
-            var missingCount = _repository.CountActiveIdsMissingFrom(_allTasks, _currentGameMode);
+            var missingCount = _repository.CountActiveIdsMissingFrom(_allTasks, _allTasksMode);
             StatusText.Text = missingCount > 0
                 ? $"{_allTasks.Count} quests loaded ({missingCount} active quest(s) not yet in tarkov.dev's data - too new)"
                 : $"{_allTasks.Count} quests loaded";
@@ -1080,7 +1098,7 @@ public partial class MainWindow : Window
 
         if (item.Task.Id is not null)
         {
-            _repository.SetTaskComplete(item.Task.Id, item.IsComplete);
+            _repository.SetTaskComplete(item.Task.Id, item.IsComplete, _allTasksMode);
         }
 
         // Completing a task can unlock others, so availability filtering

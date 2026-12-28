@@ -9,15 +9,6 @@ namespace TarkovHelper.Core;
 // ~200+ ammo entries from tarkov.dev on every launch, and survives brief API
 // outages by falling back to the last successfully cached data instead of
 // showing an empty chart.
-//
-// Uses JsonTarkovDevClient (the json.tarkov.dev fallback), not the GraphQL
-// TarkovDevClient, despite GraphQL having a purpose-built `ammo` query with
-// a cleaner shape - api.tarkov.dev/graphql has been down for an extended,
-// publicly-tracked outage (the-hideout/tarkov-api#474, open 2+ weeks as of
-// this being written) with no fix landed, while json.tarkov.dev was
-// confirmed live and returning real ballistic/trader-offer data via a
-// direct fetch. Matches every other repository in this app, which already
-// standardized on the JSON fallback for exactly this reason.
 public class AmmoRepository
 {
     // Bump whenever Ammo/AmmoTraderOffer's shape changes in a way that adds
@@ -45,35 +36,19 @@ public class AmmoRepository
         _cacheFilePath = Path.Combine(appDataFolder, "ammo-cache.json");
     }
 
-    public async Task<List<Ammo>> LoadAmmoAsync(bool forceRefresh = false, CancellationToken ct = default)
+    public Task<List<Ammo>> LoadAmmoAsync(bool forceRefresh = false, CancellationToken ct = default) =>
+        JsonCache.LoadAsync(
+            _cacheFilePath,
+            forceRefresh,
+            async token => JsonSerializer.Serialize(
+                new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Ammo = await _client.GetAmmoAsync(ct: token) },
+                JsonOptions),
+            ParseCache,
+            ct);
+
+    private static List<Ammo>? ParseCache(string json)
     {
-        List<Ammo>? ammo = null;
-
-        if (!forceRefresh && File.Exists(_cacheFilePath))
-        {
-            try
-            {
-                var cached = await File.ReadAllTextAsync(_cacheFilePath, ct);
-                var envelope = JsonSerializer.Deserialize<CacheEnvelope>(cached);
-                if (envelope?.SchemaVersion == CacheSchemaVersion)
-                {
-                    ammo = envelope.Ammo;
-                }
-            }
-            catch (JsonException)
-            {
-                ammo = null;
-            }
-        }
-
-        if (ammo is null)
-        {
-            ammo = await _client.GetAmmoAsync(ct: ct);
-            var envelope = new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Ammo = ammo };
-            var json = JsonSerializer.Serialize(envelope, JsonOptions);
-            await File.WriteAllTextAsync(_cacheFilePath, json, ct);
-        }
-
-        return ammo;
+        var envelope = JsonSerializer.Deserialize<CacheEnvelope>(json);
+        return envelope?.SchemaVersion == CacheSchemaVersion && envelope.Ammo.Count > 0 ? envelope.Ammo : null;
     }
 }

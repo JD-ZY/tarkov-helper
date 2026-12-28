@@ -161,4 +161,20 @@ public class HideoutRepositoryTests : IDisposable
 
         Assert.Equal(0, stations.Single().CurrentLevel);
     }
+
+    [Fact]
+    public async Task ExpiredCache_IsRefetched_AndKeepsPlayersLevels()
+    {
+        var client = MakeClientWithOneStation();
+        var repo = new HideoutRepository(client, _tempDir);
+        await repo.LoadStationsAsync();
+        repo.SetStationLevel("station1", 1);
+
+        var cachePath = Path.Combine(_tempDir, "hideout-cache.json");
+        File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow - TimeSpan.FromDays(2));
+        var stations = await repo.LoadStationsAsync();
+
+        Assert.Equal(1, stations.Single().CurrentLevel);
+        Assert.True(DateTime.UtcNow - File.GetLastWriteTimeUtc(cachePath) < TimeSpan.FromHours(1));
+    }
 }

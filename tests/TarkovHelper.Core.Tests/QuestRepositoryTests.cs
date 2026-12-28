@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using TarkovHelper.Core;
+using TarkovHelper.Core.JsonFallback;
 using TarkovHelper.Core.Logs;
 using TarkovHelper.Core.Models;
 
@@ -9,7 +10,7 @@ namespace TarkovHelper.Core.Tests;
 
 // Fake HttpMessageHandler so these tests exercise QuestRepository's cache
 // read/write and progress-persistence logic without hitting the real
-// (currently unreliable) tarkov.dev API.
+// tarkov.dev API.
 file class FakeHandler : HttpMessageHandler
 {
     private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
@@ -46,72 +47,83 @@ public class QuestRepositoryTests : IDisposable
         Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
     };
 
+    // Serves one task from the tasks endpoint, its name from tasks_en, and
+    // empty data for the trader/item/map lookups a task load also makes.
+    private static HttpResponseMessage RespondWithTask(HttpRequestMessage request, string taskId)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        if (path.EndsWith("/tasks"))
+        {
+            return JsonResponse(new { data = new { tasks = new Dictionary<string, object> { [taskId] = new { id = taskId } } } });
+        }
+
+        return JsonResponse(new
+        {
+            data = path.EndsWith("/tasks_en")
+                ? new Dictionary<string, string> { [$"{taskId} name"] = "Debut" }
+                : new Dictionary<string, string>(),
+        });
+    }
+
+    private string CachePath => Path.Combine(_tempDir, "tasks-cache.json");
+
+    private void AgeCache() => File.SetLastWriteTimeUtc(CachePath, DateTime.UtcNow - TimeSpan.FromDays(2));
+
     [Fact]
     public async Task FirstLoad_FetchesFromApiAndWritesCache()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
-        var tasks = await repo.LoadTasksAsync();
+        var tasks = await repo.LoadTasksAsync(GameMode.Regular);
 
         Assert.Single(tasks);
         Assert.Equal("Debut", tasks[0].Name);
-        Assert.Equal(1, handler.CallCount);
         Assert.True(File.Exists(Path.Combine(_tempDir, "tasks-cache.json")));
     }
 
     [Fact]
     public async Task SecondLoad_UsesCacheInsteadOfCallingApiAgain()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
-        await repo.LoadTasksAsync();
-        await repo.LoadTasksAsync();
+        await repo.LoadTasksAsync(GameMode.Regular);
+        var callsAfterFirstLoad = handler.CallCount;
+        await repo.LoadTasksAsync(GameMode.Regular);
 
-        Assert.Equal(1, handler.CallCount);
+        Assert.Equal(callsAfterFirstLoad, handler.CallCount);
     }
 
     [Fact]
     public async Task ForceRefresh_BypassesCacheAndCallsApiAgain()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
-        await repo.LoadTasksAsync();
-        await repo.LoadTasksAsync(forceRefresh: true);
+        await repo.LoadTasksAsync(GameMode.Regular);
+        var callsAfterFirstLoad = handler.CallCount;
+        await repo.LoadTasksAsync(GameMode.Regular, forceRefresh: true);
 
-        Assert.Equal(2, handler.CallCount);
+        Assert.Equal(callsAfterFirstLoad * 2, handler.CallCount);
     }
 
     [Fact]
     public async Task SetTaskComplete_PersistsAcrossRepositoryInstances()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
 
         var repo1 = new QuestRepository(client, _tempDir);
-        await repo1.LoadTasksAsync();
-        repo1.SetTaskComplete("t1", true);
+        await repo1.LoadTasksAsync(GameMode.Regular);
+        repo1.SetTaskComplete("t1", true, GameMode.Regular);
 
         // New repository instance, same folder - simulates app restart.
         var repo2 = new QuestRepository(client, _tempDir);
-        var tasks = await repo2.LoadTasksAsync();
+        var tasks = await repo2.LoadTasksAsync(GameMode.Regular);
 
         Assert.True(tasks.Single(t => t.Id == "t1").IsComplete);
     }
@@ -119,19 +131,16 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task UnsettingCompletion_Persists()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
 
         var repo = new QuestRepository(client, _tempDir);
-        await repo.LoadTasksAsync();
-        repo.SetTaskComplete("t1", true);
-        repo.SetTaskComplete("t1", false);
+        await repo.LoadTasksAsync(GameMode.Regular);
+        repo.SetTaskComplete("t1", true, GameMode.Regular);
+        repo.SetTaskComplete("t1", false, GameMode.Regular);
 
         var repo2 = new QuestRepository(client, _tempDir);
-        var tasks = await repo2.LoadTasksAsync();
+        var tasks = await repo2.LoadTasksAsync(GameMode.Regular);
 
         Assert.False(tasks.Single(t => t.Id == "t1").IsComplete);
     }
@@ -139,18 +148,15 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task SetTaskActive_PersistsAcrossRepositoryInstances()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
 
         var repo1 = new QuestRepository(client, _tempDir);
-        await repo1.LoadTasksAsync();
-        repo1.SetTaskActive("t1", true);
+        await repo1.LoadTasksAsync(GameMode.Regular);
+        repo1.SetTaskActive("t1", true, GameMode.Regular);
 
         var repo2 = new QuestRepository(client, _tempDir);
-        var tasks = await repo2.LoadTasksAsync();
+        var tasks = await repo2.LoadTasksAsync(GameMode.Regular);
 
         Assert.True(tasks.Single(t => t.Id == "t1").IsActive);
     }
@@ -158,19 +164,16 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task CompletingAnActiveTask_ClearsActiveFlag()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
 
         var repo = new QuestRepository(client, _tempDir);
-        await repo.LoadTasksAsync();
-        repo.SetTaskActive("t1", true);
-        repo.SetTaskComplete("t1", true);
+        await repo.LoadTasksAsync(GameMode.Regular);
+        repo.SetTaskActive("t1", true, GameMode.Regular);
+        repo.SetTaskComplete("t1", true, GameMode.Regular);
 
         var repo2 = new QuestRepository(client, _tempDir);
-        var tasks = await repo2.LoadTasksAsync();
+        var tasks = await repo2.LoadTasksAsync(GameMode.Regular);
 
         var task = tasks.Single(t => t.Id == "t1");
         Assert.True(task.IsComplete);
@@ -180,20 +183,17 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task ApplyStatusHistory_StartedThenFinished_EndsUpCompleteNotActive()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
 
         var repo = new QuestRepository(client, _tempDir);
         repo.ApplyStatusHistory(new[]
         {
             ("t1", QuestTaskStatus.Started),
             ("t1", QuestTaskStatus.Finished),
-        });
+        }, GameMode.Regular);
 
-        var tasks = await repo.LoadTasksAsync();
+        var tasks = await repo.LoadTasksAsync(GameMode.Regular);
         var task = tasks.Single(t => t.Id == "t1");
 
         Assert.True(task.IsComplete);
@@ -203,11 +203,8 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task ApplyStatusHistory_OnlyWritesFilesOnce_NotOncePerTransition()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
         // Larger, more realistic history size than the 2-event minimal
@@ -218,9 +215,9 @@ public class QuestRepositoryTests : IDisposable
             .ToList();
         transitions.Add(("t1", QuestTaskStatus.Finished));
 
-        repo.ApplyStatusHistory(transitions);
+        repo.ApplyStatusHistory(transitions, GameMode.Regular);
 
-        var tasks = await repo.LoadTasksAsync();
+        var tasks = await repo.LoadTasksAsync(GameMode.Regular);
         var task = tasks.Single(t => t.Id == "t1");
         Assert.True(task.IsComplete);
     }
@@ -228,20 +225,17 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task ApplyStatusHistory_Failed_ClearsActiveWithoutMarkingComplete()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
         repo.ApplyStatusHistory(new[]
         {
             ("t1", QuestTaskStatus.Started),
             ("t1", QuestTaskStatus.Failed),
-        });
+        }, GameMode.Regular);
 
-        var tasks = await repo.LoadTasksAsync();
+        var tasks = await repo.LoadTasksAsync(GameMode.Regular);
         var task = tasks.Single(t => t.Id == "t1");
 
         Assert.False(task.IsComplete);
@@ -260,18 +254,15 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task CountActiveIdsMissingFrom_ActiveIdNotInTaskList_CountsAsMissing()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
-        var tasks = await repo.LoadTasksAsync();
-        repo.SetTaskActive("t1", true);
-        repo.SetTaskActive("brand-new-quest-not-in-dataset-yet", true);
+        var tasks = await repo.LoadTasksAsync(GameMode.Regular);
+        repo.SetTaskActive("t1", true, GameMode.Regular);
+        repo.SetTaskActive("brand-new-quest-not-in-dataset-yet", true, GameMode.Regular);
 
-        var missingCount = repo.CountActiveIdsMissingFrom(tasks);
+        var missingCount = repo.CountActiveIdsMissingFrom(tasks, GameMode.Regular);
 
         Assert.Equal(1, missingCount);
     }
@@ -279,17 +270,14 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task CountActiveIdsMissingFrom_AllActiveIdsKnown_ReturnsZero()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
-        var tasks = await repo.LoadTasksAsync();
-        repo.SetTaskActive("t1", true);
+        var tasks = await repo.LoadTasksAsync(GameMode.Regular);
+        repo.SetTaskActive("t1", true, GameMode.Regular);
 
-        var missingCount = repo.CountActiveIdsMissingFrom(tasks);
+        var missingCount = repo.CountActiveIdsMissingFrom(tasks, GameMode.Regular);
 
         Assert.Equal(0, missingCount);
     }
@@ -297,19 +285,9 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task LoadTasksAsync_RegularAndPve_UseSeparateCacheFiles()
     {
-        var handler = new FakeHandler(request =>
-        {
-            var body = request.Content!.ReadAsStream() is var stream
-                ? new StreamReader(stream).ReadToEnd()
-                : string.Empty;
-            var isPve = body.Contains("\"pve\"");
-            var taskId = isPve ? "pve-task" : "regular-task";
-            return JsonResponse(new
-            {
-                data = new { tasks = new[] { new { id = taskId, name = taskId, trader = new { name = "Prapor" } } } },
-            });
-        });
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(
+            request, request.RequestUri!.AbsolutePath.StartsWith("/pve/") ? "pve-task" : "regular-task"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
         var regularTasks = await repo.LoadTasksAsync(GameMode.Regular);
@@ -324,11 +302,8 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task SetTaskComplete_InPveMode_DoesNotAffectRegularModeProgress()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
         repo.SetTaskComplete("t1", true, GameMode.Pve);
@@ -343,11 +318,8 @@ public class QuestRepositoryTests : IDisposable
     [Fact]
     public async Task ApplyStatusHistory_PerMode_KeepsProgressSeparate()
     {
-        var handler = new FakeHandler(_ => JsonResponse(new
-        {
-            data = new { tasks = new[] { new { id = "t1", name = "Debut", trader = new { name = "Prapor" } } } },
-        }));
-        var client = new TarkovDevClient(new HttpClient(handler));
+        var handler = new FakeHandler(request => RespondWithTask(request, "t1"));
+        var client = new JsonTarkovDevClient(new HttpClient(handler));
         var repo = new QuestRepository(client, _tempDir);
 
         repo.ApplyStatusHistory(new[] { ("t1", QuestTaskStatus.Started) }, GameMode.Regular);
@@ -363,5 +335,69 @@ public class QuestRepositoryTests : IDisposable
         var pveTask = pveTasks.Single(t => t.Id == "t1");
         Assert.True(pveTask.IsComplete);
         Assert.False(pveTask.IsActive);
+    }
+
+    [Fact]
+    public async Task ExpiredCache_IsRefetched()
+    {
+        var taskId = "old-quest";
+        var client = new JsonTarkovDevClient(new HttpClient(new FakeHandler(request => RespondWithTask(request, taskId))));
+        var repo = new QuestRepository(client, _tempDir);
+        await repo.LoadTasksAsync(GameMode.Regular);
+
+        taskId = "new-quest";
+        AgeCache();
+        var tasks = await repo.LoadTasksAsync(GameMode.Regular);
+
+        Assert.Equal("new-quest", Assert.Single(tasks).Id);
+
+        // The refetch must also reset the cache's age, not refetch forever.
+        taskId = "should-not-be-fetched";
+        Assert.Equal("new-quest", Assert.Single(await repo.LoadTasksAsync(GameMode.Regular)).Id);
+    }
+
+    public static TheoryData<string> FailureKinds => new() { "http-error", "html-body", "timeout", "empty-data" };
+
+    private static HttpResponseMessage Fail(string kind) => kind switch
+    {
+        "http-error" => new HttpResponseMessage(HttpStatusCode.Gone),
+        "html-body" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>maintenance</html>") },
+        "timeout" => throw new TaskCanceledException("timeout"),
+        _ => JsonResponse(new { data = new Dictionary<string, string>() }),
+    };
+
+    [Theory]
+    [MemberData(nameof(FailureKinds))]
+    public async Task ExpiredCache_WhenRefetchFails_KeepsUsingOldDataAndDoesNotOverwriteIt(string failure)
+    {
+        var failing = false;
+        var client = new JsonTarkovDevClient(new HttpClient(new FakeHandler(
+            request => failing ? Fail(failure) : RespondWithTask(request, "t1"))));
+        var repo = new QuestRepository(client, _tempDir);
+        await repo.LoadTasksAsync(GameMode.Regular);
+        var cacheBefore = File.ReadAllText(CachePath);
+
+        failing = true;
+        AgeCache();
+        var tasks = await repo.LoadTasksAsync(GameMode.Regular);
+
+        Assert.Equal("t1", Assert.Single(tasks).Id);
+        Assert.Equal(cacheBefore, File.ReadAllText(CachePath));
+    }
+
+    [Theory]
+    [MemberData(nameof(FailureKinds))]
+    public async Task ForceRefresh_WhenFetchFails_ReportsItAndKeepsTheCache(string failure)
+    {
+        var failing = false;
+        var client = new JsonTarkovDevClient(new HttpClient(new FakeHandler(
+            request => failing ? Fail(failure) : RespondWithTask(request, "t1"))));
+        var repo = new QuestRepository(client, _tempDir);
+        await repo.LoadTasksAsync(GameMode.Regular);
+
+        failing = true;
+        await Assert.ThrowsAnyAsync<Exception>(() => repo.LoadTasksAsync(GameMode.Regular, forceRefresh: true));
+
+        Assert.Equal("t1", Assert.Single(await repo.LoadTasksAsync(GameMode.Regular)).Id);
     }
 }

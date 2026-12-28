@@ -38,35 +38,23 @@ public class HideoutRepository
 
     public async Task<List<HideoutStation>> LoadStationsAsync(bool forceRefresh = false, CancellationToken ct = default)
     {
-        List<HideoutStation>? stations = null;
-
-        if (!forceRefresh && File.Exists(_cacheFilePath))
-        {
-            try
-            {
-                var cached = await File.ReadAllTextAsync(_cacheFilePath, ct);
-                var envelope = JsonSerializer.Deserialize<CacheEnvelope>(cached);
-                if (envelope?.SchemaVersion == CacheSchemaVersion)
-                {
-                    stations = envelope.Stations;
-                }
-            }
-            catch (JsonException)
-            {
-                stations = null;
-            }
-        }
-
-        if (stations is null)
-        {
-            stations = await _client.GetHideoutStationsAsync(ct: ct);
-            var envelope = new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Stations = stations };
-            var json = JsonSerializer.Serialize(envelope, JsonOptions);
-            await File.WriteAllTextAsync(_cacheFilePath, json, ct);
-        }
+        var stations = await JsonCache.LoadAsync(
+            _cacheFilePath,
+            forceRefresh,
+            async token => JsonSerializer.Serialize(
+                new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Stations = await _client.GetHideoutStationsAsync(ct: token) },
+                JsonOptions),
+            ParseCache,
+            ct);
 
         ApplyLocalLevels(stations);
         return stations;
+    }
+
+    private static List<HideoutStation>? ParseCache(string json)
+    {
+        var envelope = JsonSerializer.Deserialize<CacheEnvelope>(json);
+        return envelope?.SchemaVersion == CacheSchemaVersion && envelope.Stations.Count > 0 ? envelope.Stations : null;
     }
 
     private void ApplyLocalLevels(List<HideoutStation> stations)

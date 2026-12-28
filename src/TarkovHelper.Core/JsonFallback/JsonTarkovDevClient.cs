@@ -5,10 +5,10 @@ using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.Core.JsonFallback;
 
-// Fallback data source for when api.tarkov.dev/graphql is down (a real,
-// extended outage - see the-hideout/tarkov-api#474). json.tarkov.dev is a
-// static Cloudflare R2-backed REST mirror that stays up independently -
-// tarkov.dev's own website is built on it, not the GraphQL API.
+// The app's only source of tarkov.dev data. json.tarkov.dev is a static
+// Cloudflare R2-backed REST mirror that tarkov.dev's own website is built on.
+// (This began as the fallback for api.tarkov.dev/graphql, hence the
+// namespace; that API has since been retired and answers HTTP 410.)
 //
 // Quirks verified against real live responses, not assumed:
 // - Endpoints return raw internal IDs in "name"/"description" fields
@@ -37,9 +37,7 @@ public class JsonTarkovDevClient
 
     // gameMode is typed (unlike the other Get*Async methods below, which
     // still take the raw "regular"/"pve" URL-path string) so QuestRepository
-    // can call this and TarkovDevClient.GetTasksAsync interchangeably with
-    // the same GameMode value, without either caller needing to know the
-    // underlying JSON-mirror endpoints use lowercase string path segments.
+    // doesn't need to know the endpoints use lowercase string path segments.
     public Task<List<QuestTask>> GetTasksAsync(GameMode gameMode, CancellationToken ct = default) =>
         GetTasksAsync(gameMode == GameMode.Pve ? "pve" : "regular", ct);
 

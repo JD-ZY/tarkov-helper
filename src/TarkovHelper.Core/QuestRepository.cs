@@ -27,21 +27,16 @@ public class QuestRepository
     // System.Text.Json silently dropped the real per-task map ID from the
     // raw JSON) - every task showed "Any map" in the quest grid regardless
     // of its real map. Bumping forces a refetch now that Map is parsed.
-    // v5: TarkovDevClient (the GraphQL primary path) never aliased
-    // "night-factory"/"ground-zero-21"/"ground-zero-tutorial" zone map
-    // names to their base map ("factory"/"ground-zero") the way
-    // JsonTarkovDevClient already did - 31 real quests' objective zones on
-    // those variant maps were cached with the unaliased name and silently
-    // never matched ObjectiveMarkerFactory's map filter, so their markers
-    // never rendered. Bumping forces a refetch now that both clients alias
-    // consistently (see TarkovDevClient.NormalizedNameAliases) - a schema
-    // bump is the only way to fix this for players whose cache predates
-    // the fix, since the cached zone data itself is what's wrong, not just
-    // the parsing code.
+    // v5: the GraphQL client never aliased "night-factory"/"ground-zero-21"/
+    // "ground-zero-tutorial" zone map names to their base map
+    // ("factory"/"ground-zero"), so 31 real quests' objective zones were
+    // cached under names that never matched ObjectiveMarkerFactory's map
+    // filter and their markers never rendered. (That client is gone now -
+    // api.tarkov.dev/graphql was retired and answers HTTP 410 - but its old
+    // caches may still be on disk.)
     private const int CacheSchemaVersion = 5;
 
-    private readonly TarkovDevClient _client;
-    private readonly JsonTarkovDevClient _fallbackClient;
+    private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
@@ -52,10 +47,9 @@ public class QuestRepository
         public List<QuestTask> Tasks { get; set; } = new();
     }
 
-    public QuestRepository(TarkovDevClient client, string appDataFolder, JsonTarkovDevClient? fallbackClient = null)
+    public QuestRepository(JsonTarkovDevClient client, string appDataFolder)
     {
         _client = client;
-        _fallbackClient = fallbackClient ?? new JsonTarkovDevClient();
         _appDataFolder = appDataFolder;
         Directory.CreateDirectory(appDataFolder);
     }
@@ -79,71 +73,31 @@ public class QuestRepository
     private string ActiveFilePath(GameMode mode) =>
         Path.Combine(_appDataFolder, mode == GameMode.Pve ? "active-quests-pve.json" : "active-quests.json");
 
-    public async Task<List<QuestTask>> LoadTasksAsync(bool forceRefresh = false, CancellationToken ct = default) =>
-        await LoadTasksAsync(GameMode.Regular, forceRefresh, ct);
-
+    // mode is deliberately a required parameter here and on every progress
+    // method below. It used to default to Regular, which hid a real bug: the
+    // quest grid's "Done" checkbox forgot to pass it, so ticking off a PvE
+    // quest silently saved to the PvP character's progress instead.
     public async Task<List<QuestTask>> LoadTasksAsync(GameMode mode, bool forceRefresh = false, CancellationToken ct = default)
     {
-        var cacheFilePath = CacheFilePath(mode);
-        List<QuestTask>? tasks = null;
-
-        if (!forceRefresh && File.Exists(cacheFilePath))
-        {
-            try
-            {
-                var cached = await File.ReadAllTextAsync(cacheFilePath, ct);
-                var envelope = JsonSerializer.Deserialize<CacheEnvelope>(cached);
-                if (envelope?.SchemaVersion == CacheSchemaVersion)
-                {
-                    tasks = envelope.Tasks;
-                }
-                // A schema-mismatched or unversioned (pre-envelope) cache is
-                // treated as absent - falls through to a live re-fetch below.
-            }
-            catch (JsonException)
-            {
-                tasks = null;
-            }
-        }
-
-        if (tasks is null)
-        {
-            tasks = await FetchTasksWithFallbackAsync(mode, ct);
-            var envelope = new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Tasks = tasks };
-            var json = JsonSerializer.Serialize(envelope, JsonOptions);
-            await File.WriteAllTextAsync(cacheFilePath, json, ct);
-        }
+        var tasks = await JsonCache.LoadAsync(
+            CacheFilePath(mode),
+            forceRefresh,
+            async token => JsonSerializer.Serialize(
+                new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Tasks = await _client.GetTasksAsync(mode, token) },
+                JsonOptions),
+            ParseCache,
+            ct);
 
         ApplyLocalProgress(tasks, mode);
         return tasks;
     }
 
-    // api.tarkov.dev/graphql has had extended outages (e.g.
-    // the-hideout/tarkov-api#474) during which json.tarkov.dev - a static
-    // REST/R2 mirror tarkov.dev's own website is built on - stays up. Try
-    // the primary GraphQL API first (richer data: item objects with
-    // shortName, structured maps, etc.) and only fall back to the JSON
-    // mirror if it fails, rather than always preferring the lesser-featured
-    // fallback.
-    private async Task<List<QuestTask>> FetchTasksWithFallbackAsync(GameMode mode, CancellationToken ct)
+    // A schema-mismatched or unversioned (pre-envelope) cache is treated as
+    // absent, forcing a live re-fetch.
+    private static List<QuestTask>? ParseCache(string json)
     {
-        try
-        {
-            return await _client.GetTasksAsync(mode, ct);
-        }
-        catch (Exception primaryEx) when (primaryEx is InvalidOperationException or HttpRequestException)
-        {
-            try
-            {
-                return await _fallbackClient.GetTasksAsync(mode, ct);
-            }
-            catch (Exception fallbackEx)
-            {
-                throw new InvalidOperationException(
-                    $"Both tarkov.dev data sources failed. GraphQL: {primaryEx.Message}. JSON fallback: {fallbackEx.Message}",
-                    fallbackEx);
-            }
-        }
+        var envelope = JsonSerializer.Deserialize<CacheEnvelope>(json);
+        return envelope?.SchemaVersion == CacheSchemaVersion && envelope.Tasks.Count > 0 ? envelope.Tasks : null;
     }
 
     private void ApplyLocalProgress(List<QuestTask> tasks, GameMode mode)
@@ -169,7 +123,7 @@ public class QuestRepository
     // silently never appears anywhere in the UI - this lets callers detect
     // that gap and say something honest ("N active quests not yet in
     // tarkov.dev's data") instead of just dropping them with no trace.
-    public int CountActiveIdsMissingFrom(IEnumerable<QuestTask> tasks, GameMode mode = GameMode.Regular)
+    public int CountActiveIdsMissingFrom(IEnumerable<QuestTask> tasks, GameMode mode)
     {
         var activeIds = LoadIdSet(ActiveFilePath(mode));
         var knownIds = tasks.Select(t => t.Id).Where(id => id is not null).ToHashSet();
@@ -194,7 +148,7 @@ public class QuestRepository
         }
     }
 
-    public void SetTaskComplete(string taskId, bool isComplete, GameMode mode = GameMode.Regular)
+    public void SetTaskComplete(string taskId, bool isComplete, GameMode mode)
     {
         var progressFilePath = ProgressFilePath(mode);
         var completedIds = LoadIdSet(progressFilePath);
@@ -216,7 +170,7 @@ public class QuestRepository
         }
     }
 
-    public void SetTaskActive(string taskId, bool isActive, GameMode mode = GameMode.Regular)
+    public void SetTaskActive(string taskId, bool isActive, GameMode mode)
     {
         var activeFilePath = ActiveFilePath(mode);
         var activeIds = LoadIdSet(activeFilePath);
@@ -237,7 +191,7 @@ public class QuestRepository
     // then writes each output file exactly once - SetTaskComplete/SetTaskActive
     // each do a full read+write per call, which would otherwise mean hundreds
     // of redundant file round-trips for a single startup replay.
-    public void ApplyStatusHistory(IEnumerable<(string TaskId, QuestTaskStatus Status)> transitions, GameMode mode = GameMode.Regular)
+    public void ApplyStatusHistory(IEnumerable<(string TaskId, QuestTaskStatus Status)> transitions, GameMode mode)
     {
         var progressFilePath = ProgressFilePath(mode);
         var activeFilePath = ActiveFilePath(mode);
