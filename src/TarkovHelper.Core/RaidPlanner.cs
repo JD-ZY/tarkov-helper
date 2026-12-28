@@ -92,12 +92,12 @@ public static class RaidPlanner
             .ToList();
 
     // What has to be brought along to do this step: any one of these.
-    internal static List<Item> ItemsFor(TaskObjective objective) =>
+    private static List<Item> ItemsFor(TaskObjective objective) =>
         objective.MarkerItem is { } marker ? new List<Item> { marker }
             : objective.Type is "plantItem" or "useItem" ? objective.Items
             : new List<Item>();
 
-    internal static IEnumerable<TaskObjective> StepsLeft(QuestTask task) =>
+    private static IEnumerable<TaskObjective> StepsLeft(QuestTask task) =>
         task.Objectives.Where(o => !o.IsComplete && InRaidTypes.Contains(o.Type));
 
     // How many active quests have something left to do on each map.
@@ -116,7 +116,7 @@ public static class RaidPlanner
     public static string ChoiceName(IReadOnlyCollection<Item> items) =>
         string.Join(" or ", items.Take(4).Select(i => i.Name)) + (items.Count > 4 ? $" (+{items.Count - 4} more)" : string.Empty);
 
-    internal static HashSet<string> MapsFor(QuestTask task, TaskObjective objective)
+    private static HashSet<string> MapsFor(QuestTask task, TaskObjective objective)
     {
         var maps = objective.Maps.Select(m => m.NormalizedName)
             .Concat(objective.Zones.Select(z => z.MapNormalizedName).OfType<string>())

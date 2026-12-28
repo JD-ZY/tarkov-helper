@@ -126,7 +126,7 @@ public partial class MainWindow
         }
     }
 
-    private void OnRouteStepDone(QuestTask task, TaskObjective objective)
+    private void OnMapStepDone(QuestTask task, TaskObjective objective)
     {
         OnStepsKnown(task, new[] { objective });
         if (_isInRaid && QuestPopupTracker.IsLostOnDeath(objective))

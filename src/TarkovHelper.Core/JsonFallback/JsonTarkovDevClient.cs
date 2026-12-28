@@ -687,7 +687,6 @@ public class JsonTarkovDevClient
                     Count = o.Count,
                     FoundInRaid = o.FoundInRaid,
                     Items = (o.Items ?? o.UseAny ?? new List<string>()).Select(ToItem).ToList(),
-                    QuestItemId = o.QuestItem,
                     RequiredKeys = (o.RequiredKeys ?? new List<List<string>>()).Select(k => k.Select(ToItem).ToList()).ToList(),
                     MarkerItem = o.MarkerItem is not null ? ToItem(o.MarkerItem) : null,
                     Maps = (o.Maps ?? new List<string>()).Select(id => BuildTaskMap(id, mapNames)).OfType<GameMap>()
@@ -937,9 +936,6 @@ public class JsonTarkovDevClient
         // For "useItem" objectives, instead of items.
         [JsonPropertyName("useAny")]
         public List<string>? UseAny { get; set; }
-
-        [JsonPropertyName("questItem")]
-        public string? QuestItem { get; set; }
 
         [JsonPropertyName("zones")]
         public List<JsonZoneDto>? Zones { get; set; }

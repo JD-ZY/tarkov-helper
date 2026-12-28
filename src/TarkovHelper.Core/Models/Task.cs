@@ -68,9 +68,6 @@ public class TaskObjective
     // Item placed by a "mark" objective (e.g. an MS2000 Marker).
     public Item? MarkerItem { get; set; }
 
-    // The quest-only item to find or stash. The same id links the two steps.
-    public string? QuestItemId { get; set; }
-
     // Exact in-raid position(s), when available - most objectives
     // reference a map (see Maps) but not all have a precise spot.
     public List<ObjectiveZone> Zones { get; set; } = new();

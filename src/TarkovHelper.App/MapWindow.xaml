@@ -73,7 +73,7 @@
                                        Margin="0,0,0,8" Visibility="Collapsed" />
                             <TextBlock x:Name="ExtractListStatusText" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,4" />
                             <ListBox x:Name="ExtractList" Background="Transparent" BorderThickness="0" SelectionChanged="OnExtractSelected"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ToolTip="Click one to highlight it on the map and end your quest route there">
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ToolTip="Click one to highlight it on the map">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel Margin="0,2">
@@ -98,14 +98,10 @@
                             </ListBox>
                         </DockPanel>
                     </TabItem>
-                    <TabItem Header="Quest route">
-                        <DockPanel TextElement.Foreground="LightGray">
-                            <CheckBox x:Name="ShowRouteCheckBox" DockPanel.Dock="Top" Content="Show the route on the map" Foreground="LightGray"
-                                      IsChecked="True" Margin="0,0,0,6" Checked="OnShowRouteChanged" Unchecked="OnShowRouteChanged" />
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel x:Name="RoutePanel" Margin="0,0,6,0" />
-                            </ScrollViewer>
-                        </DockPanel>
+                    <TabItem Header="Quests">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" TextElement.Foreground="LightGray">
+                            <StackPanel x:Name="QuestPanel" Margin="0,0,6,0" />
+                        </ScrollViewer>
                     </TabItem>
                 </TabControl>
             </DockPanel>

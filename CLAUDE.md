@@ -140,25 +140,16 @@ touch the game's code or memory.
   from the data's `fleaMarket`. Items can need a higher level than the flea
   itself (`minLevelForFlea`).
 
-## Quest route and PMC spawns
+## Quests and PMC spawns on the map
 
-`QuestRoutePlanner`, `RaidKitRepository`, `PmcSpawns` (Core),
-`MapWindow.Route.cs` (App).
+`MapWindow.Quests.cs` lists the active quests, with tick boxes for the steps on
+the map being shown. A suggested walking route was built and taken out again
+because the player didn't want it (December 2026).
 
-- The route must only hold steps the player can really do: every key and item
-  the step needs has to be ticked as carried. Kills and "find any X" have no
-  set place, so they're listed but not routed.
-- What's carried can't be read from anywhere, so it's ticked by hand and saved
-  per mode in `raid-kit*.json`. Items are forgotten after a PMC raid, keys stay.
-- Several zones on one step always mean "any of these".
-- `plantQuestItem` is linked to its `findQuestItem` by `questItem`: find first,
-  and not possible yet if the find is on another map.
-- Distances are straight lines; there's no data on walls or roads. Which
-  extracts are open isn't known either, so the player can pick the end.
-- Quests don't count on a Scav, so there's no route in a Scav raid.
-- Spawns are listed per squad member, about five to a group. Checked against
-  40 real raids: 34 first screenshots were within 5m of one. Only shown for the
-  first 5 minutes, and not by itself in PvE, where other PMCs are bots.
+PMC spawns (`PmcSpawns`, `MapWindow.Spawns.cs`) are listed per squad member,
+about five to a group. Checked against 40 real raids: 34 first screenshots were
+within 5m of one. Only shown for the first 5 minutes, and not by itself in PvE,
+where other PMCs are bots.
 
 ## EFT log sessions
 

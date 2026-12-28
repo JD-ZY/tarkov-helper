@@ -60,7 +60,7 @@ public partial class MapWindow
             UpdateDangers();
             ShowRaidTime();
             UpdateSpawns();
-            UpdateRoute();
+            UpdateQuests();
         }
     }
 
@@ -81,11 +81,9 @@ public partial class MapWindow
         UpdateCurrentExtracts();
     }
 
-    // The last screenshot of one raid says nothing about the next, and other
-    // extracts may be open.
+    // The last screenshot of one raid says nothing about the next.
     public void ForgetPosition()
     {
-        _highlightedExtract = null;
         _lastPosition = null;
         _firstSeen = null;
     }
