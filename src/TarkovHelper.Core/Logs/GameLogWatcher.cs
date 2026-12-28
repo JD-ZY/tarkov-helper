@@ -32,8 +32,19 @@ public sealed class GameLogWatcher : IDisposable
     private static readonly Regex MatchFoundRaidIdPattern = new(
         @"shortId: (?<raidId>[A-Z0-9]{6})", RegexOptions.Compiled);
 
+    private static readonly TimeSpan SessionCheckInterval = TimeSpan.FromSeconds(5);
+
     private LogFileTailer? _applicationTailer;
     private LogFileTailer? _notificationsTailer;
+
+    // Guards the tailers and the session fields below, which the session
+    // timer's thread-pool thread and the caller's Start/Dispose both touch.
+    private readonly object _sessionLock = new();
+    private Timer? _sessionTimer;
+    private string? _logsRootOverride;
+    private string? _sessionFolder;
+    private DateTime _sessionTimestamp;
+    private bool _disposed;
 
     // Set from the "scene preset path:...rcid:<id>.scenespreset.asset" line
     // and cleared once MapLoaded actually fires for it - lets PvE/Practice
@@ -167,40 +178,106 @@ public sealed class GameLogWatcher : IDisposable
         return reader.ReadToEnd();
     }
 
-    public bool Start()
+    // Begins tailing the newest session's logs, and keeps checking for a
+    // newer one. Returns false if there's nothing to tail yet, which is not
+    // final - tailing begins on its own once EFT creates its logs.
+    //
+    // Real bug the repeated check fixes: EFT creates a new log folder each
+    // time it launches, and this used to pick a folder once and never look
+    // again. Opening this app before EFT (or restarting EFT) meant watching a
+    // dead session's logs, so raid, map and quest tracking did nothing until
+    // this app was restarted too.
+    public bool Start(string? logsRootOverride = null)
     {
-        var logsRoot = LogPathResolver.GetDefaultLogsFolder();
-        if (logsRoot is null)
+        lock (_sessionLock)
         {
-            return false;
+            _logsRootOverride = logsRootOverride;
+
+            // Whatever is already in this session's notifications.log was
+            // covered by ReplayHistory, so only follow what's added to it.
+            AttachToNewestSession(skipExistingNotifications: true);
+            _sessionTimer = new Timer(_ => CheckForNewSession(), null, SessionCheckInterval, SessionCheckInterval);
+
+            return _applicationTailer is not null || _notificationsTailer is not null;
+        }
+    }
+
+    // Internal (not private) so tests don't have to wait on the timer.
+    internal void CheckForNewSession()
+    {
+        // Skip this check if the previous one is still running.
+        if (!Monitor.TryEnter(_sessionLock))
+        {
+            return;
         }
 
-        var sessionFolder = LogPathResolver.GetLatestSessionFolder(logsRoot);
-        if (sessionFolder is null)
+        try
         {
-            return false;
+            if (!_disposed)
+            {
+                // Files that appeared after Start were never replayed, so
+                // they have to be read from the beginning.
+                AttachToNewestSession(skipExistingNotifications: false);
+            }
         }
-
-        var applicationLog = FindLogFile(sessionFolder, "application.log");
-        var notificationsLog = FindLogFile(sessionFolder, "notifications.log");
-
-        if (applicationLog is not null)
+        finally
         {
-            // application.log is read from the start (skipExistingContent:
-            // false) to recover current profile/raid state on attach.
-            _applicationTailer = new LogFileTailer(applicationLog, TimeSpan.FromSeconds(5), skipExistingContent: false);
-            _applicationTailer.NewLogData += (_, text) => ProcessChunk(text, isApplicationLog: true);
-            _applicationTailer.Start();
+            Monitor.Exit(_sessionLock);
         }
+    }
 
-        if (notificationsLog is not null)
+    private void AttachToNewestSession(bool skipExistingNotifications)
+    {
+        try
         {
-            _notificationsTailer = new LogFileTailer(notificationsLog, TimeSpan.FromSeconds(5), skipExistingContent: true);
-            _notificationsTailer.NewLogData += (_, text) => ProcessChunk(text, isApplicationLog: false);
-            _notificationsTailer.Start();
-        }
+            var logsRoot = _logsRootOverride ?? LogPathResolver.GetDefaultLogsFolder();
+            if (logsRoot is null)
+            {
+                return;
+            }
 
-        return _applicationTailer is not null || _notificationsTailer is not null;
+            // Strictly newer only: if the current folder gets deleted, the
+            // newest one left is an older session that must not be re-read.
+            var sessions = LogPathResolver.GetAllSessionFoldersChronological(logsRoot);
+            if (sessions.Count > 0 && (_sessionFolder is null || sessions[^1].Timestamp > _sessionTimestamp))
+            {
+                DisposeTailers();
+                (_sessionFolder, _sessionTimestamp) = sessions[^1];
+                _pendingMapNameId = null;
+                _mapLoadedFiredForPendingMap = false;
+            }
+
+            if (_sessionFolder is null || !Directory.Exists(_sessionFolder))
+            {
+                return;
+            }
+
+            // Each log is attached separately since EFT creates the folder
+            // first and the files in it some time after.
+            if (_applicationTailer is null && FindLogFile(_sessionFolder, "application.log") is { } applicationLog)
+            {
+                // application.log is read from the start (skipExistingContent:
+                // false) to recover current profile/raid state on attach.
+                _applicationTailer = StartTailer(applicationLog, isApplicationLog: true, skipExistingContent: false);
+            }
+
+            if (_notificationsTailer is null && FindLogFile(_sessionFolder, "notifications.log") is { } notificationsLog)
+            {
+                _notificationsTailer = StartTailer(notificationsLog, isApplicationLog: false, skipExistingNotifications);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Folder may be mid-creation or briefly locked; retry next check.
+        }
+    }
+
+    private LogFileTailer StartTailer(string path, bool isApplicationLog, bool skipExistingContent)
+    {
+        var tailer = new LogFileTailer(path, TimeSpan.FromSeconds(5), skipExistingContent);
+        tailer.NewLogData += (_, text) => ProcessChunk(text, isApplicationLog);
+        tailer.Start();
+        return tailer;
     }
 
     private static string? FindLogFile(string sessionFolder, string suffix)
@@ -400,7 +477,19 @@ public sealed class GameLogWatcher : IDisposable
 
     public void Dispose()
     {
+        lock (_sessionLock)
+        {
+            _disposed = true;
+            _sessionTimer?.Dispose();
+            DisposeTailers();
+        }
+    }
+
+    private void DisposeTailers()
+    {
         _applicationTailer?.Dispose();
+        _applicationTailer = null;
         _notificationsTailer?.Dispose();
+        _notificationsTailer = null;
     }
 }
