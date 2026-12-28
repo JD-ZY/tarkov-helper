@@ -31,7 +31,11 @@ public partial class MapWindow
         SniperKeyRun.Foreground = ExtractRow.ToBrush(SniperColor);
         BossKeyRun.Foreground = ExtractRow.ToBrush(BossColor);
 
-        _raidTimer.Tick += (_, _) => ShowRaidTime();
+        _raidTimer.Tick += (_, _) =>
+        {
+            ShowRaidTime();
+            ShowSpawnsForRaid(AreSpawnsFresh);
+        };
         Closed += (_, _) => _raidTimer.Stop();
     }
 
@@ -55,7 +59,8 @@ public partial class MapWindow
             _mapDetails = details;
             UpdateDangers();
             ShowRaidTime();
-            MapCanvas.InvalidateVisual();
+            UpdateSpawns();
+            UpdateRoute();
         }
     }
 
@@ -72,11 +77,18 @@ public partial class MapWindow
         _raidClock = clock;
         _raidTimer.IsEnabled = clock is not null;
         ShowRaidTime();
+        ShowSpawnsForRaid(AreSpawnsFresh);
         UpdateCurrentExtracts();
     }
 
-    // The last screenshot of one raid says nothing about the next.
-    public void ForgetPosition() => _lastPosition = null;
+    // The last screenshot of one raid says nothing about the next, and other
+    // extracts may be open.
+    public void ForgetPosition()
+    {
+        _highlightedExtract = null;
+        _lastPosition = null;
+        _firstSeen = null;
+    }
 
     // Null if another map is being looked at. When the raid's map isn't known
     // (this app was opened partway through it), the player picks it by hand.

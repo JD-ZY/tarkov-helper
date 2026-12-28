@@ -126,6 +126,21 @@ public partial class MainWindow
         }
     }
 
+    private void OnRouteStepDone(QuestTask task, TaskObjective objective)
+    {
+        OnStepsKnown(task, new[] { objective });
+        if (_isInRaid && QuestPopupTracker.IsLostOnDeath(objective))
+        {
+            objective.IsComplete = true;
+            _carriedSteps.Add((task, objective));
+            OnProgressChanged();
+        }
+        else
+        {
+            SetSteps(task, new[] { (objective.Id!, true) });
+        }
+    }
+
     private void OnRaidEnded()
     {
         _isInRaid = false;

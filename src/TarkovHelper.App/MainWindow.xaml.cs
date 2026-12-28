@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly AmmoRepository _ammoRepository;
     private readonly ExtractRepository _extractRepository;
     private readonly MapDetailsRepository _mapDetailsRepository;
+    private readonly RaidKitRepository _raidKitRepository;
     private readonly PlayerCharacterRepository _characterRepository;
     private readonly JsonTarkovDevClient _itemNamesClient = new();
     private readonly GameLogWatcher _logWatcher = new();
@@ -101,6 +102,7 @@ public partial class MainWindow : Window
         _ammoRepository = new AmmoRepository(new JsonTarkovDevClient(), _appDataFolder);
         _extractRepository = new ExtractRepository(new JsonTarkovDevClient(), _appDataFolder);
         _mapDetailsRepository = new MapDetailsRepository(new JsonTarkovDevClient(), _appDataFolder);
+        _raidKitRepository = new RaidKitRepository(_appDataFolder);
         _characterRepository = new PlayerCharacterRepository(_appDataFolder);
         _settings = new AppSettings(_appDataFolder);
 
@@ -758,6 +760,12 @@ public partial class MainWindow : Window
             _mapWindow.SetRaid(_currentMapVariantName, _raidClock);
             _mapWindow.Closed += (_, _) => _mapWindow = null;
             _mapWindow.MapSelectionChanged += OnMapWindowSelectionChanged;
+            _mapWindow.StepDone += (_, e) => OnRouteStepDone(e.Task, e.Objective);
+            _mapWindow.CarriedChanged += (_, e) =>
+            {
+                _raidKitRepository.SetCarried(e.NeedId, e.IsCarried, _allTasksMode);
+                UpdateObjectiveMarkers();
+            };
             _displayedMapNormalizedName = _currentMapNormalizedName;
             if (_currentMapNormalizedName is not null)
             {
@@ -785,6 +793,7 @@ public partial class MainWindow : Window
 
         var markers = ObjectiveMarkerFactory.BuildForMap(_allTasks, _displayedMapNormalizedName);
         _mapWindow.SetObjectiveMarkers(markers);
+        _mapWindow.SetQuests(_allTasks, _raidKitRepository.Load(_allTasksMode));
     }
 
     // Fires when the user picks a map from MapWindow's own dropdown
@@ -951,9 +960,14 @@ public partial class MainWindow : Window
         _logWatcher.RaidExited += (_, _) => Dispatcher.Invoke(() =>
         {
             RaidStatusText.Text = "Raid ended";
+            if (_raidClock?.IsScav != true)
+            {
+                _raidKitRepository.ForgetItems(_currentGameMode);
+            }
             _raidClock = null;
             _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
             OnRaidEnded();
+            UpdateObjectiveMarkers();
         });
 
         // Bootstrap quest state from every retained past session before
@@ -979,6 +993,7 @@ public partial class MainWindow : Window
         {
             _hideoutRepository.StartNewCharacter(created.Mode, created.Time);
             _characterRepository.StartNewCharacter(created.Mode, created.Time);
+            _raidKitRepository.StartNewCharacter(created.Mode, created.Time);
         }
 
         // Start on the character the player used last rather than always
@@ -994,6 +1009,7 @@ public partial class MainWindow : Window
             var isNew = _repository.StartNewCharacter(e.Mode, e.Time);
             isNew |= _hideoutRepository.StartNewCharacter(e.Mode, e.Time);
             isNew |= _characterRepository.StartNewCharacter(e.Mode, e.Time);
+            isNew |= _raidKitRepository.StartNewCharacter(e.Mode, e.Time);
             if (isNew && e.Mode == _currentGameMode)
             {
                 await ReloadForCurrentCharacterAsync();

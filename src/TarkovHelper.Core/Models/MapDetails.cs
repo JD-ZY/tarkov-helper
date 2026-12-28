@@ -46,4 +46,8 @@ public class MapDetails
     public int RaidMinutes { get; set; }
     public List<HazardZone> Hazards { get; set; } = new();
     public List<BossSpawn> Bosses { get; set; } = new();
+
+    // Where PMC squads can start, and how many PMCs there are ("10-12").
+    public List<MapPoint> PmcSpawns { get; set; } = new();
+    public string Players { get; set; } = string.Empty;
 }

@@ -191,7 +191,7 @@
                     <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="10,10,10,0">
                         <TextBlock Text="I'm going to:" VerticalAlignment="Center" Margin="0,0,5,0" />
                         <ComboBox x:Name="RaidPlanMapComboBox" Width="230" DisplayMemberPath="Label" SelectionChanged="OnRaidPlanMapChanged" />
-                        <TextBlock Text="Steps you've ticked off in the quest's details aren't shown." Foreground="Gray"
+                        <TextBlock Text="Steps you've ticked off aren't shown. For a walking route, open the map's Quest route tab." Foreground="Gray"
                                    VerticalAlignment="Center" Margin="15,0,0,0" />
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,0">

@@ -36,7 +36,7 @@ public class QuestRepository
     // caches may still be on disk.)
     // v6: added objective maps, required keys and marker items, trader level
     // requirements and faction, for the raid plan and keep list.
-    private const int CacheSchemaVersion = 6;
+    private const int CacheSchemaVersion = 7;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;

@@ -431,6 +431,12 @@ public class JsonTarkovDevClient
                     .Select(h => new HazardZone { Type = h.HazardType!, Outline = ToPoints(h.Outline) })
                     .ToList(),
                 Bosses = BuildBosses(dto, translations),
+                Players = dto.Players ?? string.Empty,
+                PmcSpawns = PmcSpawns.Group(ToPoints((dto.Spawns ?? new List<JsonSpawnDto>())
+                    .Where(s => s.Position is not null && s.Categories?.Contains("player") == true &&
+                        s.Sides?.Any(side => side is "pmc" or "all") == true)
+                    .Select(s => s.Position!)
+                    .ToList())),
             };
         }
 
@@ -680,7 +686,8 @@ public class JsonTarkovDevClient
                     Optional = o.Optional,
                     Count = o.Count,
                     FoundInRaid = o.FoundInRaid,
-                    Items = (o.Items ?? new List<string>()).Select(ToItem).ToList(),
+                    Items = (o.Items ?? o.UseAny ?? new List<string>()).Select(ToItem).ToList(),
+                    QuestItemId = o.QuestItem,
                     RequiredKeys = (o.RequiredKeys ?? new List<List<string>>()).Select(k => k.Select(ToItem).ToList()).ToList(),
                     MarkerItem = o.MarkerItem is not null ? ToItem(o.MarkerItem) : null,
                     Maps = (o.Maps ?? new List<string>()).Select(id => BuildTaskMap(id, mapNames)).OfType<GameMap>()
@@ -927,6 +934,13 @@ public class JsonTarkovDevClient
         [JsonPropertyName("items")]
         public List<string>? Items { get; set; }
 
+        // For "useItem" objectives, instead of items.
+        [JsonPropertyName("useAny")]
+        public List<string>? UseAny { get; set; }
+
+        [JsonPropertyName("questItem")]
+        public string? QuestItem { get; set; }
+
         [JsonPropertyName("zones")]
         public List<JsonZoneDto>? Zones { get; set; }
 
@@ -981,6 +995,26 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("bosses")]
         public List<JsonBossDto>? Bosses { get; set; }
+
+        [JsonPropertyName("players")]
+        public string? Players { get; set; }
+
+        [JsonPropertyName("spawns")]
+        public List<JsonSpawnDto>? Spawns { get; set; }
+    }
+
+    private class JsonSpawnDto
+    {
+        [JsonPropertyName("position")]
+        public JsonPositionDto? Position { get; set; }
+
+        // "pmc", "scav" or "all".
+        [JsonPropertyName("sides")]
+        public List<string>? Sides { get; set; }
+
+        // "player" is for real players; the rest is for bots.
+        [JsonPropertyName("categories")]
+        public List<string>? Categories { get; set; }
     }
 
     private class JsonHazardDto

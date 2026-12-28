@@ -10,7 +10,7 @@ namespace TarkovHelper.Core;
 // Boss chances differ in PvE, so that has its own file.
 public class MapDetailsRepository
 {
-    private const int CacheSchemaVersion = 1;
+    private const int CacheSchemaVersion = 2;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;

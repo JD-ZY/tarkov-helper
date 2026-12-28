@@ -27,6 +27,7 @@ public partial class MapWindow : Window
     private string? _currentMapName;
     private MapCalibration? _currentCalibration;
     private MapExtract? _highlightedExtract;
+    private bool _isRefreshingExtracts;
     private List<MapExtract> _currentExtracts = new();
     private List<ObjectiveMarker> _currentObjectiveMarkers = new();
     private List<LootContainerSpawn> _currentLootContainers = new();
@@ -222,8 +223,10 @@ public partial class MapWindow : Window
         var position = PositionOnShownMap;
         var highlighted = _highlightedExtract;
         var rows = ExtractRow.For(_currentExtracts, SelectedExtractFaction, position);
+        _isRefreshingExtracts = true;
         ExtractList.ItemsSource = rows;
         ExtractList.SelectedItem = rows.Find(r => r.Extract == highlighted);
+        _isRefreshingExtracts = false;
         _highlightedExtract = (ExtractList.SelectedItem as ExtractRow)?.Extract;
         ExtractListStatusText.Text = _currentMapName is null ? "Pick a map to see its extracts."
             : _extractsByMap is not null && _currentExtracts.Count == 0 ? "No extracts known for this map."
@@ -231,7 +234,8 @@ public partial class MapWindow : Window
             : _currentExtracts.Count > 0 && !IsShowingAnotherMap ? "Take a screenshot in game to see how far away each one is."
             : string.Empty;
         UpdateDangers();
-        MapCanvas.InvalidateVisual();
+        UpdateSpawns();
+        UpdateRoute();
     }
 
     private void OnExtractFactionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -245,8 +249,12 @@ public partial class MapWindow : Window
 
     private void OnExtractSelected(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        _highlightedExtract = (ExtractList.SelectedItem as ExtractRow)?.Extract;
-        MapCanvas.InvalidateVisual();
+        // Raised for every refresh of the list too, which updates the route itself.
+        if (!_isRefreshingExtracts)
+        {
+            _highlightedExtract = (ExtractList.SelectedItem as ExtractRow)?.Extract;
+            UpdateRoute();
+        }
     }
 
     public void SetGameMode(GameMode mode)
@@ -523,6 +531,7 @@ public partial class MapWindow : Window
     public void UpdatePosition(PlayerPosition position)
     {
         _lastPosition = position;
+        _firstSeen ??= ToPoint(position);
         UpdateCurrentExtracts();
     }
 
@@ -637,7 +646,16 @@ public partial class MapWindow : Window
             DrawBosses(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         }
         DrawExtracts(canvas, _currentExtracts, _highlightedExtract, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+        if (ShowSpawnsCheckBox.IsChecked == true)
+        {
+            DrawSpawns(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+        }
         DrawObjectiveMarkers(canvas, _currentObjectiveMarkers, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+
+        if (ShowRouteCheckBox.IsChecked == true)
+        {
+            DrawRoute(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+        }
 
         if (PositionOnShownMap is { } position)
         {
