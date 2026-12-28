@@ -848,27 +848,35 @@ public partial class MainWindow : Window
         // progress, so this is the only way to recover quests accepted
         // before this app was ever running. A temporary collector batches
         // the (potentially hundreds of) historical events into one write
-        // via QuestRepository.ApplyStatusHistory, instead of the live
+        // via QuestRepository.SyncWithLogs, instead of the live
         // per-event handler's one-file-read-write-per-call cost.
-        var history = new List<(string TaskId, QuestTaskStatus Status, GameMode Mode)>();
-        void CollectHistoryEvent(object? _, TaskStatusChangedEventArgs e) => history.Add((e.TaskId, e.Status, e.Mode));
+        var questEvents = new List<TaskStatusChangedEventArgs>();
+        var charactersCreated = new List<CharacterCreatedEventArgs>();
+        void CollectQuestEvent(object? _, TaskStatusChangedEventArgs e) => questEvents.Add(e);
+        void CollectCharacter(object? _, CharacterCreatedEventArgs e) => charactersCreated.Add(e);
 
-        _logWatcher.TaskStatusChanged += CollectHistoryEvent;
+        _logWatcher.TaskStatusChanged += CollectQuestEvent;
+        _logWatcher.CharacterCreated += CollectCharacter;
         _logWatcher.ReplayHistory();
-        _logWatcher.TaskStatusChanged -= CollectHistoryEvent;
+        _logWatcher.TaskStatusChanged -= CollectQuestEvent;
+        _logWatcher.CharacterCreated -= CollectCharacter;
 
-        // Historical sessions can span both modes (e.g. the player has
-        // played both PvE and PvP over time), so each mode's transitions
-        // must land in that mode's own progress files rather than being
-        // dumped together into whichever mode happens to be current.
-        foreach (var modeGroup in history.GroupBy(h => h.Mode))
-        {
-            _repository.ApplyStatusHistory(
-                modeGroup.Select(h => (h.TaskId, h.Status)),
-                modeGroup.Key);
-        }
+        _repository.SyncWithLogs(questEvents, charactersCreated);
+
+        // Start on the character the player used last rather than always
+        // loading PvP first and switching once the live logs are read.
+        _currentGameMode = _logWatcher.LastReplayedGameMode ?? GameMode.Regular;
 
         _logWatcher.TaskStatusChanged += (_, e) => Dispatcher.Invoke(() => OnTaskStatusChanged(e));
+
+        // A wipe or new season while the app is open.
+        _logWatcher.CharacterCreated += (_, e) => Dispatcher.Invoke(async () =>
+        {
+            if (_repository.StartNewCharacter(e.Mode, e.Time) && e.Mode == _currentGameMode)
+            {
+                await LoadTasksAsync(forceRefresh: false);
+            }
+        });
 
         // EFT may not be installed on this machine, or the player has never
         // launched it (no session log folder exists yet) - both are normal,
@@ -893,6 +901,7 @@ public partial class MainWindow : Window
                 if (task is not null)
                 {
                     task.IsActive = true;
+                    task.IsComplete = false;
                 }
                 break;
 
@@ -940,9 +949,15 @@ public partial class MainWindow : Window
             _tasksById = QuestAvailability.IndexById(_allTasks);
 
             var missingCount = _repository.CountActiveIdsMissingFrom(_allTasks, _allTasksMode);
-            StatusText.Text = missingCount > 0
-                ? $"{_allTasks.Count} quests loaded ({missingCount} active quest(s) not yet in tarkov.dev's data - too new)"
-                : $"{_allTasks.Count} quests loaded";
+            var activeCount = _allTasks.Count(t => t.IsActive && !t.IsComplete);
+            var modeName = mode switch
+            {
+                GameMode.Pve => "PvE",
+                GameMode.PvpSeason => "PvP Season",
+                _ => "PvP",
+            };
+            StatusText.Text = $"{modeName}: {activeCount} active, {_allTasks.Count} quests loaded" +
+                (missingCount > 0 ? $" ({missingCount} more active but not in tarkov.dev's data)" : string.Empty);
 
             _isLoaded = true;
             ApplyFilter();

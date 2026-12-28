@@ -1,4 +1,5 @@
 using TarkovHelper.Core.Logs;
+using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.Core.Tests;
 
@@ -104,6 +105,27 @@ public class GameLogWatcherSessionTests : IDisposable
         WriteNotificationsLog(session, "late-task");
         _watcher.CheckForNewSession();
         Assert.True(await EventuallyContains(_taskIds, "late-task"));
+    }
+
+    // A wipe or new season while the app is already open.
+    [Fact]
+    public async Task CharacterCreatedWhileWatching_IsReported()
+    {
+        var modes = new List<GameMode>();
+        _watcher.CharacterCreated += (_, e) => { lock (modes) { modes.Add(e.Mode); } };
+        var session = CreateSession("2026.12.28_14-55-08");
+        WriteApplicationLog(session, "Woods");
+        File.WriteAllText(Path.Combine(session, "backend_queue_000.log"), string.Empty);
+        var backendLog = Path.Combine(session, "backend_000.log");
+        File.WriteAllText(backendLog, string.Empty);
+        Assert.True(_watcher.Start(_logsRoot));
+
+        File.AppendAllText(backendLog,
+            "2026-12-28 15:05:26.362|1.4.0.0.49581|Info|backend|<--- Response HTTPS, id [42]: URL: " +
+            "https://gw-pvp-season.escapefromtarkov.com/client/game/profile/create, DownloadSeconds: 2.253, responseText: \n");
+
+        // The tailer polls every 5 seconds.
+        Assert.True(await EventuallyContains(modes, GameMode.PvpSeason) || await EventuallyContains(modes, GameMode.PvpSeason));
     }
 
     // Replaying the same session twice would, for example, reopen quests the

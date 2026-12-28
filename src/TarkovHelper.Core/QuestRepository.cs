@@ -61,17 +61,31 @@ public class QuestRepository
     // (verified: EFT's own mode-select flow describes PvE as having "its
     // own stash, economy, tasks, and progress") - a single shared
     // quest-progress.json would incorrectly mark a quest complete in PvP
-    // because it was finished on the PvE character, or vice versa. Regular
-    // keeps the original unsuffixed filenames so existing installs don't
-    // lose previously-tracked progress on upgrade.
+    // because it was finished on the PvE character, or vice versa. The same
+    // goes for permanent vs seasonal PvP. Regular keeps the original
+    // unsuffixed filenames so existing installs don't lose
+    // previously-tracked progress on upgrade.
+    //
+    // The task cache is the exception: tarkov.dev has one PvP data set, so
+    // both PvP modes share a file.
     private string CacheFilePath(GameMode mode) =>
         Path.Combine(_appDataFolder, mode == GameMode.Pve ? "tasks-cache-pve.json" : "tasks-cache.json");
 
     private string ProgressFilePath(GameMode mode) =>
-        Path.Combine(_appDataFolder, mode == GameMode.Pve ? "quest-progress-pve.json" : "quest-progress.json");
+        Path.Combine(_appDataFolder, $"quest-progress{ModeSuffix(mode)}.json");
 
     private string ActiveFilePath(GameMode mode) =>
-        Path.Combine(_appDataFolder, mode == GameMode.Pve ? "active-quests-pve.json" : "active-quests.json");
+        Path.Combine(_appDataFolder, $"active-quests{ModeSuffix(mode)}.json");
+
+    private static string ModeSuffix(GameMode mode) => mode switch
+    {
+        GameMode.Pve => "-pve",
+        GameMode.PvpSeason => "-season",
+        _ => string.Empty,
+    };
+
+    // When each mode's current character was created, as far as we've seen.
+    private string CharactersFilePath => Path.Combine(_appDataFolder, "characters.json");
 
     // mode is deliberately a required parameter here and on every progress
     // method below. It used to default to Regular, which hid a real bug: the
@@ -161,7 +175,7 @@ public class QuestRepository
             completedIds.Remove(taskId);
         }
 
-        File.WriteAllText(progressFilePath, JsonSerializer.Serialize(completedIds, JsonOptions));
+        SaveIdSet(progressFilePath, completedIds);
 
         // Completing a quest implies it's no longer active.
         if (isComplete)
@@ -177,13 +191,126 @@ public class QuestRepository
         if (isActive)
         {
             activeIds.Add(taskId);
+
+            // Starting a quest implies it isn't complete (e.g. a repeatable
+            // quest accepted again) - otherwise it would stay hidden.
+            var completedIds = LoadIdSet(ProgressFilePath(mode));
+            if (completedIds.Remove(taskId))
+            {
+                SaveIdSet(ProgressFilePath(mode), completedIds);
+            }
         }
         else
         {
             activeIds.Remove(taskId);
         }
 
-        File.WriteAllText(activeFilePath, JsonSerializer.Serialize(activeIds, JsonOptions));
+        SaveIdSet(activeFilePath, activeIds);
+    }
+
+    private static void SaveIdSet(string filePath, HashSet<string> ids) =>
+        File.WriteAllText(filePath, JsonSerializer.Serialize(ids, JsonOptions));
+
+    // Brings saved progress in line with everything ReplayHistory found in
+    // EFT's logs. Run once at startup, before quests are loaded.
+    public void SyncWithLogs(
+        IReadOnlyCollection<TaskStatusChangedEventArgs> questEvents,
+        IReadOnlyCollection<CharacterCreatedEventArgs> charactersCreated)
+    {
+        SplitSharedPvpProgress(questEvents);
+
+        // Only each mode's latest character matters - the ones before it are gone.
+        foreach (var character in charactersCreated.GroupBy(c => c.Mode).Select(g => g.MaxBy(c => c.Time)!))
+        {
+            StartNewCharacter(character.Mode, character.Time);
+        }
+
+        var characterTimes = LoadCharacterTimes();
+        foreach (var modeEvents in questEvents.GroupBy(e => e.Mode))
+        {
+            // Events from before the current character existed are about a
+            // previous one. EFT keeps old logs, so they turn up every launch.
+            var createdAt = characterTimes.GetValueOrDefault(modeEvents.Key);
+            ApplyStatusHistory(
+                modeEvents.Where(e => e.Time >= createdAt).Select(e => (e.TaskId, e.Status)), modeEvents.Key);
+        }
+    }
+
+    // Clears a mode's progress because the player now has a fresh character
+    // there (wipe or new season). Returns false if this character was already
+    // known, so seeing it again in the logs doesn't clear anything twice.
+    //
+    // Real bug this fixes: progress used to pile up across characters, so
+    // after a new season the list still showed last season's quests, and
+    // quests being done again were hidden as already complete.
+    public bool StartNewCharacter(GameMode mode, DateTime createdAt)
+    {
+        var characterTimes = LoadCharacterTimes();
+        if (characterTimes.TryGetValue(mode, out var knownCreatedAt) && createdAt <= knownCreatedAt)
+        {
+            return false;
+        }
+
+        BackUp(ProgressFilePath(mode), createdAt);
+        BackUp(ActiveFilePath(mode), createdAt);
+        SaveIdSet(ProgressFilePath(mode), new HashSet<string>());
+        SaveIdSet(ActiveFilePath(mode), new HashSet<string>());
+
+        characterTimes[mode] = createdAt;
+        File.WriteAllText(CharactersFilePath, JsonSerializer.Serialize(characterTimes, JsonOptions));
+        return true;
+    }
+
+    // One-time upgrade: permanent and seasonal PvP used to share one set of
+    // files. Seasonal starts from a copy of them, and quests the logs only
+    // ever show on the seasonal character are taken out of the permanent one.
+    private void SplitSharedPvpProgress(IEnumerable<TaskStatusChangedEventArgs> questEvents)
+    {
+        if (File.Exists(ProgressFilePath(GameMode.PvpSeason)) || File.Exists(ActiveFilePath(GameMode.PvpSeason)))
+        {
+            return;
+        }
+
+        var events = questEvents.ToList();
+        var seasonOnlyIds = events.Where(e => e.Mode == GameMode.PvpSeason).Select(e => e.TaskId)
+            .Except(events.Where(e => e.Mode == GameMode.Regular).Select(e => e.TaskId))
+            .ToHashSet();
+
+        foreach (var pathFor in new Func<GameMode, string>[] { ProgressFilePath, ActiveFilePath })
+        {
+            var ids = LoadIdSet(pathFor(GameMode.Regular));
+            SaveIdSet(pathFor(GameMode.PvpSeason), ids);
+
+            if (ids.Overlaps(seasonOnlyIds))
+            {
+                BackUp(pathFor(GameMode.Regular), DateTime.Now);
+                SaveIdSet(pathFor(GameMode.Regular), ids.Except(seasonOnlyIds).ToHashSet());
+            }
+        }
+    }
+
+    // Keeps a copy of progress that's about to be cleared, since quests
+    // ticked off by hand can't be recovered from the logs.
+    private static void BackUp(string filePath, DateTime time)
+    {
+        if (File.Exists(filePath))
+        {
+            File.Copy(filePath, Path.ChangeExtension(filePath, $".before-{time:yyyyMMdd-HHmmss}.json"), overwrite: true);
+        }
+    }
+
+    private Dictionary<GameMode, DateTime> LoadCharacterTimes()
+    {
+        try
+        {
+            return File.Exists(CharactersFilePath)
+                ? JsonSerializer.Deserialize<Dictionary<GameMode, DateTime>>(File.ReadAllText(CharactersFilePath)) ?? new()
+                : new();
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
     }
 
     // Applies many status transitions (e.g. from GameLogWatcher.ReplayHistory,
@@ -198,14 +325,25 @@ public class QuestRepository
         var completedIds = LoadIdSet(progressFilePath);
         var activeIds = LoadIdSet(activeFilePath);
 
+        var finishedInHistory = new HashSet<string>();
+
         foreach (var (taskId, status) in transitions)
         {
             switch (status)
             {
                 case QuestTaskStatus.Started:
                     activeIds.Add(taskId);
+
+                    // Finished then accepted again. Only undone when the logs
+                    // themselves show it finished first, so a quest ticked
+                    // off by hand isn't unticked on every launch.
+                    if (finishedInHistory.Remove(taskId))
+                    {
+                        completedIds.Remove(taskId);
+                    }
                     break;
                 case QuestTaskStatus.Finished:
+                    finishedInHistory.Add(taskId);
                     completedIds.Add(taskId);
                     activeIds.Remove(taskId);
                     break;
@@ -215,7 +353,7 @@ public class QuestRepository
             }
         }
 
-        File.WriteAllText(progressFilePath, JsonSerializer.Serialize(completedIds, JsonOptions));
-        File.WriteAllText(activeFilePath, JsonSerializer.Serialize(activeIds, JsonOptions));
+        SaveIdSet(progressFilePath, completedIds);
+        SaveIdSet(activeFilePath, activeIds);
     }
 }

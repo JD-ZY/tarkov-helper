@@ -22,7 +22,7 @@ public class GameLogWatcherTests
     }
 
     [Fact]
-    public void SessionModePvpSeason_MapsToRegularGameMode()
+    public void SessionModePvpSeason_IsItsOwnGameMode()
     {
         var watcher = new GameLogWatcher();
         GameModeChangedEventArgs? received = null;
@@ -32,7 +32,7 @@ public class GameLogWatcherTests
         watcher.ProcessChunk(line, isApplicationLog: true);
 
         Assert.NotNull(received);
-        Assert.Equal(Models.GameMode.Regular, received!.Mode);
+        Assert.Equal(Models.GameMode.PvpSeason, received!.Mode);
     }
 
     [Fact]

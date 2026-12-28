@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using TarkovHelper.Core.Models;
@@ -32,10 +33,20 @@ public sealed class GameLogWatcher : IDisposable
     private static readonly Regex MatchFoundRaidIdPattern = new(
         @"shortId: (?<raidId>[A-Z0-9]{6})", RegexOptions.Compiled);
 
+    // backend.log records the game's web requests. Creating a character is
+    // the only thing that calls profile/create, and the host says which mode
+    // it was for. This is the only reliable sign of a wipe or new season: the
+    // profile ID stays the same (verified against real logs where a seasonal
+    // character was recreated).
+    private static readonly Regex CharacterCreatedPattern = new(
+        @"^(?<time>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})[^\n]*<--- Response[^\n]*//gw-(?<mode>pve|pvp-season|pvp)\.[^\n]*/client/game/profile/create\b",
+        RegexOptions.Multiline | RegexOptions.Compiled);
+
     private static readonly TimeSpan SessionCheckInterval = TimeSpan.FromSeconds(5);
 
     private LogFileTailer? _applicationTailer;
     private LogFileTailer? _notificationsTailer;
+    private LogFileTailer? _backendTailer;
 
     // Guards the tailers and the session fields below, which the session
     // timer's thread-pool thread and the caller's Start/Dispose both touch.
@@ -79,12 +90,20 @@ public sealed class GameLogWatcher : IDisposable
     public event EventHandler<TaskStatusChangedEventArgs>? TaskStatusChanged;
     public event EventHandler<GameModeChangedEventArgs>? GameModeChanged;
 
+    // Like TaskStatusChanged, also raised during ReplayHistory.
+    public event EventHandler<CharacterCreatedEventArgs>? CharacterCreated;
+
     // The most recently observed session mode, or null if no "Session
     // mode: ..." line has been seen yet this run (e.g. attaching mid-raid
     // to a log that already scrolled past it). Exposed so a caller that
     // starts watching after the fact - or wants an initial value before the
     // first live line arrives - isn't stuck with no mode information.
     public GameMode? CurrentGameMode => _currentGameMode;
+
+    // The mode of the newest session ReplayHistory saw, i.e. what the player
+    // is playing now or played last - the best starting guess before the live
+    // logs have been read.
+    public GameMode? LastReplayedGameMode { get; private set; }
 
     // Scans every retained session log folder (oldest to newest) and
     // replays TaskStatusChanged events synchronously, so callers can
@@ -119,35 +138,9 @@ public sealed class GameLogWatcher : IDisposable
                 // Regular, if none ever had), silently misattributing PvE
                 // quest progress to PvP or vice versa for every session
                 // except whichever is currently live.
-                var applicationLog = FindLogFile(folder, "application.log");
-                if (applicationLog is not null)
-                {
-                    try
-                    {
-                        var appText = ReadAllTextShared(applicationLog);
-                        ProcessChunk(appText, isApplicationLog: true);
-                    }
-                    catch (IOException)
-                    {
-                        // File may be locked/mid-write for the current session; skip it.
-                    }
-                }
-
-                var notificationsLog = FindLogFile(folder, "notifications.log");
-                if (notificationsLog is null)
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var text = ReadAllTextShared(notificationsLog);
-                    ProcessChunk(text, isApplicationLog: false);
-                }
-                catch (IOException)
-                {
-                    // File may be locked/mid-write for the current session; skip it.
-                }
+                ReplayFile(folder, "application.log", text => ProcessChunk(text, isApplicationLog: true));
+                ReplayFile(folder, "notifications.log", text => ProcessChunk(text, isApplicationLog: false));
+                ReplayFile(folder, BackendLogName, ProcessBackendChunk);
             }
         }
         finally
@@ -164,11 +157,27 @@ public sealed class GameLogWatcher : IDisposable
             // leaving quest data on the wrong mode all session. Resetting
             // to null here forces the live tailer's first mode line, always,
             // to be treated as a genuine change and reported.
+            LastReplayedGameMode = _currentGameMode;
             _currentGameMode = null;
             _isReplaying = false;
         }
 
         return sessions.Count;
+    }
+
+    private static void ReplayFile(string folder, string logName, Action<string> process)
+    {
+        try
+        {
+            if (FindLogFile(folder, logName) is { } path)
+            {
+                process(ReadAllTextShared(path));
+            }
+        }
+        catch (IOException)
+        {
+            // File may be locked/mid-write for the current session; skip it.
+        }
     }
 
     private static string ReadAllTextShared(string path)
@@ -193,9 +202,9 @@ public sealed class GameLogWatcher : IDisposable
         {
             _logsRootOverride = logsRootOverride;
 
-            // Whatever is already in this session's notifications.log was
-            // covered by ReplayHistory, so only follow what's added to it.
-            AttachToNewestSession(skipExistingNotifications: true);
+            // Quest events and character creations already in this session's
+            // logs were covered by ReplayHistory, so only follow new ones.
+            AttachToNewestSession(skipReplayedContent: true);
             _sessionTimer = new Timer(_ => CheckForNewSession(), null, SessionCheckInterval, SessionCheckInterval);
 
             return _applicationTailer is not null || _notificationsTailer is not null;
@@ -217,7 +226,7 @@ public sealed class GameLogWatcher : IDisposable
             {
                 // Files that appeared after Start were never replayed, so
                 // they have to be read from the beginning.
-                AttachToNewestSession(skipExistingNotifications: false);
+                AttachToNewestSession(skipReplayedContent: false);
             }
         }
         finally
@@ -226,7 +235,7 @@ public sealed class GameLogWatcher : IDisposable
         }
     }
 
-    private void AttachToNewestSession(bool skipExistingNotifications)
+    private void AttachToNewestSession(bool skipReplayedContent)
     {
         try
         {
@@ -258,12 +267,19 @@ public sealed class GameLogWatcher : IDisposable
             {
                 // application.log is read from the start (skipExistingContent:
                 // false) to recover current profile/raid state on attach.
-                _applicationTailer = StartTailer(applicationLog, isApplicationLog: true, skipExistingContent: false);
+                _applicationTailer = StartTailer(
+                    applicationLog, skipExistingContent: false, text => ProcessChunk(text, isApplicationLog: true));
             }
 
             if (_notificationsTailer is null && FindLogFile(_sessionFolder, "notifications.log") is { } notificationsLog)
             {
-                _notificationsTailer = StartTailer(notificationsLog, isApplicationLog: false, skipExistingNotifications);
+                _notificationsTailer = StartTailer(
+                    notificationsLog, skipReplayedContent, text => ProcessChunk(text, isApplicationLog: false));
+            }
+
+            if (_backendTailer is null && FindLogFile(_sessionFolder, BackendLogName) is { } backendLog)
+            {
+                _backendTailer = StartTailer(backendLog, skipReplayedContent, ProcessBackendChunk);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
@@ -272,13 +288,17 @@ public sealed class GameLogWatcher : IDisposable
         }
     }
 
-    private LogFileTailer StartTailer(string path, bool isApplicationLog, bool skipExistingContent)
+    private LogFileTailer StartTailer(string path, bool skipExistingContent, Action<string> process)
     {
         var tailer = new LogFileTailer(path, TimeSpan.FromSeconds(5), skipExistingContent);
-        tailer.NewLogData += (_, text) => ProcessChunk(text, isApplicationLog);
+        tailer.NewLogData += (_, text) => process(text);
         tailer.Start();
         return tailer;
     }
+
+    // "backend_0" rather than "backend" so it can't match the separate
+    // backend_queue_000.log.
+    private const string BackendLogName = "backend_0";
 
     private static string? FindLogFile(string sessionFolder, string suffix)
     {
@@ -301,10 +321,33 @@ public sealed class GameLogWatcher : IDisposable
             }
             else
             {
-                HandleNotificationLine(message, json);
+                HandleNotificationLine(
+                    message, json, ParseLogTime($"{match.Groups["date"].Value} {match.Groups["time"].Value}"));
             }
         }
     }
+
+    internal void ProcessBackendChunk(string text)
+    {
+        foreach (Match match in CharacterCreatedPattern.Matches(text))
+        {
+            CharacterCreated?.Invoke(this, new CharacterCreatedEventArgs
+            {
+                Time = ParseLogTime(match.Groups["time"].Value),
+                Mode = match.Groups["mode"].Value switch
+                {
+                    "pve" => GameMode.Pve,
+                    "pvp-season" => GameMode.PvpSeason,
+                    _ => GameMode.Regular,
+                },
+            });
+        }
+    }
+
+    private static DateTime ParseLogTime(string text) =>
+        DateTime.TryParseExact(text, "yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time
+            : default;
 
     private void HandleApplicationLine(string message)
     {
@@ -314,14 +357,11 @@ public sealed class GameLogWatcher : IDisposable
         // lines, and it fires again on returning to the menu and picking a
         // different mode, so this is the one live signal that tracks mode
         // switches within a single running game session without waiting
-        // for a raid to actually start. Substring match rather than a strict
-        // "is one of these exact values" regex, since only "does it contain
-        // Pve" needs to be distinguished - permanent PvP and seasonal PvP
-        // both map to the same tarkov.dev gameMode (regular) anyway.
+        // for a raid to actually start.
         if (message.Contains("application|Session mode: "))
         {
-            var mode = message.Contains("Session mode: Pve", StringComparison.Ordinal)
-                ? GameMode.Pve
+            var mode = message.Contains("Session mode: Pve", StringComparison.Ordinal) ? GameMode.Pve
+                : message.Contains("Session mode: PvpSeason", StringComparison.Ordinal) ? GameMode.PvpSeason
                 : GameMode.Regular;
 
             if (_currentGameMode != mode)
@@ -412,7 +452,7 @@ public sealed class GameLogWatcher : IDisposable
         }
     }
 
-    private void HandleNotificationLine(string message, string? json)
+    private void HandleNotificationLine(string message, string? json, DateTime time)
     {
         if (json is null)
         {
@@ -472,6 +512,7 @@ public sealed class GameLogWatcher : IDisposable
             TaskId = taskId,
             Status = (QuestTaskStatus)typeValue,
             Mode = _currentGameMode ?? GameMode.Regular,
+            Time = time,
         });
     }
 
@@ -491,5 +532,7 @@ public sealed class GameLogWatcher : IDisposable
         _applicationTailer = null;
         _notificationsTailer?.Dispose();
         _notificationsTailer = null;
+        _backendTailer?.Dispose();
+        _backendTailer = null;
     }
 }

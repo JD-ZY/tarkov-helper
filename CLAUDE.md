@@ -39,17 +39,23 @@ auto-update themselves (see "Self-update" below).
 
 ## PvE vs PvP/PvP Season
 
-These are genuinely separate in-game characters with independent quest
-pools and progress - not a filter on one dataset. tarkov.dev's API models
-this as a two-value `GameMode` enum (`Regular`/`Pve`; permanent PvP and
-PvP Season share `Regular` since tarkov.dev doesn't distinguish them).
+These are genuinely separate in-game characters with independent progress -
+not a filter on one dataset. `GameMode` has all three (`Regular`, `Pve`,
+`PvpSeason`). tarkov.dev only has two data sets, so both PvP modes share
+quest *data* (`tasks-cache.json`) but never *progress*.
 
 - `GameLogWatcher` parses EFT's own `application.log` "Session mode: ..."
   line to detect which mode is currently live, and fires `GameModeChanged`.
 - `QuestRepository` persists both the task cache AND local progress
   (active/completed quest IDs) in mode-scoped files (`tasks-cache-pve.json`
-  vs `tasks-cache.json`, etc.) - Regular keeps the original unsuffixed
+  vs `tasks-cache.json`, `quest-progress-season.json`, etc.) - Regular keeps the original unsuffixed
   names for backward compatibility with existing installs.
+- A wipe or new season means a fresh character, but the profile ID doesn't
+  change and old logs stay on disk. The only reliable sign is the
+  `client/game/profile/create` request in `backend_000.log`
+  (`GameLogWatcher.CharacterCreated`). `QuestRepository.StartNewCharacter`
+  then clears that mode (keeping a `.before-*.json` backup), and quest events
+  older than the character are ignored on replay.
 - `mode` is a required parameter on every `QuestRepository` method on purpose:
   a default value once let PvE progress be saved to the PvP files unnoticed.
 - `MainWindow` reloads quest data whenever `GameModeChanged` fires, so the

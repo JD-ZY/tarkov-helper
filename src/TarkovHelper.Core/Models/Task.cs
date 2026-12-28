@@ -1,16 +1,16 @@
 namespace TarkovHelper.Core.Models;
 
-// tarkov.dev's GraphQL/JSON APIs only distinguish "regular" (both permanent
-// PvP and seasonal PvP share the same task pool/data) vs "pve" - there is no
-// third API-side mode even though the game itself has three session kinds
-// (Pvp, PvpSeason, Pve, verified against a real application.log's "Session
-// mode: ..." lines). Modeled as a two-value enum rather than mirroring the
-// game's three session kinds, since nothing downstream needs to tell
-// permanent PvP and seasonal PvP apart.
+// EFT's three session kinds (verified against a real application.log's
+// "Session mode: ..." lines). Each is a separate in-game character with its
+// own quest progress. tarkov.dev only has two data sets, so Regular and
+// PvpSeason show the same quests - but their progress must stay separate:
+// they used to be merged into one mode here, which mixed quests from a
+// player's permanent PvP character into their seasonal one.
 public enum GameMode
 {
     Regular,
     Pve,
+    PvpSeason,
 }
 
 public class Trader

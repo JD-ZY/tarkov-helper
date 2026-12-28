@@ -29,6 +29,20 @@ public class TaskStatusChangedEventArgs : EventArgs
     // session's notifications.log). Defaults to Regular if no mode line was
     // ever seen (e.g. a session log that starts mid-stream).
     public GameMode Mode { get; init; } = GameMode.Regular;
+
+    // When EFT logged it (local time, as written in the log).
+    public DateTime Time { get; init; }
+}
+
+// The player created a character: their first in this mode, or a fresh one
+// after a wipe or new season. All earlier quest progress in this mode belonged
+// to a character that no longer exists.
+public class CharacterCreatedEventArgs : EventArgs
+{
+    public required GameMode Mode { get; init; }
+
+    // Same clock as TaskStatusChangedEventArgs.Time.
+    public required DateTime Time { get; init; }
 }
 
 public class MapLoadingEventArgs : EventArgs
