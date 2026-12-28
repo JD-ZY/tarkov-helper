@@ -90,6 +90,9 @@
             <CheckBox x:Name="QuestPopupsCheckBox" Content="Tick steps during raids" Margin="15,0,0,0" VerticalAlignment="Center"
                       Click="OnQuestPopupsChanged"
                       ToolTip="Looks at the bottom right corner of Tarkov's screen once a second for its &quot;Subtask completed&quot; pop-ups. Only while Tarkov is the window in front." />
+            <CheckBox x:Name="ExtractListCheckBox" Content="Show only my extracts" Margin="15,0,0,0" VerticalAlignment="Center"
+                      Click="OnReadExtractListChanged"
+                      ToolTip="Reads the list of extracts Tarkov shows when a raid starts and when you double-tap O, so the map can hide the rest. Only looks at that corner of the screen, and only while Tarkov is the window in front." />
         </WrapPanel>
 
         <TabControl x:Name="MainTabControl" Grid.Row="3">

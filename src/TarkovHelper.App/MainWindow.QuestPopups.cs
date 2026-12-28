@@ -53,12 +53,7 @@ public partial class MainWindow
             return;
         }
 
-        // Nothing else is ever looked at, and there's no work to do while
-        // the game isn't being played.
-        var window = GetForegroundWindow();
-        var title = new StringBuilder(64);
-        GetWindowText(window, title, title.Capacity);
-        if (title.ToString() != GameWindowTitle)
+        if (FindGameInFront() is not { } window)
         {
             return;
         }
@@ -85,6 +80,16 @@ public partial class MainWindow
         {
             _isReadingQuestPopups = false;
         }
+    }
+
+    // The game's window, if it's the one in front. Nothing else is ever looked
+    // at, and there's no work to do while the game isn't being played.
+    private static IntPtr? FindGameInFront()
+    {
+        var window = GetForegroundWindow();
+        var title = new StringBuilder(64);
+        GetWindowText(window, title, title.Capacity);
+        return title.ToString() == GameWindowTitle ? window : null;
     }
 
     private void ApplyQuestPopups(List<string> lines)

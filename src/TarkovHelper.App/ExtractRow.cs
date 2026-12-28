@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using TarkovHelper.Core;
 using TarkovHelper.Core.Models;
 using TarkovHelper.Core.Position;
 
@@ -11,13 +12,17 @@ public class ExtractRow
         "PvP Season changes which extracts are open, and this data doesn't include that. " +
         "Check the list in game (double-tap O) before relying on one.";
 
-    private ExtractRow(MapExtract extract, PlayerPosition? player)
+    private ExtractRow(MapExtract extract, PlayerPosition? player, bool isUncertain)
     {
         Extract = extract;
+        IsUncertain = isUncertain;
         FromPlayer = player is { } position ? RelativePosition.Of(extract.X, extract.Z, position) : null;
     }
 
     public MapExtract Extract { get; }
+
+    // The game shows "??:??:??" next to it.
+    public bool IsUncertain { get; }
     public RelativePosition? FromPlayer { get; }
 
     // Empty until the player's position is known.
@@ -26,7 +31,8 @@ public class ExtractRow
     public string Label => Extract.Name +
         (Extract.IsPaid ? " - costs money, check the price in game"
             : Extract.RequiredItemName is { } item ? $" - needs {item}"
-            : string.Empty);
+            : string.Empty) +
+        (IsUncertain ? " - may be closed" : string.Empty);
 
     // Same colours as the dots on the map.
     public System.Windows.Media.Brush Brush => Extract.Faction switch
@@ -46,9 +52,14 @@ public class ExtractRow
     // faction is "pmc", "scav" or null for everyone's. Nearest first if
     // player is given, otherwise by name.
     public static List<ExtractRow> For(IEnumerable<MapExtract> extracts, string? faction, PlayerPosition? player = null) =>
-        extracts.Where(e => IsUsableBy(e, faction))
-            .Select(e => new ExtractRow(e, player))
-            .OrderBy(r => r.FromPlayer?.Metres)
+        Sort(extracts.Where(e => IsUsableBy(e, faction)).Select(e => new ExtractRow(e, player, isUncertain: false)));
+
+    // The ones the player has been given this raid.
+    public static List<ExtractRow> For(IEnumerable<RaidExtract> extracts, PlayerPosition? player) =>
+        Sort(extracts.Select(e => new ExtractRow(e.Extract, player, e.IsUncertain)));
+
+    private static List<ExtractRow> Sort(IEnumerable<ExtractRow> rows) =>
+        rows.OrderBy(r => r.FromPlayer?.Metres)
             .ThenBy(r => r.Label)
             .DistinctBy(r => (r.Label, r.Extract.Faction))
             .ToList();

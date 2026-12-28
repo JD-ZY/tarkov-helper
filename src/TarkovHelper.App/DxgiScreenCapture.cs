@@ -84,6 +84,16 @@ public sealed class DxgiScreenCapture : IDisposable
         return (Capture(capture, display.Width - width, display.Height - height, width, height), display.Height);
     }
 
+    // A piece of the top right corner of the display showing the window. Its
+    // size depends on how tall the display is.
+    public Mat? CaptureTopRight(IntPtr window, Func<int, OpenCvSharp.Size> sizeFor)
+    {
+        var (display, capture) = GetOrCreateCapture(Screen.FromHandle(window));
+        var size = sizeFor(display.Height);
+        var width = Math.Min(size.Width, display.Width);
+        return Capture(capture, display.Width - width, 0, width, Math.Min(size.Height, display.Height));
+    }
+
     // One at a time: the pop-up check runs in the background, item lookup and
     // the quest screen on the UI thread.
     private readonly object _captureLock = new();

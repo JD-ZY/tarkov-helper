@@ -67,6 +67,9 @@
                                     <ComboBoxItem Content="PMC" />
                                     <ComboBoxItem Content="Scav" />
                                 </ComboBox>
+                                <CheckBox x:Name="OwnExtractsCheckBox" DockPanel.Dock="Right" Content="Only mine this raid" IsChecked="True"
+                                          Foreground="White" VerticalAlignment="Center" Visibility="Collapsed" Click="OnOwnExtractsClick"
+                                          ToolTip="The ones on your list in game. Untick to see every extract on this map." />
                                 <TextBlock Text="Extracts" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
                             </DockPanel>
                             <TextBlock x:Name="SeasonWarningText" DockPanel.Dock="Top" Foreground="#ffd75a" TextWrapping="Wrap"

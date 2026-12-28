@@ -756,6 +756,7 @@ public partial class MainWindow : Window
             _mapWindow = new MapWindow(_appDataFolder, _extractRepository, _mapDetailsRepository);
             _mapWindow.SetGameMode(_currentGameMode);
             _mapWindow.SetRaid(_currentMapVariantName, _raidClock);
+            _mapWindow.SetRaidExtracts(_raidExtractsMap, _raidExtracts);
             _mapWindow.Closed += (_, _) => _mapWindow = null;
             _mapWindow.MapSelectionChanged += OnMapWindowSelectionChanged;
             _mapWindow.StepDone += (_, e) => OnMapStepDone(e.Task, e.Objective);
@@ -918,6 +919,7 @@ public partial class MainWindow : Window
             _currentMapNormalizedName = normalizedName;
             _currentMapVariantName = e.MapNameId is not null ? MapNameResolver.ToVariantName(e.MapNameId) : null;
             _raidClock = null;
+            ForgetRaidExtracts();
             _mapWindow?.ForgetPosition();
             _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
             if (normalizedName is not null)
@@ -955,6 +957,7 @@ public partial class MainWindow : Window
             RaidStatusText.Text = "Raid ended";
             _raidClock = null;
             _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
+            ForgetRaidExtracts();
             OnRaidEnded();
         });
 

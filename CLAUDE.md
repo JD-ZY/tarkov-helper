@@ -135,10 +135,26 @@ touch the game's code or memory.
   raids are recognised. Scavs join late, so their timer is an upper limit.
 - The timer needs the app to be open when the raid starts.
 - Distances come from the last screenshot, and only for the map being played.
-  tarkov.dev doesn't say which extracts are open to a player this raid.
+  Which extracts are open this raid is read off the screen, see below.
 - The flea fee formula follows tarkov.dev's `flea-market-fee.mjs`, with rates
   from the data's `fleaMarket`. Items can need a higher level than the flea
   itself (`minLevelForFlea`).
+
+## Which extracts the player has
+
+Neither tarkov.dev nor the logs say. The game lists them at the top right when
+a raid starts and on a double-tap of O, so `ExtractListReader` (App) looks for
+the green header once a second while Tarkov is in front, and `RaidExtractList`
+(Core) matches the names. Built on 44 real 1920x1080 lists: other resolutions
+and most Lighthouse, Reserve, Lab and Ground Zero names are untested.
+
+- "??:??:??" means it may be closed. A red label means it has closed (a car
+  that left), and those are left out.
+- The list slides open and shut, so part of one must never replace a full one.
+- `EXFIL01` is a PMC's list, `EXIT01` a Scav's. PMCs do get some extracts that
+  tarkov.dev marks as Scav ones (Crossroads, Emercom Checkpoint).
+- Some names differ from tarkov.dev's: add those to `GameNames`. The font's
+  slashed zero gets read as 2, which matters for Gate 0 and Gate 2.
 
 ## Quests and PMC spawns on the map
 

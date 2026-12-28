@@ -28,6 +28,7 @@ public partial class MainWindow
         }
 
         StartQuestPopups();
+        StartExtractList();
         inputHook.QuestScreenActivated += async (_, _) => await ReadQuestScreenAsync();
         ShowQuestScreenHotkey();
     }

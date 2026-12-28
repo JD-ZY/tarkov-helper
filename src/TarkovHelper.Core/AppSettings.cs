@@ -31,6 +31,7 @@ public class AppSettings
         public string? QuestScreenModifier { get; set; }
 
         public bool ReadQuestPopups { get; set; } = true;
+        public bool ReadExtractList { get; set; } = true;
     }
 
     private SettingsData _data = new();
@@ -93,6 +94,15 @@ public class AppSettings
     public void SetReadQuestPopups(bool value)
     {
         _data.ReadQuestPopups = value;
+        Save();
+    }
+
+    // Whether to read which extracts are open from the game's own list.
+    public bool ReadExtractList => _data.ReadExtractList;
+
+    public void SetReadExtractList(bool value)
+    {
+        _data.ReadExtractList = value;
         Save();
     }
 

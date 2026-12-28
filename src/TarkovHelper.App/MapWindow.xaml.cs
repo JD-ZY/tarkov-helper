@@ -217,16 +217,19 @@ public partial class MapWindow : Window
     // list and on the map.
     private void UpdateCurrentExtracts()
     {
+        var own = UpdateOwnExtracts();
         var extracts = _currentMapName is not null ? _extractsByMap?.GetValueOrDefault(_currentMapName) : null;
-        _currentExtracts = (extracts ?? new()).Where(e => ExtractRow.IsUsableBy(e, SelectedExtractFaction)).ToList();
+        _currentExtracts = own?.Select(e => e.Extract).ToList()
+            ?? (extracts ?? new()).Where(e => ExtractRow.IsUsableBy(e, SelectedExtractFaction)).ToList();
         var position = PositionOnShownMap;
         var highlighted = _highlightedExtract;
-        var rows = ExtractRow.For(_currentExtracts, SelectedExtractFaction, position);
+        var rows = own is not null ? ExtractRow.For(own, position) : ExtractRow.For(_currentExtracts, SelectedExtractFaction, position);
         ExtractList.ItemsSource = rows;
         ExtractList.SelectedItem = rows.Find(r => r.Extract == highlighted);
         _highlightedExtract = (ExtractList.SelectedItem as ExtractRow)?.Extract;
         ExtractListStatusText.Text = _currentMapName is null ? "Pick a map to see its extracts."
             : _extractsByMap is not null && _currentExtracts.Count == 0 ? "No extracts known for this map."
+            : own is not null ? DescribeOwnExtracts(position is not null)
             : position is not null ? "Nearest first, from your last screenshot. Not all are open to you: double-tap O in game to check."
             : _currentExtracts.Count > 0 && !IsShowingAnotherMap ? "Take a screenshot in game to see how far away each one is."
             : string.Empty;
@@ -253,7 +256,8 @@ public partial class MapWindow : Window
     public void SetGameMode(GameMode mode)
     {
         SeasonWarningText.Text = ExtractRow.SeasonWarning;
-        SeasonWarningText.Visibility = mode == GameMode.PvpSeason ? Visibility.Visible : Visibility.Collapsed;
+        _isSeason = mode == GameMode.PvpSeason;
+        UpdateCurrentExtracts();
         _ = LoadMapDetailsAsync(mode);
     }
 
@@ -638,7 +642,7 @@ public partial class MapWindow : Window
         {
             DrawBosses(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         }
-        DrawExtracts(canvas, _currentExtracts, _highlightedExtract, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
+        DrawExtracts(canvas, _currentExtracts, _uncertainExtracts, _highlightedExtract, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
         if (ShowSpawnsCheckBox.IsChecked == true)
         {
             DrawSpawns(canvas, calibration, imageWidth, imageHeight, scale, offsetX, offsetY);
@@ -690,7 +694,7 @@ public partial class MapWindow : Window
     internal static readonly SKColor SharedExtractColor = new(0x00, 0xe4, 0xe5);
 
     private static void DrawExtracts(
-        SKCanvas canvas, List<MapExtract> extracts, MapExtract? highlighted, MapCalibration calibration,
+        SKCanvas canvas, List<MapExtract> extracts, HashSet<MapExtract> uncertain, MapExtract? highlighted, MapCalibration calibration,
         float svgViewBoxWidth, float svgViewBoxHeight, float scale, float offsetX, float offsetY)
     {
         if (extracts.Count == 0)
@@ -736,8 +740,9 @@ public partial class MapWindow : Window
 
             var textX = canvasX + 6;
             var textY = canvasY + 4;
-            canvas.DrawText(extract.Name, textX, textY, SKTextAlign.Left, font, textOutlinePaint);
-            canvas.DrawText(extract.Name, textX, textY, SKTextAlign.Left, font, textFillPaint);
+            var text = uncertain.Contains(extract) ? $"{extract.Name} (may be closed)" : extract.Name;
+            canvas.DrawText(text, textX, textY, SKTextAlign.Left, font, textOutlinePaint);
+            canvas.DrawText(text, textX, textY, SKTextAlign.Left, font, textFillPaint);
         }
     }
 
