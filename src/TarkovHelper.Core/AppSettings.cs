@@ -23,6 +23,12 @@ public class AppSettings
         public int? ItemLookupKeyCode { get; set; }
         public string? ItemLookupMouseButton { get; set; }
         public string? ItemLookupModifier { get; set; }
+
+        // Same parts for the key that reads the quest screen.
+        public string? QuestScreenInputKind { get; set; }
+        public int? QuestScreenKeyCode { get; set; }
+        public string? QuestScreenMouseButton { get; set; }
+        public string? QuestScreenModifier { get; set; }
     }
 
     private SettingsData _data = new();
@@ -60,6 +66,22 @@ public class AppSettings
         _data.ItemLookupKeyCode = keyCode;
         _data.ItemLookupMouseButton = mouseButton;
         _data.ItemLookupModifier = modifier;
+        Save();
+    }
+
+    public (string Kind, int KeyCode, string MouseButton, string Modifier)? QuestScreenBinding =>
+        _data.QuestScreenInputKind is not null
+            && _data.QuestScreenMouseButton is not null
+            && _data.QuestScreenModifier is not null
+            ? (_data.QuestScreenInputKind, _data.QuestScreenKeyCode ?? 0, _data.QuestScreenMouseButton, _data.QuestScreenModifier)
+            : null;
+
+    public void SetQuestScreenBinding(string kind, int keyCode, string mouseButton, string modifier)
+    {
+        _data.QuestScreenInputKind = kind;
+        _data.QuestScreenKeyCode = keyCode;
+        _data.QuestScreenMouseButton = mouseButton;
+        _data.QuestScreenModifier = modifier;
         Save();
     }
 

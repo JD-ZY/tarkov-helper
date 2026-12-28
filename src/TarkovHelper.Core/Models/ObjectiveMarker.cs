@@ -20,7 +20,7 @@ public static class ObjectiveMarkerFactory
     // distinct spawn areas on opposite sides of a map.
     private const float ClusterDistance = 40f;
 
-    // Active, incomplete quests only - a completed quest's objectives are
+    // Unfinished steps of active quests only - completed ones are
     // no longer relevant to show on the map.
     public static List<ObjectiveMarker> BuildForMap(IEnumerable<QuestTask> tasks, string mapNormalizedName)
     {
@@ -33,7 +33,7 @@ public static class ObjectiveMarkerFactory
                 continue;
             }
 
-            foreach (var objective in task.Objectives)
+            foreach (var objective in task.Objectives.Where(o => !o.IsComplete))
             {
                 var zonesOnMap = objective.Zones
                     .Where(z => z.MapNormalizedName == mapNormalizedName)

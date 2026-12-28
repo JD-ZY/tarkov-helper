@@ -109,6 +109,10 @@ public sealed class GlobalInputHook : IDisposable
 
     public event EventHandler? TriggerActivated;
 
+    // Same, for QuestScreenBinding. A held key repeats, so this can fire many
+    // times for one press.
+    public event EventHandler? QuestScreenActivated;
+
     // Set while the rebind UI is waiting for the user's next input - when
     // non-null, the NEXT key-down or button-down is captured into this
     // callback instead of being checked against Binding, and capture mode
@@ -116,6 +120,7 @@ public sealed class GlobalInputHook : IDisposable
     private Action<InputBinding>? _captureCallback;
 
     public InputBinding Binding { get; set; } = InputBinding.Default;
+    public InputBinding QuestScreenBinding { get; set; } = InputBinding.QuestScreenDefault;
 
     public GlobalInputHook()
     {
@@ -140,6 +145,25 @@ public sealed class GlobalInputHook : IDisposable
 
     public void CancelCapture() => _captureCallback = null;
 
+    private void OnPressed(InputBinding pressed)
+    {
+        if (_captureCallback is { } callback)
+        {
+            _captureCallback = null;
+            callback(pressed);
+            return;
+        }
+
+        if (pressed == Binding)
+        {
+            TriggerActivated?.Invoke(this, EventArgs.Empty);
+        }
+        if (pressed == QuestScreenBinding)
+        {
+            QuestScreenActivated?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     private IntPtr KeyboardHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
         if (nCode >= 0 && (wParam.ToInt32() == WmKeyDown || wParam.ToInt32() == WmSysKeyDown))
@@ -154,16 +178,7 @@ public sealed class GlobalInputHook : IDisposable
             // "Alt" as the whole keybind.
             if (!IsModifierKeyCode(vkCode))
             {
-                if (_captureCallback is { } callback)
-                {
-                    var captured = new InputBinding(InputKind.Keyboard, vkCode, MouseButton.Left, CurrentModifier());
-                    _captureCallback = null;
-                    callback(captured);
-                }
-                else if (Binding.Kind == InputKind.Keyboard && Binding.KeyCode == vkCode && Binding.Modifier == CurrentModifier())
-                {
-                    TriggerActivated?.Invoke(this, EventArgs.Empty);
-                }
+                OnPressed(new InputBinding(InputKind.Keyboard, vkCode, MouseButton.Left, CurrentModifier()));
             }
         }
 
@@ -185,16 +200,7 @@ public sealed class GlobalInputHook : IDisposable
 
             if (button is { } clickedButton)
             {
-                if (_captureCallback is { } callback)
-                {
-                    var captured = new InputBinding(InputKind.MouseButton, 0, clickedButton, CurrentModifier());
-                    _captureCallback = null;
-                    callback(captured);
-                }
-                else if (Binding.Kind == InputKind.MouseButton && Binding.MouseButtonValue == clickedButton && Binding.Modifier == CurrentModifier())
-                {
-                    TriggerActivated?.Invoke(this, EventArgs.Empty);
-                }
+                OnPressed(new InputBinding(InputKind.MouseButton, 0, clickedButton, CurrentModifier()));
             }
         }
 

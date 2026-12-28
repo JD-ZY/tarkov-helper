@@ -23,6 +23,19 @@ public class QuestListItem : INotifyPropertyChanged
     public int? MinPlayerLevel => Task.MinPlayerLevel > 0 ? Task.MinPlayerLevel : null;
     public bool IsActive => Task.IsActive;
 
+    // "2/3" once a step is done. Optional steps don't count: the quest can be
+    // finished without them.
+    public string Steps
+    {
+        get
+        {
+            var required = Task.Objectives.Where(o => !o.Optional).ToList();
+            return !Task.IsComplete && Task.Objectives.Any(o => o.IsComplete)
+                ? $"{required.Count(o => o.IsComplete)}/{required.Count}"
+                : string.Empty;
+        }
+    }
+
     public string ItemsNeeded => string.Join("; ", KeepList.ItemsUsedUp(Task).Select(use =>
         $"{use.Count}x {RaidPlanner.ChoiceName(use.Items)}" + (use.FoundInRaid ? " (FIR)" : string.Empty)));
 

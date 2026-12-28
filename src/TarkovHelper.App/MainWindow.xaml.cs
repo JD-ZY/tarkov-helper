@@ -61,6 +61,7 @@ public partial class MainWindow : Window
     private string? _displayedMapNormalizedName;
     private GlobalInputHook? _itemLookupInputHook;
     private ItemHoverLookup? _hoverLookup;
+    private DxgiScreenCapture? _screenCapture;
 
     // Set by the hover-lookup hotkey to the exact matched item's ID, so
     // ApplyFilter can use the reliable ID-based FindQuestNeedsForItemId
@@ -119,6 +120,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => _positionWatcher.Dispose();
         Closed += (_, _) => _itemLookupInputHook?.Dispose();
         Closed += (_, _) => _hoverLookup?.Dispose();
+        Closed += (_, _) => _screenCapture?.Dispose();
     }
 
     // Set whenever the item-name catalog fails to load, so a caller can
@@ -233,7 +235,8 @@ public partial class MainWindow : Window
         try
         {
             var diagnosticsPath = Path.Combine(_appDataFolder, "diagnostics");
-            _hoverLookup = new ItemHoverLookup(TessdataPath, IconsPath, diagnosticsPath);
+            _screenCapture = new DxgiScreenCapture();
+            _hoverLookup = new ItemHoverLookup(TessdataPath, IconsPath, diagnosticsPath, _screenCapture);
 
             // Default Alt+Click, not a hover+hotkey - deliberately
             // click/key-triggered (fires on button-down/key-down) so the
@@ -257,6 +260,7 @@ public partial class MainWindow : Window
 
             _itemLookupInputHook.TriggerActivated += (_, _) => OnItemLookupHotkeyPressed();
             UpdateItemLookupHotkeyButtonText();
+            StartQuestScreenHotkey(_itemLookupInputHook);
 
             if (!_itemLookupInputHook.IsInstalled)
             {
@@ -956,6 +960,12 @@ public partial class MainWindow : Window
                 {
                     task.IsActive = true;
                     task.IsComplete = false;
+
+                    // The repository does the same with the saved copy.
+                    foreach (var objective in task.Objectives)
+                    {
+                        objective.IsComplete = false;
+                    }
                 }
                 break;
 

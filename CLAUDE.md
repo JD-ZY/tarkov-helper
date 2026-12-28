@@ -84,10 +84,31 @@ tarkov.dev's data that are easy to get wrong:
   (`otherRequirements` of type `globalVariable`). Never claim those are open.
 - Every Customs extract has `switch` set, so that field means nothing.
 - There's no data for PvP Season's extract changes; the UI warns about it.
-- The logs only record whole quests, never individual objectives.
+- The logs only record whole quests, never individual objectives. See
+  "Quest steps".
 
 `MainWindow(appDataFolder, watchInput: false)` opens the window on a copy of
 the data without the input hook, which is handy for checking UI changes.
+
+## Quest steps
+
+Which objectives are done isn't in EFT's logs, registry or any other local
+file we could find (searched December 2026); the game gets it from its server.
+Don't read game memory or network traffic for it. It comes from the player:
+
+- A key (default End) reads the quest that's open in game.
+  `QuestScreenReader` (App) finds the objective bars by colour and OCRs them,
+  `QuestScreenMatcher` (Core) works out the quest and steps. Anything unclear
+  is reported and left alone, because a step wrongly marked done vanishes from
+  the map. A clear "not done" does untick a step.
+- Tick boxes in the quest's details panel.
+
+Saved per mode in `quest-steps*.json` as quest ID -> objective IDs (a few PvE
+objective IDs are shared between quests). The game lists steps in a different
+order from tarkov.dev, so never match them by position. Only one
+`DxgiScreenCapture` can be open per display, so it's shared with item lookup.
+Counters ("3/5") are stripped from the text but were never tested on a real
+screen, and neither was the quest view on a trader's page.
 
 ## EFT log sessions
 

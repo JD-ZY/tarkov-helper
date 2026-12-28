@@ -80,7 +80,7 @@ public static class ItemLookup
 
             foreach (var objective in task.Objectives)
             {
-                if (objective.Items.Count > MaxPlausibleItemPoolSize)
+                if (objective.IsComplete || objective.Items.Count > MaxPlausibleItemPoolSize)
                 {
                     continue;
                 }
@@ -120,7 +120,7 @@ public static class ItemLookup
     {
         return tasks
             .Where(t => !t.IsComplete && t.Objectives.Any(o =>
-                o.Items.Count <= MaxPlausibleItemPoolSize && o.Items.Any(i => i.Id == itemId)))
+                !o.IsComplete && o.Items.Count <= MaxPlausibleItemPoolSize && o.Items.Any(i => i.Id == itemId)))
             .ToList();
     }
 

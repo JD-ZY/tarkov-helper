@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using OpenCvSharp;
 using ScreenCapture.NET;
@@ -21,6 +22,8 @@ namespace TarkovHelper.App;
 // Windows.Graphics.Capture uses, which OBS/Discord/Game Bar are built on).
 public sealed class DxgiScreenCapture : IDisposable
 {
+    private const int MaxCaptureAttempts = 5;
+
     private readonly DX11ScreenCaptureService _service = new();
     private readonly Dictionary<string, (Display Display, IScreenCapture Capture)> _capturesByDeviceName = new();
 
@@ -33,6 +36,10 @@ public sealed class DxgiScreenCapture : IDisposable
     // capture itself fails.
     public Mat? CaptureRegionAroundPoint(System.Drawing.Point globalPoint, int regionSize) =>
         CaptureRegionAroundPoint(globalPoint, regionSize, regionSize);
+
+    // The whole of whichever display contains the point.
+    public Mat? CaptureScreenAt(System.Drawing.Point globalPoint) =>
+        CaptureRegionAroundPoint(globalPoint, int.MaxValue, int.MaxValue);
 
     // Real bug this overload fixes: EFT's item tooltips can be wider than
     // the original fixed 500x500 square capture - confirmed directly
@@ -68,30 +75,33 @@ public sealed class DxgiScreenCapture : IDisposable
 
         try
         {
-            if (!capture.CaptureScreen())
+            // Windows often has no frame ready right after the capture is
+            // opened, which made the first lookup after starting the app fail.
+            for (var attempt = 1; !capture.CaptureScreen(); attempt++)
             {
-                return null;
+                if (attempt == MaxCaptureAttempts)
+                {
+                    return null;
+                }
+
+                Thread.Sleep(15);
             }
 
             using var zoneLock = zone.Lock();
-            var image = zone.Image;
 
-            // Build a BGR Mat directly from the captured pixels - matches
-            // the BGR ordering the rest of the pipeline (ItemGridDetector,
-            // ItemIconMatcher) already assumes, avoiding a separate
-            // System.Drawing.Bitmap round-trip.
-            var mat = new Mat(image.Height, image.Width, MatType.CV_8UC3);
-            for (var y = 0; y < image.Height; y++)
+            // The rest of the pipeline (ItemGridDetector, ItemIconMatcher)
+            // works on BGR; captured pixels are always BGRA. Copied a row at
+            // a time rather than pixel by pixel because this runs on the UI
+            // thread, where the mouse hook lives too - a slow full-screen
+            // copy here would make the mouse stutter.
+            using var bgra = new Mat(zone.Height, zone.Width, MatType.CV_8UC4);
+            var pixels = zone.RawBuffer.ToArray();
+            for (var y = 0; y < zone.Height; y++)
             {
-                var row = image.Rows[y];
-                for (var x = 0; x < image.Width; x++)
-                {
-                    var pixel = row[x];
-                    mat.Set(y, x, new Vec3b(pixel.B, pixel.G, pixel.R));
-                }
+                Marshal.Copy(pixels, y * zone.Stride, bgra.Ptr(y), zone.Width * 4);
             }
 
-            return mat;
+            return bgra.CvtColor(ColorConversionCodes.BGRA2BGR);
         }
         finally
         {

@@ -33,9 +33,11 @@ public sealed class ItemHoverLookup : IDisposable
     private readonly DxgiScreenCapture _screenCapture;
     private readonly string _diagnosticsFolder;
 
-    public ItemHoverLookup(string tessdataPath, string iconsFolder, string diagnosticsFolder)
+    // The screen capture is passed in because Windows only lets a program
+    // open one per display, and the quest screen reader needs it too.
+    public ItemHoverLookup(string tessdataPath, string iconsFolder, string diagnosticsFolder, DxgiScreenCapture screenCapture)
     {
-        _screenCapture = new DxgiScreenCapture();
+        _screenCapture = screenCapture;
         _tooltipReader = new ItemTooltipReader(tessdataPath, _screenCapture);
         _diagnosticsFolder = diagnosticsFolder;
         Directory.CreateDirectory(_diagnosticsFolder);
@@ -281,6 +283,5 @@ public sealed class ItemHoverLookup : IDisposable
     {
         _tooltipReader.Dispose();
         _iconMatcher?.Dispose();
-        _screenCapture.Dispose();
     }
 }

@@ -28,6 +28,9 @@ public readonly record struct InputBinding(InputKind Kind, int KeyCode, MouseBut
 {
     public static readonly InputBinding Default = new(InputKind.MouseButton, 0, MouseButton.Left, ModifierKey.Alt);
 
+    // End: Tarkov doesn't use it, and it's nowhere near the movement keys.
+    public static readonly InputBinding QuestScreenDefault = new(InputKind.Keyboard, 0x23, MouseButton.Left, ModifierKey.None);
+
     public override string ToString()
     {
         var modifierPrefix = Modifier switch

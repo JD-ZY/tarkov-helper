@@ -71,6 +71,11 @@ public class TaskObjective
     // Exact in-raid position(s), when available - most objectives
     // reference a map (see Maps) but not all have a precise spot.
     public List<ObjectiveZone> Zones { get; set; } = new();
+
+    // Local-only tracking state, not from the API. EFT's logs only record
+    // whole quests, so this comes from reading the quest screen or from the
+    // player ticking the step.
+    public bool IsComplete { get; set; }
 }
 
 public class TaskStatusRequirement

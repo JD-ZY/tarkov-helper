@@ -34,7 +34,7 @@ public static class RaidPlanner
         {
             var here = new List<TaskObjective>();
             var anywhere = new List<TaskObjective>();
-            foreach (var objective in task.Objectives.Where(o => InRaidTypes.Contains(o.Type)))
+            foreach (var objective in StepsLeft(task))
             {
                 var maps = MapsFor(task, objective);
                 if (maps.Count == 0)
@@ -87,10 +87,13 @@ public static class RaidPlanner
         return plan;
     }
 
-    // How many active quests have something to do on each map.
+    private static IEnumerable<TaskObjective> StepsLeft(QuestTask task) =>
+        task.Objectives.Where(o => !o.IsComplete && InRaidTypes.Contains(o.Type));
+
+    // How many active quests have something left to do on each map.
     public static Dictionary<string, int> CountQuestsByMap(IEnumerable<QuestTask> tasks) =>
         tasks.Where(t => t.IsActive && !t.IsComplete)
-            .SelectMany(t => t.Objectives.Where(o => InRaidTypes.Contains(o.Type)).SelectMany(o => MapsFor(t, o)).Distinct())
+            .SelectMany(t => StepsLeft(t).SelectMany(o => MapsFor(t, o)).Distinct())
             .GroupBy(m => m)
             .ToDictionary(g => g.Key, g => g.Count());
 

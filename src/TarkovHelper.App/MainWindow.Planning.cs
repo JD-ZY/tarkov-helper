@@ -85,8 +85,15 @@ public partial class MainWindow
         }.Where(s => !string.IsNullOrEmpty(s)));
 
         QuestDetailsBody.Children.Clear();
-        AddSection(QuestDetailsBody, "Objectives", task.Objectives.Select(RaidPlanner.DescribeObjective));
-        AddSection(QuestDetailsBody, "Keys needed", task.Objectives.SelectMany(o => o.RequiredKeys)
+        if (task.IsComplete)
+        {
+            AddSection(QuestDetailsBody, "Objectives", task.Objectives.Select(RaidPlanner.DescribeObjective));
+        }
+        else
+        {
+            AddStepCheckBoxes(task);
+        }
+        AddSection(QuestDetailsBody, "Keys needed", task.Objectives.Where(o => !o.IsComplete).SelectMany(o => o.RequiredKeys)
             .Where(k => k.Count > 0).Select(RaidPlanner.ChoiceName).Distinct());
 
         if (!task.IsActive && !task.IsComplete)
@@ -227,6 +234,15 @@ public partial class MainWindow
         AddSection(RaidPlanNeedsPanel, "Scav extracts", ExtractRow.For(extracts, "scav").Select(r => r.Label).DefaultIfEmpty("No data"));
     }
 
+    private static void AddHeading(System.Windows.Controls.Panel panel, string heading) =>
+        panel.Children.Add(new TextBlock
+        {
+            Text = heading,
+            FontWeight = FontWeights.Bold,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 2),
+        });
+
     // Adds a heading with bullet points under it, or nothing if there are none.
     private static void AddSection(System.Windows.Controls.Panel panel, string heading, IEnumerable<string> lines)
     {
@@ -236,13 +252,7 @@ public partial class MainWindow
             return;
         }
 
-        panel.Children.Add(new TextBlock
-        {
-            Text = heading,
-            FontWeight = FontWeights.Bold,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 2),
-        });
+        AddHeading(panel, heading);
         foreach (var item in items)
         {
             panel.Children.Add(new TextBlock

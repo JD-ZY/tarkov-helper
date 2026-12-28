@@ -24,8 +24,8 @@ public class KeepListEntry
 // Everything the player's remaining quests and hideout upgrades will use up,
 // so they know what not to sell.
 //
-// EFT's logs don't say which parts of a quest are done, so a quest counts in
-// full until it's finished.
+// Steps known to be done no longer count. Handing in part of what a step asks
+// for isn't tracked, so an unfinished step counts in full.
 public static class KeepList
 {
     // Money is needed for the hideout, but it isn't loot to hang on to.
@@ -136,7 +136,7 @@ public static class KeepList
     }
 
     internal static IEnumerable<List<Item>> RequiredKeys(QuestTask task) =>
-        task.Objectives.SelectMany(o => o.RequiredKeys).Where(k => k.Count > 0).DistinctBy(KeyFor);
+        task.Objectives.Where(o => !o.IsComplete).SelectMany(o => o.RequiredKeys).Where(k => k.Count > 0).DistinctBy(KeyFor);
 
     // Items a quest takes from the player. "Find 3 X in raid" and "Hand over
     // 3 X" are separate objectives about the same 3 items, so a find
@@ -155,19 +155,21 @@ public static class KeepList
         var finds = objectives.Where(o => o.Type == "findItem" && o.Items.Count > 0).ToList();
         var uses = objectives.Where(o => o.Type is "giveItem" or "plantItem" && o.Items.Count > 0).ToList();
 
-        foreach (var use in uses)
+        // Finished steps are only skipped here, after pairing, so that a
+        // handed-in item doesn't come back as one still to be found.
+        foreach (var use in uses.Where(u => !u.IsComplete))
         {
             var foundInRaid = use.FoundInRaid == true ||
                 finds.Any(f => f.FoundInRaid == true && KeyFor(f.Items) == KeyFor(use.Items));
             yield return (use.Items, use.Count ?? 1, foundInRaid);
         }
 
-        foreach (var find in finds.Where(f => !uses.Any(u => u.Items.Any(i => f.Items.Any(j => j.Id == i.Id)))))
+        foreach (var find in finds.Where(f => !f.IsComplete && !uses.Any(u => u.Items.Any(i => f.Items.Any(j => j.Id == i.Id)))))
         {
             yield return (find.Items, find.Count ?? 1, find.FoundInRaid == true);
         }
 
-        foreach (var mark in objectives.Where(o => o.MarkerItem is not null))
+        foreach (var mark in objectives.Where(o => !o.IsComplete && o.MarkerItem is not null))
         {
             yield return (new List<Item> { mark.MarkerItem! }, mark.Count ?? 1, false);
         }

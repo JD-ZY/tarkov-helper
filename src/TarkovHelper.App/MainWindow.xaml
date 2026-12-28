@@ -85,6 +85,8 @@
                 <ComboBoxItem Content="3" />
                 <ComboBoxItem Content="4" />
             </ComboBox>
+            <Button x:Name="QuestScreenHotkeyButton" Content="Read quest screen: End" Margin="25,0,0,0" Click="OnChangeQuestScreenHotkeyClick"
+                    ToolTip="In Tarkov, open a quest so its name and steps are showing, then press this key to tick off the steps you've done. Click here to change the key." />
         </WrapPanel>
 
         <TabControl x:Name="MainTabControl" Grid.Row="3">
@@ -118,26 +120,35 @@
                         <Button x:Name="RefreshButton" Content="Refresh from tarkov.dev" Margin="15,0,0,0" Click="OnRefreshClick" />
                     </WrapPanel>
 
-                    <!-- Only visible right after an item-lookup hotkey match - a
-                         prominent, high-contrast banner (unlike the small gray
-                         top-bar StatusText) so a price/hideout-need result is
-                         easy to actually notice, not something you have to
-                         hunt for. -->
-                    <Border x:Name="ItemLookupResultBanner" Grid.Row="1" Grid.ColumnSpan="2" Background="#2a3a2a" BorderBrush="#4a7a4a"
-                            BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
-                        <StackPanel>
-                            <TextBlock x:Name="ItemLookupResultName" FontSize="15" FontWeight="Bold" Foreground="White" />
-                            <TextBlock x:Name="ItemLookupResultVerdict" FontWeight="Bold" Foreground="#ffd75a" Margin="0,2,0,0" TextWrapping="Wrap" />
-                            <TextBlock x:Name="ItemLookupResultPrices" Foreground="#a0e0a0" Margin="0,2,0,0" />
-                            <TextBlock x:Name="ItemLookupResultHideout" Foreground="LightGray" Margin="0,2,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
+                    <StackPanel Grid.Row="1" Grid.ColumnSpan="2">
+                        <!-- Only visible right after an item-lookup hotkey match - a
+                             prominent, high-contrast banner (unlike the small gray
+                             top-bar StatusText) so a price/hideout-need result is
+                             easy to actually notice, not something you have to
+                             hunt for. -->
+                        <Border x:Name="ItemLookupResultBanner" Background="#2a3a2a" BorderBrush="#4a7a4a"
+                                BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="ItemLookupResultName" FontSize="15" FontWeight="Bold" Foreground="White" />
+                                <TextBlock x:Name="ItemLookupResultVerdict" FontWeight="Bold" Foreground="#ffd75a" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ItemLookupResultPrices" Foreground="#a0e0a0" Margin="0,2,0,0" />
+                                <TextBlock x:Name="ItemLookupResultHideout" Foreground="LightGray" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Result of the last quest screen reading. -->
+                        <Border x:Name="QuestScreenBanner" Background="#2a3a4a" BorderBrush="#4a6a8a"
+                                BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
+                            <TextBlock x:Name="QuestScreenBannerText" Foreground="White" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
 
                     <DataGrid x:Name="QuestGrid" Grid.Row="2" SelectionChanged="OnQuestSelectionChanged" AutoGenerateColumns="False" IsReadOnly="False"
                               CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn Header="Done" Binding="{Binding IsComplete, UpdateSourceTrigger=PropertyChanged}" Width="50" />
                             <DataGridTextColumn Header="Quest" Binding="{Binding Name}" Width="Auto" MaxWidth="260" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Steps" Binding="{Binding Steps, Mode=OneWay}" Width="Auto" IsReadOnly="True" />
                             <DataGridTextColumn Header="Trader" Binding="{Binding TraderName}" Width="Auto" IsReadOnly="True" />
                             <DataGridTextColumn Header="Map" Binding="{Binding MapName}" Width="Auto" IsReadOnly="True" />
                             <DataGridTextColumn Header="Min Lvl" Binding="{Binding MinPlayerLevel}" Width="Auto" IsReadOnly="True" />
@@ -176,7 +187,7 @@
                     <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="10,10,10,0">
                         <TextBlock Text="I'm going to:" VerticalAlignment="Center" Margin="0,0,5,0" />
                         <ComboBox x:Name="RaidPlanMapComboBox" Width="230" DisplayMemberPath="Label" SelectionChanged="OnRaidPlanMapChanged" />
-                        <TextBlock Text="Quest steps you've already done still show: Tarkov only records whole quests." Foreground="Gray"
+                        <TextBlock Text="Steps you've ticked off in the quest's details aren't shown." Foreground="Gray"
                                    VerticalAlignment="Center" Margin="15,0,0,0" />
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,0">
@@ -205,7 +216,7 @@
                         <TextBlock x:Name="KeepListStatusText" Margin="15,0,0,0" VerticalAlignment="Center" Foreground="Gray" />
                     </WrapPanel>
                     <TextBlock Grid.Row="1" Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,10"
-                               Text="Don't sell these: your remaining quests and hideout upgrades need them. Set your levels in the Hideout tab to keep this accurate. A quest counts in full until you finish it, even if you've handed some items in." />
+                               Text="Don't sell these: your remaining quests and hideout upgrades need them. Set your levels in the Hideout tab to keep this accurate. A quest step counts in full until it's ticked off, even if you've handed some of its items in." />
 
                     <DataGrid x:Name="KeepListGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">

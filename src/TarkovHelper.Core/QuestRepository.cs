@@ -79,6 +79,11 @@ public class QuestRepository
     private string ActiveFilePath(GameMode mode) =>
         Path.Combine(_appDataFolder, $"active-quests{ModeFiles.Suffix(mode)}.json");
 
+    // Finished steps of each quest: quest ID -> objective IDs. Kept per quest
+    // because a few objective IDs appear in more than one.
+    private string StepsFilePath(GameMode mode) =>
+        Path.Combine(_appDataFolder, $"quest-steps{ModeFiles.Suffix(mode)}.json");
+
     // When each mode's current character was created, as far as we've seen.
     private string CharactersFilePath => Path.Combine(_appDataFolder, "characters.json");
 
@@ -113,15 +118,69 @@ public class QuestRepository
     {
         var completedIds = LoadIdSet(ProgressFilePath(mode));
         var activeIds = LoadIdSet(ActiveFilePath(mode));
+        var steps = LoadSteps(mode);
         foreach (var task in tasks)
         {
             if (task.Id is not null)
             {
                 task.IsComplete = completedIds.Contains(task.Id);
                 task.IsActive = activeIds.Contains(task.Id);
+
+                var doneSteps = steps.GetValueOrDefault(task.Id);
+                foreach (var objective in task.Objectives)
+                {
+                    objective.IsComplete = objective.Id is not null && doneSteps?.Contains(objective.Id) == true;
+                }
             }
         }
     }
+
+    public void SetObjectivesComplete(
+        string taskId, IEnumerable<(string ObjectiveId, bool IsComplete)> objectives, GameMode mode)
+    {
+        var steps = LoadSteps(mode);
+        var doneSteps = steps.GetValueOrDefault(taskId) ?? new HashSet<string>();
+        foreach (var (objectiveId, isComplete) in objectives)
+        {
+            if (isComplete)
+            {
+                doneSteps.Add(objectiveId);
+            }
+            else
+            {
+                doneSteps.Remove(objectiveId);
+            }
+        }
+
+        steps[taskId] = doneSteps;
+        SaveSteps(steps, mode);
+    }
+
+    private void ClearObjectives(string taskId, GameMode mode)
+    {
+        var steps = LoadSteps(mode);
+        if (steps.Remove(taskId))
+        {
+            SaveSteps(steps, mode);
+        }
+    }
+
+    private Dictionary<string, HashSet<string>> LoadSteps(GameMode mode)
+    {
+        try
+        {
+            return File.Exists(StepsFilePath(mode))
+                ? JsonSerializer.Deserialize<Dictionary<string, HashSet<string>>>(File.ReadAllText(StepsFilePath(mode))) ?? new()
+                : new();
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
+    }
+
+    private void SaveSteps(Dictionary<string, HashSet<string>> steps, GameMode mode) =>
+        File.WriteAllText(StepsFilePath(mode), JsonSerializer.Serialize(steps, JsonOptions));
 
     // Locally-tracked active quests (from EFT's own logs) can outrun
     // tarkov.dev's dataset - a brand-new quest's log-reported task ID is
@@ -194,6 +253,9 @@ public class QuestRepository
             {
                 SaveIdSet(ProgressFilePath(mode), completedIds);
             }
+
+            // Also covers a failed quest being taken again.
+            ClearObjectives(taskId, mode);
         }
         else
         {
@@ -248,6 +310,8 @@ public class QuestRepository
 
         ModeFiles.BackUp(ProgressFilePath(mode), createdAt);
         ModeFiles.BackUp(ActiveFilePath(mode), createdAt);
+        ModeFiles.BackUp(StepsFilePath(mode), createdAt);
+        File.Delete(StepsFilePath(mode));
         SaveIdSet(ProgressFilePath(mode), new HashSet<string>());
         SaveIdSet(ActiveFilePath(mode), new HashSet<string>());
 
@@ -309,6 +373,7 @@ public class QuestRepository
         var activeFilePath = ActiveFilePath(mode);
         var completedIds = LoadIdSet(progressFilePath);
         var activeIds = LoadIdSet(activeFilePath);
+        var completedBefore = completedIds.ToHashSet();
 
         var finishedInHistory = new HashSet<string>();
 
@@ -340,5 +405,13 @@ public class QuestRepository
 
         SaveIdSet(progressFilePath, completedIds);
         SaveIdSet(activeFilePath, activeIds);
+
+        // Accepted again while this app was closed. Compared with what was
+        // saved, not with the history alone: the same history is replayed on
+        // every launch, and steps ticked since then have to survive that.
+        foreach (var taskId in completedBefore.Except(completedIds))
+        {
+            ClearObjectives(taskId, mode);
+        }
     }
 }
