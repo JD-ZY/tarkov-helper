@@ -1082,7 +1082,9 @@ public partial class JsonTarkovDevClient
         }
 
         lines.AddRange((rewards.Items ?? new()).Where(i => i.Item is not null)
-            .Select(i => $"{Number(i.Count, "N0")}x {itemName(i.Item!)}"));
+            .Select(i => KeepList.CurrencyName(i.Item) is { } currency
+                ? $"{Number(i.Count, "N0")} {currency}"
+                : $"{Number(i.Count, "N0")}x {itemName(i.Item!)}"));
         lines.AddRange((rewards.TraderStanding ?? new()).Where(s => s.Trader is not null && s.Standing != 0)
             .Select(s => $"{Number(s.Standing, "+0.##;-0.##")} standing with {traderName(s.Trader!)}"));
         lines.AddRange((rewards.SkillLevelReward ?? new()).Where(s => s.Skill is not null)

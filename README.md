@@ -51,6 +51,7 @@ PvP, PvP Season and PvE each have their own progress, quests, bosses and prices.
 | | |
 | --- | --- |
 | ![Quests](docs/quests.png) | ![Items](docs/item.png) |
+| ![Weapon builds](docs/builds.png) | ![The quest tree](docs/quest-tree.png) |
 | ![Ammo](docs/ammo.png) | ![The small map](docs/overlay.png) |
 
 ## Installing

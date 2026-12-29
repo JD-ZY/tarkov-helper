@@ -112,9 +112,13 @@ public sealed class QuestTreeView : Grid
         var width = Margins * 2 + (_tree.Columns - 1) * ColumnWidth + BoxWidth;
         var height = Margins * 2 + ((float)_tree.Rows - 1) * RowHeight + BoxHeight;
         _scale = Math.Clamp(Math.Min((float)ActualWidth / width, (float)ActualHeight / height), 0.95f, 1.15f);
-        var focus = _tree.Nodes.Find(n => n.Quest == _selected)
-            ?? _tree.Nodes.Where(n => _stateOf(n.Quest) == QuestState.Active).OrderBy(n => n.Row).FirstOrDefault()
-            ?? _tree.Nodes.Where(n => _stateOf(n.Quest) == QuestState.CanStart).OrderBy(n => n.Row).FirstOrDefault();
+        // On the way to a quest it starts at what to do next, not at the far end.
+        var focus = _tree.Nodes
+            .Where(n => _selected is null ? _stateOf(n.Quest) is QuestState.Active or QuestState.CanStart : _stateOf(n.Quest) != QuestState.Finished)
+            .OrderBy(n => _stateOf(n.Quest) switch { QuestState.Active => 0, QuestState.CanStart => 1, _ => 2 })
+            .ThenBy(n => _selected is null ? 0 : n.Column)
+            .ThenBy(n => n.Row)
+            .FirstOrDefault();
         var center = focus is null ? new SKPoint(0, 0) : new SKPoint(BoxOf(focus).MidX, BoxOf(focus).MidY);
         _offset = new SKPoint((float)ActualWidth / 2 - center.X * _scale, (float)ActualHeight / 2 - center.Y * _scale);
         KeepInView();
