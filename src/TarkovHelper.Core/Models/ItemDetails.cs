@@ -39,7 +39,7 @@ public class ItemDetails
     // Every trader that sells it for money.
     public List<AmmoTraderOffer> BuyOffers { get; init; } = new();
 
-    // For what the player wears or shoots with.
+    // For what the player wears, shoots with or uses.
     public Gear? Gear { get; init; }
 
     // How the flea price has moved over the last two days, in percent.

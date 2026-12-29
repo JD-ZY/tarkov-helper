@@ -53,6 +53,10 @@ public sealed class GearRow
         var other => other,
     };
     public string Weight => $"{Gear.WeightKg.ToString("0.##", CultureInfo.InvariantCulture)} kg";
+    public string Does => string.Join("\n", Item.Stats);
+
+    // Squares gained by putting things in it.
+    public int Saves => Gear.Capacity - Item.Slots;
     public string Size => $"{Item.Width}x{Item.Height}";
     public int Slots => Item.Slots;
     public string Speed => Percent(Gear.Speed);

@@ -4,7 +4,7 @@ using TarkovHelper.Core;
 
 namespace TarkovHelper.App;
 
-// The gear page: weapons, armour, bags and headsets side by side.
+// The gear page: weapons, armour, bags, medicine and so on side by side.
 public partial class MainWindow
 {
     private static readonly (GearKind Kind, string Name, string[] Columns)[] GearKinds =
@@ -17,6 +17,11 @@ public partial class MainWindow
         (GearKind.Plate, "Armour plates", new[] { "Class", "Durability", "Goes in", "Material", "Weight", "Speed", "Turning", "Handling" }),
         (GearKind.Backpack, "Backpacks", new[] { "Holds", "Size", "Weight", "Speed", "Turning", "Handling" }),
         (GearKind.Headset, "Headsets", new[] { "Hearing", "Distortion", "Weight" }),
+        (GearKind.Medical, "Medical", new[] { "What it does", "Size" }),
+        (GearKind.Stim, "Stimulants", new[] { "What it does" }),
+        (GearKind.Food, "Food and drink", new[] { "What it does", "Size", "Weight" }),
+        (GearKind.Grenade, "Grenades", new[] { "What it does", "Weight" }),
+        (GearKind.Case, "Cases", new[] { "Holds", "Size", "Saves" }),
     };
 
     private static readonly string[] AlwaysShownGearColumns = { "Name", "Get it from" };
@@ -66,10 +71,10 @@ public partial class MainWindow
             .Select(i => new GearRow(
                 i, i.Gear!.CompleteId is { } id ? _items.GetValueOrDefault(id, i) : i,
                 trades[i.Gear.CompleteId ?? i.Id], _character, completedQuests))
-            .Where(r => (query.Length == 0 || Has(r.Name) || Has(r.Item.ShortName) || Has(r.Caliber) || Has(r.Gear.WeaponType ?? string.Empty)) &&
+            .Where(r => (query.Length == 0 || Has(r.Name) || Has(r.Item.ShortName) || Has(r.Caliber) || Has(r.Gear.WeaponType ?? string.Empty) || (columns.Contains("What it does") && Has(r.Does))) &&
                 (GearBuyableCheckBox.IsChecked != true || r.IsForSale))
             .OrderByDescending(r => r.Gear.ArmorClass)
-            .ThenByDescending(r => kind is GearKind.Rig or GearKind.Backpack ? r.Gear.Capacity : 0)
+            .ThenByDescending(r => kind is GearKind.Rig or GearKind.Backpack or GearKind.Case ? r.Gear.Capacity : 0)
             .ThenByDescending(r => r.Gear.Hearing)
             .ThenBy(r => r.Gear.WeaponType)
             .ThenByDescending(r => r.Gear.Durability)

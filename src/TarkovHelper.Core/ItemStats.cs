@@ -63,7 +63,7 @@ public static class ItemStats
                 Number(properties, "maxExplosionDistance") > 0 ? $"Blast reaches {Number(properties, "maxExplosionDistance")} m, with {Number(properties, "fragments")} fragments" : null,
             },
             "FoodDrink" => new[] { Join(Signed(properties, "energy", "energy"), Signed(properties, "hydration", "hydration")) }.Concat(StimEffects(properties)),
-            "MedKit" => new[] { $"Heals {Number(properties, "hitpoints")} in total, up to {Number(properties, "maxHealPerUse")} at a time", Treats(properties), UseTime(properties) },
+            "MedKit" => new[] { $"Heals {Number(properties, "hitpoints")} in total, up to {Number(properties, "maxHealPerUse")} at a time", Treats(properties), BleedingCost(properties), UseTime(properties) },
             "MedicalItem" or "SurgicalKit" => new[] { Treats(properties), Uses(properties), UseTime(properties) },
             "Painkiller" => new[] { $"Stops pain for {Duration(Number(properties, "painkillerDuration"))}", Treats(properties, except: "Pain"), Uses(properties), Join(Signed(properties, "energyImpact", "energy"), Signed(properties, "hydrationImpact", "hydration")) },
             "Stim" => new[] { Treats(properties) }.Concat(StimEffects(properties)),
@@ -133,6 +133,15 @@ public static class ItemStats
             : new List<string>();
         return cures.Count == 0 ? null : $"Treats {string.Join(", ", cures)}";
     }
+
+    private static string? BleedingCost(JsonElement p) =>
+        (Number(p, "hpCostLightBleeding"), Number(p, "hpCostHeavyBleeding")) switch
+        {
+            (0, 0) => null,
+            (var light, 0) => $"Stopping light bleeding uses {light} of it",
+            (0, var heavy) => $"Stopping heavy bleeding uses {heavy} of it",
+            var (light, heavy) => $"Stopping light bleeding uses {light} of it, heavy bleeding {heavy}",
+        };
 
     private static string? Uses(JsonElement p) => Number(p, "uses") switch { 0 => null, 1 => "One use", var uses => $"{uses} uses" };
 

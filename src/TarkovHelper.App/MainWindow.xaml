@@ -554,7 +554,7 @@
                                    Text="Click a column to sort by it, double-click an item for more. Weapons and armour are as they're sold; recoil is up / sideways." />
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                             <ComboBox x:Name="GearKindComboBox" Width="170" Height="33" SelectionChanged="OnGearKindChanged" AutomationProperties.Name="Kind of gear" />
-                            <TextBox x:Name="GearSearchBox" Width="220" Height="33" Margin="8,0,0,0" Tag="Search name, type or calibre" TextChanged="OnGearFilterChanged" />
+                            <TextBox x:Name="GearSearchBox" Width="220" Height="33" Margin="8,0,0,0" Tag="Search name, calibre, &quot;fractures&quot;..." TextChanged="OnGearFilterChanged" />
                             <CheckBox x:Name="GearBuyableCheckBox" Content="Only what traders sell me" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnGearFilterChanged"
                                       ToolTip="For money or as a barter, at your level with each trader. Leaves out what's locked behind a quest you haven't finished." />
                             <TextBlock x:Name="GearStatusText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
@@ -592,7 +592,15 @@
                                 <DataGridTextColumn Header="Goes in" Binding="{Binding Covers}" Width="Auto" MinWidth="60" />
                                 <DataGridTextColumn Header="Material" Binding="{Binding Material}" Width="Auto" MinWidth="60" />
                                 <DataGridTextColumn Header="Holds" Binding="{Binding Gear.Capacity}" Width="Auto" MinWidth="60" />
+                                <DataGridTextColumn Header="What it does" Binding="{Binding Does}" Width="1.6*" MinWidth="200" CanUserSort="False">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                                 <DataGridTextColumn Header="Size" Binding="{Binding Size}" SortMemberPath="Slots" Width="Auto" MinWidth="60" />
+                                <DataGridTextColumn Header="Saves" Binding="{Binding Saves}" Width="Auto" MinWidth="60" />
                                 <DataGridTextColumn Header="Headsets" Binding="{Binding Gear.Headsets}" Width="Auto" MinWidth="60" />
                                 <DataGridTextColumn Header="Hearing" Binding="{Binding Hearing}" SortMemberPath="Gear.Hearing" Width="Auto" MinWidth="60" />
                                 <DataGridTextColumn Header="Distortion" Binding="{Binding Distortion}" SortMemberPath="Gear.Distortion" Width="Auto" MinWidth="60" />

@@ -13,10 +13,15 @@ public enum GearKind
     Plate,
     Backpack,
     Headset,
+    Medical,
+    Stim,
+    Food,
+    Grenade,
+    Case,
 }
 
-// The numbers of something the player wears or shoots with, for comparing it
-// with the others of its kind. Zero is "none" everywhere.
+// The numbers of something the player wears, shoots with or uses, for comparing
+// it with the others of its kind. Zero is "none" everywhere.
 public class Gear
 {
     private static readonly Dictionary<string, string> WeaponTypes = new()
@@ -103,6 +108,11 @@ public class Gear
             "ArmorAttachment" when Texts(item, "types").Contains("armorPlate") => GearKind.Plate,
             "Backpack" => GearKind.Backpack,
             "Headphone" => GearKind.Headset,
+            "MedKit" or "MedicalItem" or "SurgicalKit" or "Painkiller" => GearKind.Medical,
+            "Stim" => GearKind.Stim,
+            "FoodDrink" => GearKind.Food,
+            "Grenade" => GearKind.Grenade,
+            "Container" => GearKind.Case,
             _ => null,
         };
         if (kind is null)
