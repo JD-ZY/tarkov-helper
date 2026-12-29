@@ -174,7 +174,7 @@ public class QuestStepTests : IDisposable
     {
         Directory.CreateDirectory(_tempDir);
         const string tasks = """
-            { "SchemaVersion":8, "Tasks": [ { "Id": "q", "Name": "q", "Objectives": [ { "Id": "a" }, { "Id": "b" } ] } ] }
+            { "SchemaVersion":9, "Tasks": [ { "Id": "q", "Name": "q", "Objectives": [ { "Id": "a" }, { "Id": "b" } ] } ] }
             """;
         File.WriteAllText(Path.Combine(_tempDir, "tasks-cache.json"), tasks);
         File.WriteAllText(Path.Combine(_tempDir, "tasks-cache-pve.json"), tasks);

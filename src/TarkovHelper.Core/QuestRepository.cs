@@ -37,7 +37,8 @@ public class QuestRepository
     // v6: added objective maps, required keys and marker items, trader level
     // requirements and faction, for the raid plan and keep list.
     // v8: added rewards, and heights for telling floors apart.
-    private const int CacheSchemaVersion = 8;
+    // v9: added weapon builds, what makes a quest fail, pictures and Kappa.
+    private const int CacheSchemaVersion = 9;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;

@@ -73,6 +73,14 @@ public class TaskObjective
     // reference a map (see Maps) but not all have a precise spot.
     public List<ObjectiveZone> Zones { get; set; } = new();
 
+    // For building a weapon: the weapon itself, then everything that has to
+    // be on it.
+    public List<Item> Parts { get; set; } = new();
+
+    // What the description leaves out, ready to show: how a weapon has to be
+    // built, or which weapons count.
+    public List<string> Conditions { get; set; } = new();
+
     // Local-only tracking state, not from the API. EFT's logs only record
     // whole quests, so this comes from reading the quest screen or from the
     // player ticking the step.
@@ -124,6 +132,19 @@ public class QuestTask
     // What finishing it gives, ready to show.
     public int Experience { get; set; }
     public List<string> Rewards { get; set; } = new();
+
+    // The same for accepting it.
+    public List<string> StartRewards { get; set; } = new();
+
+    // What makes it fail, ready to show, and whether it can be taken again
+    // after that.
+    public List<string> FailsIf { get; set; } = new();
+    public bool CanRestart { get; set; }
+
+    // Some only open a while after the quest before them is finished.
+    public int HoursUntilOpen { get; set; }
+
+    public string? PictureLink { get; set; }
 
     // Local-only tracking state, not from the API.
     public bool IsComplete { get; set; }

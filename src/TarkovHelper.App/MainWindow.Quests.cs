@@ -68,7 +68,7 @@ public partial class MainWindow
         var isNext = NextQuestsButton.IsChecked == true;
 
         var tasks = _allTasks.Where(t =>
-            (query.Length == 0 || t.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            (query.Length == 0 || (t.KappaRequired == true && query.Equals("kappa", StringComparison.OrdinalIgnoreCase)) || t.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 t.Objectives.Any(o => o.Description.Contains(query, StringComparison.OrdinalIgnoreCase))) &&
             (trader is null or AnyTrader || t.Trader.Name == trader) &&
             (map is null || MapsOf(t).Contains(map)) &&
@@ -143,12 +143,14 @@ public partial class MainWindow
         }
 
         QuestDetailsName.Text = task.Name;
+        WebPicture.SetLink(QuestDetailsPicture, task.PictureLink);
         QuestDetailsSummary.Text = string.Join("  ·  ", new[]
         {
             task.Trader.Name,
             task.Map?.Name ?? "Any map",
             task.MinPlayerLevel > 1 ? $"Level {task.MinPlayerLevel}+" : null,
             task.FactionName is "BEAR" or "USEC" ? $"{task.FactionName} only" : null,
+            task.KappaRequired == true ? "Needed for Kappa" : null,
             task.IsComplete ? "Finished" : task.IsActive ? "Active" : null,
         }.Where(s => !string.IsNullOrEmpty(s)));
         QuestWikiButton.Visibility = task.WikiLink is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -171,24 +173,40 @@ public partial class MainWindow
                 .Where(k => k.Count > 0)
                 .DistinctBy(RaidPlanner.ChoiceName)
                 .Select(k => (RaidPlanner.ChoiceName(k), (Action)(() => ShowItem(k[0].Id)))));
+            AddLinks(QuestDetailsBody, "Weapon and parts", task.Objectives.Where(o => !o.IsComplete)
+                .SelectMany(o => o.Parts)
+                .Select(i => (i.Name, (Action)(() => ShowItem(i.Id)))));
             AddLinks(QuestDetailsBody, "Items used up", KeepList.ItemsUsedUp(task)
                 .Select(use => (
                     $"{use.Count}x {RaidPlanner.ChoiceName(use.Items)}" + (use.FoundInRaid ? " (found in raid)" : string.Empty),
                     (Action)(() => ShowItem(use.Items[0].Id)))));
         }
 
+        if (!task.IsComplete && task.FailsIf.Count > 0)
+        {
+            AddSection(QuestDetailsBody, "Fails if", task.FailsIf
+                .Append(task.CanRestart ? "You can take it again if that happens." : "It can't be taken again after that."));
+        }
+
         if (!task.IsActive && !task.IsComplete)
         {
-            AddLinks(QuestDetailsBody, "Quests to finish first", task.TaskRequirements
-                .Select(r => r.Task.Id is not null ? _tasksById.GetValueOrDefault(r.Task.Id) : null)
-                .OfType<QuestTask>()
-                .Where(t => !t.IsComplete)
-                .Select(t => (t.Name, (Action)(() => ShowQuest(t)))));
+            AddLinks(QuestDetailsBody, "Quests to do first", task.TaskRequirements
+                .Select(r => (Requirement: r, Task: r.Task.Id is not null ? _tasksById.GetValueOrDefault(r.Task.Id) : null))
+                .Where(p => p.Task is not null && !QuestAvailability.IsMet(p.Requirement, p.Task))
+                .Select(p => (
+                    p.Task!.Name + (p.Requirement.Status.Contains("active") ? " (accepting it is enough)"
+                        : p.Requirement.Status is ["failed"] ? " (this one has to fail)" : string.Empty),
+                    (Action)(() => ShowQuest(p.Task)))));
             AddSection(QuestDetailsBody, "Also needed to start it", task.TraderRequirements
                 .Select(r => $"{r.TraderName} at loyalty level {r.Level}")
+                .Concat(task.HoursUntilOpen > 0 ? new[] { $"A wait of {task.HoursUntilOpen} hours after the quest before it" } : Array.Empty<string>())
                 .Concat(task.HasHiddenRequirement ? new[] { "Something Tarkov checks but doesn't publish" } : Array.Empty<string>()));
         }
 
+        if (!task.IsComplete)
+        {
+            AddSection(QuestDetailsBody, task.IsActive ? "Given when you accepted it" : "Given when you accept it", task.StartRewards);
+        }
         AddSection(QuestDetailsBody, "Rewards", (task.Experience > 0 ? new[] { $"{task.Experience:N0} XP" } : Array.Empty<string>()).Concat(task.Rewards));
         AddLinks(QuestDetailsBody, "Leads to", _allTasks
             .Where(t => t.TaskRequirements.Exists(r => r.Task.Id == task.Id) && QuestAvailability.IsForFaction(t, _character))

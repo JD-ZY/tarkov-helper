@@ -161,6 +161,16 @@ public partial class MainWindow
                 SetSteps(task, new[] { (objective.Id!, checkBox.IsChecked == true) });
             };
             QuestDetailsBody.Children.Add(checkBox);
+            foreach (var condition in objective.Conditions)
+            {
+                QuestDetailsBody.Children.Add(new TextBlock
+                {
+                    Text = condition,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = (System.Windows.Media.Brush)FindResource("DimBrush"),
+                    Margin = new Thickness(27, 0, 0, 3),
+                });
+            }
         }
     }
 }

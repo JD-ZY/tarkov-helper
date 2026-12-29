@@ -21,7 +21,7 @@ namespace TarkovHelper.Core.JsonFallback;
 // - Trader/item references inside tasks are bare ID strings, not nested
 //   objects - a separate traders/items fetch + translation pass is needed
 //   to resolve names.
-public class JsonTarkovDevClient
+public partial class JsonTarkovDevClient
 {
     private const string BaseUrl = "https://json.tarkov.dev";
     private readonly HttpClient _http;
@@ -72,7 +72,9 @@ public class JsonTarkovDevClient
         var itemNames = await FetchItemNamesAsync(gameMode, ct);
         var mapNames = await FetchMapNormalizedNamesAsync(gameMode, ct);
 
-        return ParseTasks(tasksJson, translations, traderNames, itemNames, mapNames);
+        var shortNames = await FetchItemNamesAsync(gameMode, ct, " ShortName");
+
+        return ParseTasks(tasksJson, translations, traderNames, itemNames, mapNames, shortNames);
     }
 
     // Every item with its flea and trader prices, keyed by item ID.
@@ -911,7 +913,8 @@ public class JsonTarkovDevClient
         IReadOnlyDictionary<string, string> translations,
         IReadOnlyDictionary<string, string> traderNames,
         IReadOnlyDictionary<string, string> itemNames,
-        IReadOnlyDictionary<string, string>? mapNames = null)
+        IReadOnlyDictionary<string, string>? mapNames = null,
+        IReadOnlyDictionary<string, string>? shortNames = null)
     {
         mapNames ??= new Dictionary<string, string>();
         var result = new List<QuestTask>();
@@ -924,7 +927,9 @@ public class JsonTarkovDevClient
 
         string Translate(string key) => translations.TryGetValue(key, out var text) ? text : key;
         string TraderName(string id) => traderNames.TryGetValue(id, out var name) ? name : id;
-        Item ToItem(string id) => new() { Id = id, Name = itemNames.TryGetValue(id, out var name) ? name : id };
+        string ItemName(string id) => itemNames.TryGetValue(id, out var name) ? name : id;
+        string ShortName(string id) => shortNames is not null && shortNames.TryGetValue(id, out var name) ? name : ItemName(id);
+        Item ToItem(string id) => new() { Id = id, Name = ItemName(id) };
 
         foreach (var taskProperty in tasksElement.EnumerateObject())
         {
@@ -946,6 +951,11 @@ public class JsonTarkovDevClient
                 Map = BuildTaskMap(dto.Map, mapNames),
                 MinPlayerLevel = dto.MinPlayerLevel,
                 WikiLink = dto.WikiLink,
+                PictureLink = dto.TaskImageLink,
+                KappaRequired = dto.KappaRequired,
+                CanRestart = dto.Restartable,
+                FailsIf = DescribeFailConditions(dto, id => Translate($"{id} name"), ItemName),
+                HoursUntilOpen = (int)Math.Round((dto.AvailableDelaySecondsMin ?? 0) / 3600),
                 TaskRequirements = (dto.TaskRequirements ?? new List<JsonTaskRequirementDto>()).Select(r =>
                     new TaskStatusRequirement
                     {
@@ -975,9 +985,13 @@ public class JsonTarkovDevClient
                     Maps = (o.Maps ?? new List<string>()).Select(id => BuildTaskMap(id, mapNames)).OfType<GameMap>()
                         .DistinctBy(m => m.NormalizedName).ToList(),
                     Zones = BuildZones(o, mapNames),
+                    Parts = (o.Item is not null && o.Type == "buildWeapon" ? new[] { o.Item } : Array.Empty<string>())
+                        .Concat(o.ContainsAll ?? new List<string>()).Select(ToItem).ToList(),
+                    Conditions = DescribeConditions(o, ItemName, ShortName),
                 }).ToList(),
                 Experience = dto.Experience,
-                Rewards = DescribeRewards(dto.FinishRewards, TraderName, id => ToItem(id).Name),
+                Rewards = DescribeRewards(dto.FinishRewards, TraderName, ItemName),
+                StartRewards = DescribeRewards(dto.StartRewards, TraderName, ItemName),
             };
 
             result.Add(task);
@@ -1095,7 +1109,7 @@ public class JsonTarkovDevClient
         return result;
     }
 
-    private async Task<Dictionary<string, string>> FetchItemNamesAsync(string gameMode, CancellationToken ct)
+    private async Task<Dictionary<string, string>> FetchItemNamesAsync(string gameMode, CancellationToken ct, string suffix = " Name")
     {
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/items_en", ct);
 
@@ -1106,9 +1120,9 @@ public class JsonTarkovDevClient
         var result = new Dictionary<string, string>();
         foreach (var (key, value) in translations)
         {
-            if (key.EndsWith(" Name", StringComparison.Ordinal))
+            if (key.EndsWith(suffix, StringComparison.Ordinal))
             {
-                var id = key[..^" Name".Length];
+                var id = key[..^suffix.Length];
                 result[id] = value;
             }
         }
@@ -1238,6 +1252,24 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("finishRewards")]
         public JsonRewardsDto? FinishRewards { get; set; }
+
+        [JsonPropertyName("startRewards")]
+        public JsonRewardsDto? StartRewards { get; set; }
+
+        [JsonPropertyName("taskImageLink")]
+        public string? TaskImageLink { get; set; }
+
+        [JsonPropertyName("kappaRequired")]
+        public bool? KappaRequired { get; set; }
+
+        [JsonPropertyName("restartable")]
+        public bool Restartable { get; set; }
+
+        [JsonPropertyName("availableDelaySecondsMin")]
+        public double? AvailableDelaySecondsMin { get; set; }
+
+        [JsonPropertyName("failConditions")]
+        public List<JsonFailConditionDto>? FailConditions { get; set; }
     }
 
     private class JsonRewardsDto
@@ -1402,6 +1434,25 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("possibleLocations")]
         public List<JsonPossibleLocationDto>? PossibleLocations { get; set; }
+
+        [JsonPropertyName("usingWeapon")]
+        public List<string>? UsingWeapon { get; set; }
+
+        [JsonPropertyName("usingWeaponMods")]
+        public List<List<string>>? UsingWeaponMods { get; set; }
+
+        // The rest is for "buildWeapon" objectives.
+        [JsonPropertyName("item")]
+        public string? Item { get; set; }
+
+        [JsonPropertyName("containsAll")]
+        public List<string>? ContainsAll { get; set; }
+
+        [JsonPropertyName("containsCategory")]
+        public List<string>? ContainsCategory { get; set; }
+
+        [JsonPropertyName("buildAttributes")]
+        public JsonBuildDto? BuildAttributes { get; set; }
     }
 
     private class JsonPossibleLocationDto

@@ -31,7 +31,7 @@ public static class QuestAvailability
         return true;
     }
 
-    private static bool IsMet(TaskStatusRequirement requirement, QuestTask prereq)
+    public static bool IsMet(TaskStatusRequirement requirement, QuestTask prereq)
     {
         // A finished quest has also been started.
         if (requirement.Status.Contains("active") && (prereq.IsActive || prereq.IsComplete))

@@ -132,7 +132,7 @@
                                 <RadioButton x:Name="NextQuestsButton" Content="Can start" Style="{StaticResource ChoiceButton}" GroupName="QuestView" Checked="OnFilterChanged" Height="33" Margin="0,0,-1,8"
                                              ToolTip="Quests you should be able to accept now, going by your level and what you've finished" />
                                 <RadioButton x:Name="AllQuestsButton" Content="All" Style="{StaticResource ChoiceButton}" GroupName="QuestView" Checked="OnFilterChanged" Height="33" Margin="0,0,10,8" />
-                                <TextBox x:Name="SearchBox" Width="170" Height="33" TextChanged="OnFilterChanged" Tag="Search quests" Margin="0,0,8,8" />
+                                <TextBox x:Name="SearchBox" Width="170" Height="33" TextChanged="OnFilterChanged" Tag="Search quests" ToolTip="Type kappa for the quests the Kappa container needs" Margin="0,0,8,8" />
                                 <ComboBox x:Name="QuestTraderComboBox" Width="130" Height="33" SelectionChanged="OnFilterChanged" Margin="0,0,8,8" AutomationProperties.Name="Trader" />
                                 <ComboBox x:Name="QuestMapComboBox" Width="150" Height="33" SelectionChanged="OnFilterChanged" Margin="0,0,10,8" DisplayMemberPath="Label" AutomationProperties.Name="Map" />
                                 <CheckBox x:Name="HideCompleteCheckBox" Content="Hide finished" IsChecked="True" Click="OnFilterChanged" VerticalAlignment="Center" Margin="0,0,0,8" />
@@ -178,6 +178,7 @@
                                            TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="30" />
                                 <ScrollViewer x:Name="QuestDetailsPanel" Visibility="Collapsed">
                                     <StackPanel Margin="0,0,12,0">
+                                        <Image x:Name="QuestDetailsPicture" MaxHeight="130" Stretch="Uniform" HorizontalAlignment="Left" Margin="0,0,0,12" />
                                         <TextBlock x:Name="QuestDetailsName" Style="{StaticResource PageTitle}" FontSize="20" />
                                         <TextBlock x:Name="QuestDetailsSummary" Style="{StaticResource PageHint}" Margin="0,3,0,12" />
                                         <WrapPanel>
