@@ -18,6 +18,7 @@ auto-update themselves (see "Self-update" below).
   OCR for the item-lookup hotkey feature, global input hook.
 - `tests/TarkovHelper.Core.Tests` - xUnit tests for Core only. Run with
   `dotnet test tests/TarkovHelper.Core.Tests/TarkovHelper.Core.Tests.csproj`.
+  A crash also ends with "Passed!", so look for "Aborted" too.
 - `tools/` - one-off standalone diagnostic console apps used while building
   screen-capture/OCR/icon-matching features (not part of the shipped app,
   not referenced by the solution's normal build/test flow).
@@ -52,6 +53,8 @@ One `MainWindow` with a page per topic, each in its own
 
 - `MapView` (`.Markers`, `.Quests`, `.Raid`) is the map. The same one is shown
   as a page or moved into a window of its own (`MainWindow.Map.cs`).
+- The quest tree is a page without a button of its own on the left: it opens from
+  the quests page. `QuestTree` (Core) lays it out, `QuestTreeView` draws it.
 - `MapPicture` draws a map's floors to bitmaps in the background, because
   drawing the SVG on every frame is far too slow. `MapScene` draws the markers
   and is shared with `OverlayMap`.

@@ -119,6 +119,7 @@ public partial class MainWindow
         _isFillingQuestFilters = false;
 
         QuestsNav.IsChecked = true;
+        Pages.SelectedItem = QuestsPage;
         ApplyFilter();
         SelectQuestRow(task);
     }
@@ -205,6 +206,7 @@ public partial class MainWindow
             if (QuestAvailability.QuestsBefore(task, _tasksById).Count is var before and > 1)
             {
                 AddText(QuestDetailsBody, $"{before} quests in all, counting the ones before those", "DimBrush");
+                AddLink(QuestDetailsBody, "Show the way there", () => ShowQuestTree(task, null));
             }
             AddSection(QuestDetailsBody, "Also needed to start it", task.TraderRequirements
                 .Select(r => $"{r.TraderName} at loyalty level {r.Level}")

@@ -27,7 +27,7 @@ your quests and raids by itself, and shows you where you are on the map.
 
 **Between raids**
 - **Quests:** what's active, what you can start next, rewards, what each one needs
-  and what makes it fail.
+  and what makes it fail, and a tree of which quests lead to which.
 - **Raid plan:** pick a map to see what to do there, what to bring and which bosses
   your quests want.
 - **Items:** point at an item in Tarkov and press **Alt+Left Click** to see what it's

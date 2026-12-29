@@ -98,6 +98,7 @@ public partial class MainWindow : AppWindow
         GearKindComboBox.SelectedIndex = 0;
         ScaleChanged += (_, _) => FitMapToScale();
         ShowSettings();
+        SetUpQuestTree();
 
         Loaded += async (_, _) => await StartAsync(watchInput);
         Closing += (_, _) => SaveWindowPlaces();
@@ -196,6 +197,10 @@ public partial class MainWindow : AppWindow
         if (Pages.SelectedItem == QuestsPage)
         {
             ApplyFilter();
+        }
+        else if (Pages.SelectedItem == QuestTreePage)
+        {
+            RefreshQuestTree();
         }
         else if (Pages.SelectedItem == RaidPlanPage)
         {
@@ -573,12 +578,14 @@ public partial class MainWindow : AppWindow
         }
 
         AddHeading(panel, heading);
-        foreach (var (text, open) in items)
-        {
-            var button = new System.Windows.Controls.Button { Content = text, Style = (Style)FindResource("LinkButton"), Margin = new Thickness(0, 2, 0, 2) };
-            button.Click += (_, _) => open();
-            panel.Children.Add(button);
-        }
+        items.ForEach(i => AddLink(panel, i.Text, i.Open));
+    }
+
+    private void AddLink(System.Windows.Controls.Panel panel, string text, Action open)
+    {
+        var button = new System.Windows.Controls.Button { Content = text, Style = (Style)FindResource("LinkButton"), Margin = new Thickness(0, 2, 0, 2) };
+        button.Click += (_, _) => open();
+        panel.Children.Add(button);
     }
 
     // Row under the mouse, for a double-click on a table.

@@ -160,7 +160,8 @@
                                 <TextBox x:Name="SearchBox" Width="170" Height="33" TextChanged="OnFilterChanged" Tag="Search quests" ToolTip="Type kappa for the quests the Kappa container needs" Margin="0,0,8,8" />
                                 <ComboBox x:Name="QuestTraderComboBox" Width="130" Height="33" SelectionChanged="OnFilterChanged" Margin="0,0,8,8" AutomationProperties.Name="Trader" />
                                 <ComboBox x:Name="QuestMapComboBox" Width="150" Height="33" SelectionChanged="OnFilterChanged" Margin="0,0,10,8" DisplayMemberPath="Label" AutomationProperties.Name="Map" />
-                                <CheckBox x:Name="HideCompleteCheckBox" Content="Hide finished" IsChecked="True" Click="OnFilterChanged" VerticalAlignment="Center" Margin="0,0,0,8" />
+                                <CheckBox x:Name="HideCompleteCheckBox" Content="Hide finished" IsChecked="True" Click="OnFilterChanged" VerticalAlignment="Center" Margin="0,0,16,8" />
+                                <Button Content="Quest tree" Click="OnQuestTreeClick" Height="33" Margin="0,0,0,8" ToolTip="See which quests lead to which" />
                             </WrapPanel>
                             <TextBlock x:Name="CountText" DockPanel.Dock="Bottom" Style="{StaticResource PageHint}" Margin="0,8,0,0" />
                             <Border Style="{StaticResource Card}" Padding="0">
@@ -627,6 +628,27 @@
                                 </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- Quest tree -->
+                <TabItem x:Name="QuestTreePage">
+                    <DockPanel Margin="24,18,24,16">
+                        <TextBlock DockPanel.Dock="Top" Text="Quest tree" Style="{StaticResource PageTitle}" Margin="0,0,0,10" />
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+                            <Button Content="Back to the list" Click="OnQuestTreeBackClick" Height="33" Margin="0,0,8,8" />
+                            <ComboBox x:Name="QuestTreeComboBox" Width="250" Height="33" Margin="0,0,16,8" SelectionChanged="OnQuestTreeChoiceChanged" AutomationProperties.Name="Which quests" />
+                            <CheckBox x:Name="QuestTreeHideCheckBox" Content="Hide finished" Margin="0,0,16,8" VerticalAlignment="Center" Click="OnQuestTreeChoiceChanged" />
+                            <StackPanel x:Name="QuestTreeLegend" Orientation="Horizontal" Margin="0,0,8,8" />
+                            <TextBlock x:Name="QuestTreeStatusText" Foreground="{StaticResource DimBrush}" Margin="0,0,0,8" VerticalAlignment="Center" />
+                        </WrapPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" MinHeight="33">
+                            <Button x:Name="QuestTreeOpenButton" DockPanel.Dock="Right" Content="Open quest" Style="{StaticResource PrimaryButton}" Height="33" Click="OnQuestTreeOpenClick" Visibility="Collapsed" />
+                            <TextBlock x:Name="QuestTreeSelectionText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                        </DockPanel>
+                        <Border Style="{StaticResource Card}" Padding="0">
+                            <local:QuestTreeView x:Name="QuestTree" />
+                        </Border>
                     </DockPanel>
                 </TabItem>
 
