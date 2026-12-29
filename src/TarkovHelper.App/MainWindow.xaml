@@ -50,6 +50,7 @@
                     <RadioButton x:Name="KeysNav" Content="Keys" Tag="&#xE8D7;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                     <RadioButton x:Name="AmmoNav" Content="Ammo" Tag="&#xF272;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                     <RadioButton x:Name="HideoutNav" Content="Hideout" Tag="&#xE80F;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                    <RadioButton x:Name="SeasonNav" Content="Season" Tag="&#xE787;" Style="{StaticResource NavButton}" Checked="OnNavChecked" Visibility="Collapsed" />
                 </StackPanel>
 
                 <RadioButton x:Name="SettingsNav" DockPanel.Dock="Bottom" Content="Settings" Tag="&#xE713;" Style="{StaticResource NavButton}" Margin="0,0,0,8" Checked="OnNavChecked" />
@@ -525,6 +526,78 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </DockPanel>
+                </TabItem>
+
+                <!-- Season -->
+                <TabItem x:Name="SeasonPage">
+                    <Grid Margin="24,18,24,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="4*" MinWidth="320" />
+                            <ColumnDefinition Width="5*" MinWidth="380" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel Margin="0,0,20,0">
+                            <TextBlock DockPanel.Dock="Top" Text="Season" Style="{StaticResource PageTitle}" />
+                            <TextBlock DockPanel.Dock="Top" x:Name="SeasonHintText" Text="Loading the season..." Style="{StaticResource PageHint}" />
+                            <ScrollViewer>
+                                <StackPanel Margin="0,0,12,0">
+                                    <Image x:Name="SeasonPicture" Stretch="Uniform" Margin="0,0,0,12" />
+                                    <StackPanel x:Name="SeasonInfoPanel" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                        <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20,16,8,16">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="Perk planner" Style="{StaticResource SectionTitle}" />
+                                <TextBlock DockPanel.Dock="Top" Text="Perks are picked when you make your season character. Tick the ones you have, or try out a set for the next one."
+                                           Style="{StaticResource PageHint}" Margin="0,3,12,10" />
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,12,10">
+                                    <Button x:Name="ClearPerksButton" DockPanel.Dock="Right" Content="Clear" Click="OnClearPerksClick" />
+                                    <TextBlock x:Name="PerkPointsText" DockPanel.Dock="Left" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock x:Name="PerkPointsHint" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                </DockPanel>
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                                    <RadioButton Content="All" Style="{StaticResource ChoiceButton}" GroupName="PerkView" IsChecked="True" Checked="OnPerkViewChanged" Height="33" Margin="0,0,-1,0" />
+                                    <RadioButton x:Name="HelpfulPerksButton" Content="Helpful" Style="{StaticResource ChoiceButton}" GroupName="PerkView" Checked="OnPerkViewChanged" Height="33" Margin="0,0,-1,0" />
+                                    <RadioButton x:Name="HardPerksButton" Content="Harder" Style="{StaticResource ChoiceButton}" GroupName="PerkView" Checked="OnPerkViewChanged" Height="33" Margin="0,0,-1,0" />
+                                    <RadioButton x:Name="PickedPerksButton" Content="Picked" Style="{StaticResource ChoiceButton}" GroupName="PerkView" Checked="OnPerkViewChanged" Height="33" />
+                                </StackPanel>
+                                <ScrollViewer>
+                                    <ItemsControl x:Name="PerkList" Margin="0,0,12,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                                                    <DockPanel>
+                                                        <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsPicked, Mode=OneWay}" IsEnabled="{Binding CanPick}" Click="OnPerkClick"
+                                                                  VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="{Binding Name}" />
+                                                        <Border DockPanel.Dock="Left" Width="44" Height="44" Background="{StaticResource WindowBrush}" CornerRadius="3" Margin="0,0,12,0" VerticalAlignment="Top">
+                                                            <Image local:WebPicture.Link="{Binding Picture}" Stretch="Uniform" />
+                                                        </Border>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Points}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding GivesPoints}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{StaticResource DimBrush}" />
+                                                            <TextBlock Text="{Binding Note}" Style="{StaticResource OptionalText}" Foreground="{StaticResource WarnBrush}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </TabItem>
 
                 <!-- Settings -->

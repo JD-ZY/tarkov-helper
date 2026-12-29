@@ -25,6 +25,7 @@ public partial class MainWindow : AppWindow
     private readonly LootRepository _lootRepository;
     private readonly ItemRepository _itemRepository;
     private readonly GoonReportRepository _goonReports;
+    private readonly SeasonRepository _seasonRepository;
     private readonly TradeRepository _tradeRepository;
     private readonly ItemPictureRepository _itemPictures;
     private readonly PlayerCharacterRepository _characterRepository;
@@ -71,6 +72,7 @@ public partial class MainWindow : AppWindow
         _lootRepository = new LootRepository(client, appDataFolder);
         _itemRepository = new ItemRepository(client, appDataFolder);
         _goonReports = new GoonReportRepository(client, appDataFolder);
+        _seasonRepository = new SeasonRepository(client, appDataFolder);
         _tradeRepository = new TradeRepository(client, appDataFolder);
         _characterRepository = new PlayerCharacterRepository(appDataFolder);
         _itemPictures = new ItemPictureRepository(appDataFolder, Path.Combine(IconsPath, "images"));
@@ -143,6 +145,7 @@ public partial class MainWindow : AppWindow
             : nav == KeysNav ? KeysPage
             : nav == AmmoNav ? AmmoPage
             : nav == HideoutNav ? HideoutPage
+            : nav == SeasonNav ? SeasonPage
             : nav == SettingsNav ? SettingsPage
             : QuestsPage;
 
@@ -200,6 +203,10 @@ public partial class MainWindow : AppWindow
         {
             RefreshHideout();
         }
+        else if (Pages.SelectedItem == SeasonPage)
+        {
+            RefreshSeason();
+        }
     }
 
     // Loading
@@ -215,6 +222,7 @@ public partial class MainWindow : AppWindow
             LoadTradesAsync(forceRefresh),
             LoadLooseLootAsync(forceRefresh),
             LoadGoonReportAsync(forceRefresh),
+            LoadSeasonAsync(forceRefresh),
             LoadAmmoAsync(forceRefresh));
     }
 

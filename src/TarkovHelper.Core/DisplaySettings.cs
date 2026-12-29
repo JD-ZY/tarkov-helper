@@ -40,6 +40,9 @@ public class DisplaySettings
     public MapInFront BringMapToFront { get; set; }
     public bool FollowPlayer { get; set; } = true;
 
+    // Which of PvP Season's perks the player picked on the season page.
+    public List<string> SeasonPerks { get; set; } = new();
+
     // What the map shows.
     public bool ShowExtracts { get; set; } = true;
     public bool ShowTransits { get; set; } = true;
