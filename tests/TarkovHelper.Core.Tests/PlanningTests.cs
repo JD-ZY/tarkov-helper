@@ -152,6 +152,8 @@ public class PlanningTests : IDisposable
         Assert.Equal("Keep 3 (3 must be found in raid); also accepted for: 4x q2", KeepList.Describe("salewa", keepList));
         Assert.Equal("Worth keeping, accepted for: 4x q2", KeepList.Describe("ifak", keepList));
         Assert.StartsWith("OK to sell", KeepList.Describe("junk", keepList));
+        Assert.Single(KeepList.UsesOf("salewa", keepList));
+        Assert.Empty(KeepList.UsesOf("ifak", keepList));
     }
 
     [Fact]

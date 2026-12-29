@@ -184,6 +184,29 @@ public partial class MainWindow
         return (verdict.Length > 0 ? verdict : "Money: spend or save it", verdict.Length > 0 && !verdict.StartsWith("OK to sell", StringComparison.Ordinal));
     }
 
+    // What fits on the card in game under the verdict, most useful first.
+    private string DescribeForCard(ItemDetails item)
+    {
+        var lines = new List<string>();
+        if (KeepList.UsesOf(item.Id, _keepList) is { Count: > 0 } uses)
+        {
+            lines.Add($"Needed for: {string.Join(", ", uses.Take(4))}" + (uses.Count > 4 ? $" and {uses.Count - 4} more" : string.Empty));
+        }
+        if (DoorsFor(item.Id) is { Count: > 0 } doors)
+        {
+            lines.Add($"Opens doors on {string.Join(", ", doors.Select(d => MapNames.Display(d.Map)))}");
+        }
+        lines.Add(ItemValue.Describe(item, _character.Level, HasFleaFeeDiscount));
+        lines.AddRange(item.Stats.Take(2));
+        return string.Join("\n", lines.Where(l => l.Length > 0));
+    }
+
+    private List<(string Map, int Doors)> DoorsFor(string keyId) =>
+        _mapDetails.GroupBy(m => MapNames.BaseName(m.Key))
+            .Select(g => (Map: g.Key, Doors: g.Max(m => m.Value.Locks.Count(l => l.KeyId == keyId))))
+            .Where(x => x.Doors > 0)
+            .ToList();
+
     private void ShowSelectedItem()
     {
         var item = (ItemList.SelectedItem as ItemRow)?.Item;
@@ -201,7 +224,7 @@ public partial class MainWindow
         var (verdict, isKeep) = JudgeItem(item.Id);
         ItemVerdictText.Text = verdict;
         ItemVerdictPanel.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, isKeep ? "AccentBrush" : "GoodBrush");
-        ItemHavePanel.Visibility = _keepNotes.ContainsKey(item.Id) || _mapDetails.Values.Any(m => m.Locks.Exists(l => l.KeyId == item.Id)) ? Visibility.Visible : Visibility.Collapsed;
+        ItemHavePanel.Visibility = _keepNotes.ContainsKey(item.Id) || DoorsFor(item.Id).Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ItemHaveText.Text = _stash.CountOf(item.Id).ToString();
         ItemValueText.Text = ItemValue.Describe(item, _character.Level, HasFleaFeeDiscount);
 
@@ -233,10 +256,7 @@ public partial class MainWindow
             .OrderByDescending(n => n.IsAvailableNow)
             .Select(n => $"{n.SourceName} {n.DetailText.ToLowerInvariant()}: {n.Count}" + (n.IsAvailableNow ? " (next upgrade)" : string.Empty)));
 
-        AddLinks(ItemDetailsBody, "Opens doors on", _mapDetails
-            .GroupBy(m => MapNames.BaseName(m.Key))
-            .Select(g => (Map: g.Key, Doors: g.Max(m => m.Value.Locks.Count(l => l.KeyId == item.Id))))
-            .Where(x => x.Doors > 0)
+        AddLinks(ItemDetailsBody, "Opens doors on", DoorsFor(item.Id)
             .Select(x => ($"{MapNames.Display(x.Map)} ({x.Doors})", (Action)(() => ShowDoorsOn(x.Map)))));
 
         AddLinks(ItemDetailsBody, "Can lie around on", (_looseLoot?.MapsFor(item.Id) ?? new())
@@ -386,10 +406,7 @@ public partial class MainWindow
             if (_settings.Display.ShowCardInGame)
             {
                 var (verdict, isKeep) = JudgeItem(item.Id);
-                ShowCard(
-                    item.Name, verdict,
-                    string.Join("\n", item.Stats.Take(2).Prepend(ItemValue.Describe(item, _character.Level, HasFleaFeeDiscount)).Where(l => l.Length > 0)),
-                    item.Id, isKeep);
+                ShowCard(item.Name, verdict, DescribeForCard(item), item.Id, isKeep);
                 return;
             }
         }

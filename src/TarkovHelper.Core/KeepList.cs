@@ -102,7 +102,7 @@ public static class KeepList
             {
                 var entry = GetEntry(entries, keys);
                 entry.Count = Math.Max(entry.Count, 1);
-                entry.Quests.Add($"Opens a door for {task.Name}");
+                entry.Quests.Add($"{task.Name} (opens a door)");
             }
         }
 
@@ -138,6 +138,14 @@ public static class KeepList
 
         return string.Join("; ", parts);
     }
+
+    // The quests and hideout levels that need just this item. Describe says it
+    // already for those that take one of several.
+    public static List<string> UsesOf(string itemId, IEnumerable<KeepListEntry> keepList) =>
+        keepList.Where(e => e.Items.Count == 1 && e.Items[0].Id == itemId)
+            .SelectMany(e => e.Quests.Concat(e.Hideout))
+            .Distinct()
+            .ToList();
 
     internal static IEnumerable<List<Item>> RequiredKeys(QuestTask task) =>
         task.Objectives.Where(o => !o.IsComplete).SelectMany(o => o.RequiredKeys).Where(k => k.Count > 0).DistinctBy(KeyFor);
