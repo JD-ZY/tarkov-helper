@@ -34,6 +34,9 @@ public readonly record struct InputBinding(InputKind Kind, int KeyCode, MouseBut
     // Home: next to End, and Tarkov doesn't use it either.
     public static readonly InputBinding OverlayDefault = new(InputKind.Keyboard, 0x24, MouseButton.Left, ModifierKey.None);
 
+    // Insert: above those two.
+    public static readonly InputBinding RaidCardDefault = new(InputKind.Keyboard, 0x2D, MouseButton.Left, ModifierKey.None);
+
     public override string ToString()
     {
         var modifierPrefix = Modifier switch

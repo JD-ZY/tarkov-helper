@@ -228,6 +228,36 @@ public class PlanningTests : IDisposable
     }
 
     [Fact]
+    public void RaidBriefing_DuringARaid_HasTheNearestStepFirst()
+    {
+        TaskObjective Visit(string text, float z)
+        {
+            var step = Objective("visit");
+            step.Description = text;
+            step.Zones.Add(new ObjectiveZone { MapNormalizedName = "customs", Z = z });
+            step.Maps.Add(new GameMap { NormalizedName = "customs" });
+            return step;
+        }
+
+        var near = Visit("Visit the bus on Customs", 40);
+        near.RequiredKeys.Add(new List<Item> { MakeItem("key a") });
+        var quest = Quest("q", Visit("Visit the tower on Customs", 300), near);
+        quest.IsActive = true;
+        var player = new Core.Position.PlayerPosition(0, 1, 0, 0, default);
+
+        var card = RaidBriefing.DuringRaid(new[] { quest }, "customs", player, new[] { "ZB-1011, 90 m" }, _ => false);
+
+        Assert.Equal(
+            new[]
+            {
+                new BriefingLine("q", "↑ 40 m, ahead: Visit the bus, needs key a"), new BriefingLine("q", "↑ 300 m, ahead: Visit the tower"),
+                new BriefingLine("Extract", "ZB-1011, 90 m"),
+            },
+            card.Lines);
+        Assert.DoesNotContain("needs", RaidBriefing.DuringRaid(new[] { quest }, "customs", player, Array.Empty<string>(), _ => true).Lines[0].Text);
+    }
+
+    [Fact]
     public void RaidBriefing_StaysShort()
     {
         var quests = Enumerable.Range(1, 12).Select(i =>

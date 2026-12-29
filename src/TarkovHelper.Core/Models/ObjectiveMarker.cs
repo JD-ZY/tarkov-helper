@@ -10,7 +10,19 @@ public class ObjectivePlace : MapPoint
 
     public bool Contains(PlayerPosition player) => Spots.Any(s => s.Contains(player));
 
-    public ObjectiveZone NearestTo(PlayerPosition player) => Spots.MinBy(s => MathF.Pow(s.X - player.X, 2) + MathF.Pow(s.Z - player.Z, 2))!;
+    // In metres. Being somewhere in an area that covers half the map doesn't
+    // make that step the nearest one.
+    public float DistanceFrom(PlayerPosition player)
+    {
+        var nearest = NearestTo(player);
+        return Spots.Exists(s => s.Width() < 150 && s.Contains(player)) ? 0
+            : MathF.Sqrt(MathF.Pow(nearest.X - player.X, 2) + MathF.Pow(nearest.Z - player.Z, 2));
+    }
+
+    public string DescribeFrom(PlayerPosition player) =>
+        Contains(player) ? "You're in the right place" : RelativePosition.Of(NearestTo(player), player).Text;
+
+    private ObjectiveZone NearestTo(PlayerPosition player) => Spots.MinBy(s => MathF.Pow(s.X - player.X, 2) + MathF.Pow(s.Z - player.Z, 2))!;
 }
 
 public class ObjectiveMarker

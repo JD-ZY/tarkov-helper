@@ -865,6 +865,7 @@
                                             <RowDefinition />
                                             <RowDefinition />
                                             <RowDefinition />
+                                            <RowDefinition />
                                         </Grid.RowDefinitions>
                                         <StackPanel Margin="0,0,16,0">
                                             <TextBlock Text="Look up the item under the mouse" />
@@ -881,6 +882,11 @@
                                             <TextBlock Text="See below." Foreground="{StaticResource DimBrush}" />
                                         </StackPanel>
                                         <Button x:Name="OverlayHotkeyButton" Grid.Row="2" Grid.Column="1" Click="OnChangeOverlayHotkeyClick" VerticalAlignment="Center" Margin="0,12,0,0" />
+                                        <StackPanel Grid.Row="3" Margin="0,12,16,0">
+                                            <TextBlock Text="Show what's left to do on this map" />
+                                            <TextBlock Text="Your quest steps and extracts over the game, nearest first. Press it again to hide them." Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Button x:Name="RaidCardHotkeyButton" Grid.Row="3" Grid.Column="1" Click="OnChangeRaidCardHotkeyClick" VerticalAlignment="Center" Margin="0,12,0,0" />
                                     </Grid>
                                 </StackPanel>
                             </Border>

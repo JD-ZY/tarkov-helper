@@ -39,8 +39,12 @@ public class AppSettings
         public string? OverlayMouseButton { get; set; }
         public string? OverlayModifier { get; set; }
 
+        public SavedKey? RaidCardKey { get; set; }
+
         public DisplaySettings Display { get; set; } = new();
     }
+
+    private record SavedKey(string Kind, int KeyCode, string MouseButton, string Modifier);
 
     private SettingsData _data = new();
 
@@ -107,6 +111,16 @@ public class AppSettings
         _data.OverlayKeyCode = keyCode;
         _data.OverlayMouseButton = mouseButton;
         _data.OverlayModifier = modifier;
+        Save();
+    }
+
+    // The key that shows what's left to do on the map.
+    public (string Kind, int KeyCode, string MouseButton, string Modifier)? RaidCardBinding =>
+        _data.RaidCardKey is { } key ? (key.Kind, key.KeyCode, key.MouseButton, key.Modifier) : null;
+
+    public void SetRaidCardBinding(string kind, int keyCode, string mouseButton, string modifier)
+    {
+        _data.RaidCardKey = new SavedKey(kind, keyCode, mouseButton, modifier);
         Save();
     }
 

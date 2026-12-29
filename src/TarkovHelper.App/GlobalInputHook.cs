@@ -120,8 +120,9 @@ public sealed class GlobalInputHook : IDisposable
     private InputBinding _binding = InputBinding.Default;
     private InputBinding _questScreenBinding = InputBinding.QuestScreenDefault;
     private InputBinding _overlayBinding = InputBinding.OverlayDefault;
+    private InputBinding _raidCardBinding = InputBinding.RaidCardDefault;
 
-    // All three are raised on the thread that created this.
+    // All of these are raised on the thread that created this.
 
     public event EventHandler? TriggerActivated;
 
@@ -131,6 +132,9 @@ public sealed class GlobalInputHook : IDisposable
 
     // Same, for OverlayBinding.
     public event EventHandler? OverlayActivated;
+
+    // Same, for RaidCardBinding.
+    public event EventHandler? RaidCardActivated;
 
     // Set while the rebind UI is waiting for the user's next input - when
     // non-null, the NEXT key-down or button-down is captured into this
@@ -154,6 +158,12 @@ public sealed class GlobalInputHook : IDisposable
     {
         get { lock (_lock) { return _overlayBinding; } }
         set { lock (_lock) { _overlayBinding = value; } }
+    }
+
+    public InputBinding RaidCardBinding
+    {
+        get { lock (_lock) { return _raidCardBinding; } }
+        set { lock (_lock) { _raidCardBinding = value; } }
     }
 
     public GlobalInputHook()
@@ -235,6 +245,10 @@ public sealed class GlobalInputHook : IDisposable
             if (pressed == _overlayBinding)
             {
                 Tell(() => OverlayActivated?.Invoke(this, EventArgs.Empty));
+            }
+            if (pressed == _raidCardBinding)
+            {
+                Tell(() => RaidCardActivated?.Invoke(this, EventArgs.Empty));
             }
         }
     }

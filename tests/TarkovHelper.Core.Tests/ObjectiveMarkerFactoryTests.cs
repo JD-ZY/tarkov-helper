@@ -128,7 +128,7 @@ public class ObjectiveMarkerFactoryTests
 
         Assert.Contains(place.X, new[] { 0f, 30f });
         Assert.Equal(2, place.Spots.Count);
-        Assert.Equal(30f, place.NearestTo(new PlayerPosition(25, 0, 0, 0, default)).X);
+        Assert.Equal(5f, place.DistanceFrom(new PlayerPosition(25, 0, 0, 0, default)));
     }
 
     [Theory]

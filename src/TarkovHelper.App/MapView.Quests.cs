@@ -60,7 +60,7 @@ public partial class MapView
                 .Select(s => (Step: s, Place: NearestPlaceFor(s))).ToList()))
             .ToList();
         foreach (var (quest, steps) in onMap.Where(q => q.Steps.Count > 0)
-            .OrderBy(q => position is { } from ? q.Steps.Min(s => s.Place is { } p ? DistanceTo(p, from) : float.MaxValue) : 0))
+            .OrderBy(q => position is { } from ? q.Steps.Min(s => s.Place is { } p ? p.DistanceFrom(from) : float.MaxValue) : 0))
         {
             AddQuestHeading(quest.Name);
             foreach (var (step, place) in steps)
@@ -83,7 +83,7 @@ public partial class MapView
     private ObjectivePlace? NearestPlaceFor(TaskObjective step)
     {
         var places = _currentMapName is null ? new() : ObjectiveMarkerFactory.PlacesFor(step, _currentMapName);
-        return PositionOnShownMap is { } position ? places.MinBy(p => DistanceTo(p, position)) : places.FirstOrDefault();
+        return PositionOnShownMap is { } position ? places.MinBy(p => p.DistanceFrom(position)) : places.FirstOrDefault();
     }
 
     // For the small map on top of the game.
@@ -97,22 +97,22 @@ public partial class MapView
             }
 
             var nearest = ObjectiveMarkerFactory.BuildForMap(_quests, map)
-                .MinBy(m => DistanceTo(m.Place, position));
+                .MinBy(m => m.Place.DistanceFrom(position));
             if (nearest is null)
             {
                 return null;
             }
 
             var step = nearest.ObjectiveDescription.Replace($" on {MapNames.Display(map)}", string.Empty);
-            return (nearest.QuestName, DescribeFrom(position, nearest.Place),
+            return (nearest.QuestName, nearest.Place.DescribeFrom(position),
                 string.Join("\n", nearest.Keys.Select(k => DescribeKeys(k)).Prepend(step)));
         }
     }
 
-    // Being somewhere in an area that covers half the map doesn't make that
-    // step the nearest one.
-    private static float DistanceTo(ObjectivePlace place, PlayerPosition player) =>
-        place.Spots.Exists(s => s.Width() < 150 && s.Contains(player)) ? 0 : PmcSpawns.Distance(place.NearestTo(player), ToPoint(player));
+    // For the card the player can bring up in a raid. Null without a map.
+    public RaidBriefing? DescribeRaid() => _currentMapName is not { } map ? null
+        : RaidBriefing.DuringRaid(_quests, map, PositionOnShownMap,
+            PositionOnShownMap is null ? Array.Empty<string>() : _currentExtracts.Take(3).Select(e => $"{e.Distance}: {e.Name}"), _stash.HasAny);
 
     private void AddQuestText(string text) =>
         QuestPanel.Children.Add(new TextBlock
@@ -159,7 +159,7 @@ public partial class MapView
             var floor = CurrentCalibration is null ? null : FloorAt(place.X, place.Y, place.Z);
             var link = new Button
             {
-                Content = (PositionOnShownMap is { } position ? DescribeFrom(position, place) : "Show on the map") +
+                Content = (PositionOnShownMap is { } position ? place.DescribeFrom(position) : "Show on the map") +
                     (floor is null ? string.Empty : $", {floor.Name}"),
                 Style = (Style)FindResource("LinkButton"),
                 Margin = new Thickness(26, 0, 0, 4),

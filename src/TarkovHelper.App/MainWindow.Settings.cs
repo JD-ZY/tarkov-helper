@@ -119,9 +119,12 @@ public partial class MainWindow
             _inputHook.QuestScreenBinding = ParseSavedBinding(_settings.QuestScreenBinding) ?? _inputHook.QuestScreenBinding;
             _inputHook.OverlayBinding = ParseSavedBinding(_settings.OverlayBinding) ?? _inputHook.OverlayBinding;
 
+            _inputHook.RaidCardBinding = ParseSavedBinding(_settings.RaidCardBinding) ?? _inputHook.RaidCardBinding;
+
             _inputHook.TriggerActivated += async (_, _) => await LookUpItemAsync();
             _inputHook.QuestScreenActivated += async (_, _) => await ReadQuestScreenAsync();
-            _inputHook.OverlayActivated += (_, _) => OnOverlayKeyPressed();
+            _inputHook.OverlayActivated += (_, _) => OnGameKeyPressed(ToggleOverlay);
+            _inputHook.RaidCardActivated += (_, _) => OnGameKeyPressed(ToggleRaidCard);
             StartQuestScreen();
 
             if (!_inputHook.IsInstalled)
@@ -141,18 +144,18 @@ public partial class MainWindow
         UpdateOverlay();
     }
 
-    private DateTime _overlayKeyAt;
+    private DateTime _gameKeyAt;
 
-    private void OnOverlayKeyPressed()
+    private void OnGameKeyPressed(Action action)
     {
         // A held key repeats.
-        var isRepeat = DateTime.Now - _overlayKeyAt < TimeSpan.FromMilliseconds(600);
-        _overlayKeyAt = DateTime.Now;
+        var isRepeat = DateTime.Now - _gameKeyAt < TimeSpan.FromMilliseconds(600);
+        _gameKeyAt = DateTime.Now;
 
-        // Home is also used for typing in other programs.
+        // Home and Insert are also used for typing in other programs.
         if (!isRepeat && WindowTools.FindGameInFront() is not null)
         {
-            ToggleOverlay();
+            action();
         }
     }
 
@@ -176,6 +179,7 @@ public partial class MainWindow
         ItemLookupHotkeyButton.Content = item.ToString();
         QuestScreenHotkeyButton.Content = quest.ToString();
         OverlayHotkeyButton.Content = (_inputHook?.OverlayBinding ?? InputBinding.OverlayDefault).ToString();
+        RaidCardHotkeyButton.Content = (_inputHook?.RaidCardBinding ?? InputBinding.RaidCardDefault).ToString();
         GuideItemText.Text = $"Point at an item in Tarkov and press {item}. It checks your quests and hideout, and shows what the item is worth.";
         GuideQuestText.Text = $"Open a quest in Tarkov and press {quest}, and the app ticks off what you've done. New quests are followed by themselves.";
     }
@@ -196,6 +200,12 @@ public partial class MainWindow
     {
         hook.OverlayBinding = key;
         _settings.SetOverlayBinding(key.Kind.ToString(), key.KeyCode, key.MouseButtonValue.ToString(), key.Modifier.ToString());
+    });
+
+    private void OnChangeRaidCardHotkeyClick(object sender, RoutedEventArgs e) => ChangeHotkey(RaidCardHotkeyButton, (hook, key) =>
+    {
+        hook.RaidCardBinding = key;
+        _settings.SetRaidCardBinding(key.Kind.ToString(), key.KeyCode, key.MouseButtonValue.ToString(), key.Modifier.ToString());
     });
 
     // The next key or click becomes the new one.

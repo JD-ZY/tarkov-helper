@@ -63,6 +63,27 @@ public partial class MainWindow
         }
     }
 
+    // Asked for with a key during a raid.
+    private void ToggleRaidCard()
+    {
+        if (_briefingCard is { IsVisible: true })
+        {
+            StopBriefing();
+            return;
+        }
+
+        if (!_isLoaded || _allTasksMode != _currentGameMode || _map.DescribeRaid() is not { } card)
+        {
+            ShowCard("Nothing to show yet", "Your quests or the map haven't loaded.");
+            return;
+        }
+
+        _briefing = card;
+        _briefingSecondsLeft = BriefingSeconds;
+        _briefingTimer.Start();
+        UpdateBriefing(WindowTools.FindGameInFront());
+    }
+
     private void StopBriefing()
     {
         _briefingTimer.Stop();

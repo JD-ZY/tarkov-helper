@@ -1,5 +1,6 @@
 using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
+using TarkovHelper.Core.Position;
 
 namespace TarkovHelper.Core;
 
@@ -11,6 +12,37 @@ public record RaidBriefing(string Title, string ToBring, List<BriefingLine> Line
     private const int MaxQuests = 5;
     private const int MaxNeeds = 10;
     private const int MaxBosses = 4;
+
+    private const int MaxSteps = 9;
+
+    // For when the player asks for it in a raid: the steps left on this map,
+    // nearest first if it's known where they are.
+    public static RaidBriefing DuringRaid(
+        IEnumerable<QuestTask> tasks, string map, PlayerPosition? position, IEnumerable<string> extracts, Func<List<Item>, bool> hasKey)
+    {
+        var onMap = $" on {MapNames.Display(map)}";
+        var steps = tasks.Where(t => t.IsActive && !t.IsComplete)
+            .OrderBy(t => t.Name)
+            .SelectMany(t => RaidPlanner.StepsLeftOn(t, map).Select(o => (Quest: t.Name, Step: o, Places: ObjectiveMarkerFactory.PlacesFor(o, map))))
+            .Select(s => (s.Quest, s.Step, Place: position is { } from ? s.Places.MinBy(p => p.DistanceFrom(from)) : null))
+            .OrderBy(s => s.Place?.DistanceFrom(position!.Value) ?? float.MaxValue)
+            .ToList();
+        var lines = steps.Take(MaxSteps).Select(s => new BriefingLine(
+            s.Quest,
+            (s.Place is { } place ? $"{place.DescribeFrom(position!.Value)}: " : string.Empty) +
+                RaidPlanner.DescribeObjective(s.Step).Replace(onMap, string.Empty) +
+                string.Concat(s.Step.RequiredKeys.Where(k => k.Count > 0 && !hasKey(k)).Select(k => $", needs {RaidPlanner.ChoiceName(k)}")))).ToList();
+        if (steps.Skip(MaxSteps).Select(s => s.Quest).Except(lines.Select(l => l.Name)).ToList() is { Count: > 0 } others)
+        {
+            lines.Add(new BriefingLine("Also", string.Join(", ", others)));
+        }
+        if (steps.Count == 0)
+        {
+            lines.Add(new BriefingLine("Quests", "nothing left to do here"));
+        }
+        lines.AddRange(extracts.Select(e => new BriefingLine("Extract", e)));
+        return new RaidBriefing(MapNames.Display(map), position is null ? "Take a screenshot to see how far away everything is." : string.Empty, lines);
+    }
 
     // Null if there's nothing worth saying.
     public static RaidBriefing? Build(IEnumerable<QuestTask> tasks, string mapVariantName, MapDetails? details, GoonReport? goons = null)
