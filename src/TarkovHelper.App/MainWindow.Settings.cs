@@ -19,6 +19,8 @@ public partial class MainWindow
 
     private static Version AppVersion => System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
 
+    private static readonly double[] TextScales = { 0.9, 1, 1.15, 1.3, 1.5 };
+
     private void ShowSettings()
     {
         _isShowingSettings = true;
@@ -35,6 +37,8 @@ public partial class MainWindow
         OverlayPlaceComboBox.SelectedIndex = (int)display.OverlayPlace;
         AlwaysOnTopCheckBox.IsChecked = display.AlwaysOnTop;
         MapWindowCheckBox.IsChecked = display.IsMapInOwnWindow;
+        TextScaleComboBox.SelectedIndex = Math.Max(0, Array.FindLastIndex(TextScales, s => s <= display.TextScale));
+        ApplyTextScale();
         PositionText.Text = "Not looking for screenshots";
         AboutText.Text = $"Tarkov Helper {AppVersion.ToString(3)}. A free, unofficial app made by a player. It isn't made or approved by Battlestate Games. " +
             "Game data, prices and maps come from tarkov.dev.";
@@ -72,6 +76,27 @@ public partial class MainWindow
         }
         UpdateOverlay();
     }
+
+    private void OnTextScaleChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isShowingSettings || !IsLoaded)
+        {
+            return;
+        }
+
+        _settings.Display.TextScale = TextScales[TextScaleComboBox.SelectedIndex];
+        _settings.Save();
+        ApplyTextScale();
+    }
+
+    private void ApplyTextScale()
+    {
+        SetScale(_settings.Display.TextScale);
+        _mapWindow?.SetScale(_settings.Display.TextScale);
+        FitMapToScale();
+    }
+
+    private void FitMapToScale() => _map.SetTextScale((_mapWindow ?? this).Scale);
 
     private void ShowOverlayNumbers()
     {

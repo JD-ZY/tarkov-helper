@@ -689,5 +689,15 @@ public partial class MapView : UserControl
         MapCanvas.InvalidateVisual();
     }
 
+    private double _textScale = 1;
+
+    // The window makes everything in it bigger. The map picture undoes that for
+    // itself, because stretching it would only blur it.
+    public void SetTextScale(double scale)
+    {
+        _textScale = scale;
+        MapCanvas.LayoutTransform = scale == 1 ? System.Windows.Media.Transform.Identity : new System.Windows.Media.ScaleTransform(1 / scale, 1 / scale);
+    }
+
     private static SKPoint ToSkia(Point point) => new((float)point.X, (float)point.Y);
 }

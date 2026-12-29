@@ -68,21 +68,6 @@
 
         <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel>
-                <!-- Tag is the icon. -->
-                <StackPanel DockPanel.Dock="Top" Margin="0,10,0,0">
-                    <RadioButton x:Name="QuestsNav" Content="Quests" Tag="&#xE7C1;" Style="{StaticResource NavButton}" IsChecked="True" Checked="OnNavChecked" />
-                    <RadioButton x:Name="MapNav" Content="Map" Tag="&#xE707;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="RaidPlanNav" Content="Raid plan" Tag="&#xE9D5;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="ItemsNav" Content="Items" Tag="&#xE7B8;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="KeepListNav" Content="Keep list" Tag="&#xE734;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="KeysNav" Content="Keys" Tag="&#xE8D7;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="AmmoNav" Content="Ammo" Tag="&#xF272;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="GearNav" Content="Gear" Tag="&#xEA18;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="HideoutNav" Content="Hideout" Tag="&#xE80F;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="TradersNav" Content="Traders" Tag="&#xE716;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
-                    <RadioButton x:Name="SeasonNav" Content="Season" Tag="&#xE787;" Style="{StaticResource NavButton}" Checked="OnNavChecked" Visibility="Collapsed" />
-                </StackPanel>
-
                 <RadioButton x:Name="SettingsNav" DockPanel.Dock="Bottom" Content="Settings" Tag="&#xE713;" Style="{StaticResource NavButton}" Margin="0,0,0,8" Checked="OnNavChecked" />
 
                 <!-- Tarkov doesn't record these where the app can read them. -->
@@ -112,7 +97,22 @@
                         <Button Grid.Row="3" Grid.ColumnSpan="2" Content="Set my trader levels" Style="{StaticResource LinkButton}" Margin="0,2,0,0" Click="OnSetTraderLevelsClick" />
                     </Grid>
                 </Border>
-                <Border />
+                <!-- Last, so that it gives way in a low window. Tag is the icon. -->
+                <ScrollViewer>
+                    <StackPanel Margin="0,10,0,0">
+                        <RadioButton x:Name="QuestsNav" Content="Quests" Tag="&#xE7C1;" Style="{StaticResource NavButton}" IsChecked="True" Checked="OnNavChecked" />
+                        <RadioButton x:Name="MapNav" Content="Map" Tag="&#xE707;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="RaidPlanNav" Content="Raid plan" Tag="&#xE9D5;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="ItemsNav" Content="Items" Tag="&#xE7B8;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="KeepListNav" Content="Keep list" Tag="&#xE734;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="KeysNav" Content="Keys" Tag="&#xE8D7;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="AmmoNav" Content="Ammo" Tag="&#xF272;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="GearNav" Content="Gear" Tag="&#xEA18;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="HideoutNav" Content="Hideout" Tag="&#xE80F;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="TradersNav" Content="Traders" Tag="&#xE716;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="SeasonNav" Content="Season" Tag="&#xE787;" Style="{StaticResource NavButton}" Checked="OnNavChecked" Visibility="Collapsed" />
+                    </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 
@@ -917,6 +917,17 @@
                                     <TextBlock Text="The app" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
                                     <CheckBox x:Name="AlwaysOnTopCheckBox" Content="Keep the app on top of other windows" Click="OnDisplaySettingChanged" Margin="0,3" />
                                     <CheckBox x:Name="MapWindowCheckBox" Content="Open the map in its own window" Click="OnMapWindowSettingClick" Margin="0,3" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <TextBlock Text="Size of text and buttons" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <ComboBox x:Name="TextScaleComboBox" Width="130" SelectionChanged="OnTextScaleChanged" AutomationProperties.Name="Size of text and buttons"
+                                                  ToolTip="The biggest ones only show in full when the window is large enough">
+                                            <ComboBoxItem Content="Small" />
+                                            <ComboBoxItem Content="Normal" />
+                                            <ComboBoxItem Content="Large" />
+                                            <ComboBoxItem Content="Larger" />
+                                            <ComboBoxItem Content="Largest" />
+                                        </ComboBox>
+                                    </StackPanel>
                                     <WrapPanel Margin="0,12,0,0">
                                         <Button x:Name="RefreshButton" Content="Refresh game data" Click="OnRefreshClick" Margin="0,0,8,8"
                                                 ToolTip="Prices refresh every 3 hours and everything else every day. This gets it all now." />

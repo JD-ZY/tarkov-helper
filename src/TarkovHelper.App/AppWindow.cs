@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using TarkovHelper.Core;
 
 namespace TarkovHelper.App;
@@ -9,6 +10,9 @@ public class AppWindow : Window
 {
     public static readonly DependencyProperty TitleBarContentProperty =
         DependencyProperty.Register(nameof(TitleBarContent), typeof(object), typeof(AppWindow));
+
+    public static readonly DependencyProperty ContentTransformProperty =
+        DependencyProperty.Register(nameof(ContentTransform), typeof(Transform), typeof(AppWindow));
 
     static AppWindow()
     {
@@ -28,6 +32,50 @@ public class AppWindow : Window
     {
         get => GetValue(TitleBarContentProperty);
         set => SetValue(TitleBarContentProperty, value);
+    }
+
+    public Transform? ContentTransform
+    {
+        get => (Transform?)GetValue(ContentTransformProperty);
+        set => SetValue(ContentTransformProperty, value);
+    }
+
+    private double _wantedScale = 1;
+
+    // The size things really are at the moment.
+    public double Scale { get; private set; } = 1;
+    public event EventHandler? ScaleChanged;
+
+    // Makes everything below the title bar bigger or smaller.
+    public void SetScale(double scale)
+    {
+        _wantedScale = scale;
+        UpdateScale();
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        UpdateScale();
+    }
+
+    // Never so big that there's less room than in the smallest window, which
+    // would cut pages off.
+    private void UpdateScale()
+    {
+        var most = ActualWidth > 0 ? Math.Max(1, Math.Min(ActualWidth / MinWidth, ActualHeight / MinHeight)) : _wantedScale;
+        var scale = Math.Min(_wantedScale, most);
+        if (scale == Scale)
+        {
+            return;
+        }
+
+        Scale = scale;
+        ContentTransform = scale == 1 ? null : new ScaleTransform(scale, scale);
+
+        // The sharpest way to draw letters is only right at their normal size.
+        TextOptions.SetTextFormattingMode(this, scale == 1 ? TextFormattingMode.Display : TextFormattingMode.Ideal);
+        ScaleChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Ignores a place that's no longer on any screen, e.g. a monitor that

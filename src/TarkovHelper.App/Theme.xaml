@@ -165,7 +165,7 @@
         <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
         <Setter Property="FontFamily" Value="{StaticResource HeadingFont}" />
         <Setter Property="FontSize" Value="15" />
-        <Setter Property="Height" Value="39" />
+        <Setter Property="Height" Value="37" />
         <Setter Property="GroupName" Value="Pages" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Template">
@@ -759,7 +759,7 @@
                                         <ContentPresenter Content="{TemplateBinding TitleBarContent}" VerticalAlignment="Center" />
                                     </DockPanel>
                                 </Border>
-                                <ContentPresenter />
+                                <ContentPresenter LayoutTransform="{TemplateBinding ContentTransform}" />
                             </DockPanel>
                         </AdornerDecorator>
                     </Border>

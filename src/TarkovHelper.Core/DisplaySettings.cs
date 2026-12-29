@@ -45,6 +45,9 @@ public class DisplaySettings
     public bool AlwaysOnTop { get; set; }
     public bool HasSeenWelcome { get; set; }
 
+    // How big text and buttons are, 1 being normal.
+    public double TextScale { get; set; } = 1;
+
     // The map in a window of its own instead of a page, for a second screen.
     public bool IsMapInOwnWindow { get; set; }
     public MapInFront BringMapToFront { get; set; }

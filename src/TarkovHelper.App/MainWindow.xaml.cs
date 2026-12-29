@@ -88,6 +88,7 @@ public partial class MainWindow : AppWindow
         _map = CreateMap();
         GearKindComboBox.ItemsSource = GearKinds.Select(k => k.Name).ToList();
         GearKindComboBox.SelectedIndex = 0;
+        ScaleChanged += (_, _) => FitMapToScale();
         ShowSettings();
 
         Loaded += async (_, _) => await StartAsync(watchInput);

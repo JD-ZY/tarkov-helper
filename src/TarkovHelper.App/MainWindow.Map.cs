@@ -77,6 +77,9 @@ public partial class MainWindow
             ShowActivated = false,
             Topmost = _settings.Display.AlwaysOnTop,
         };
+        _mapWindow.ScaleChanged += (_, _) => FitMapToScale();
+        _mapWindow.SetScale(_settings.Display.TextScale);
+        FitMapToScale();
         _mapWindow.GoTo(_settings.Display.MapWindow);
         _mapWindow.Closing += (_, _) =>
         {
@@ -96,6 +99,7 @@ public partial class MainWindow
         {
             MapElsewherePanel.Visibility = Visibility.Collapsed;
             _map.SetPoppedOut(false);
+            FitMapToScale();
             MapHolder.Content = _map;
             SetMapInOwnWindow(false);
         }

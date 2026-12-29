@@ -309,8 +309,9 @@ public partial class MapView
         MarkerTip.Visibility = Visibility.Visible;
         MarkerTip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = MarkerTip.DesiredSize;
-        Canvas.SetLeft(MarkerTip, mouse.X + 16 + size.Width > MapCanvas.ActualWidth ? Math.Max(0, mouse.X - 12 - size.Width) : mouse.X + 16);
-        Canvas.SetTop(MarkerTip, mouse.Y + 16 + size.Height > MapCanvas.ActualHeight ? Math.Max(0, mouse.Y - 12 - size.Height) : mouse.Y + 16);
+        var (x, y) = (mouse.X / _textScale, mouse.Y / _textScale);
+        Canvas.SetLeft(MarkerTip, x + 16 + size.Width > MapArea.ActualWidth ? Math.Max(0, x - 12 - size.Width) : x + 16);
+        Canvas.SetTop(MarkerTip, y + 16 + size.Height > MapArea.ActualHeight ? Math.Max(0, y - 12 - size.Height) : y + 16);
     }
 
     private void HideTip()
