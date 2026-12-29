@@ -440,10 +440,11 @@ public partial class MapView : UserControl
         }
     }
 
-    // metres is how much of the map to show from side to side.
+    // metres is how much of the map to show from side to side. Does nothing
+    // while the map has never been on screen: it has no size yet.
     private void LookAt(MapPoint place, float metres)
     {
-        if (Scene.Picture is { } picture)
+        if (Scene.Picture is { } picture && MapCanvas.ActualWidth > 0)
         {
             var view = View;
             var scale = Math.Max(FitScale(picture, view.Width, view.Height), view.Width / metres / Scene.UnitsPerMetre);

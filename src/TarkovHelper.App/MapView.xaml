@@ -139,7 +139,7 @@
                     </DockPanel>
                 </TabItem>
 
-                <TabItem Header="Bosses">
+                <TabItem x:Name="BossesTab" Header="Bosses">
                     <ScrollViewer>
                         <StackPanel Margin="0,0,8,0">
                             <Border x:Name="GoonPanel" Background="{StaticResource ControlBrush}" BorderBrush="{StaticResource WarnBrush}" BorderThickness="3,0,0,0"

@@ -8,7 +8,7 @@
         <KeyBinding Key="F" Modifiers="Ctrl" Command="ApplicationCommands.Find" />
     </local:AppWindow.InputBindings>
     <local:AppWindow.CommandBindings>
-        <CommandBinding Command="ApplicationCommands.Find" Executed="OnFindItem" />
+        <CommandBinding Command="ApplicationCommands.Find" Executed="OnFind" />
     </local:AppWindow.CommandBindings>
 
     <local:AppWindow.TitleBarContent>
@@ -22,13 +22,41 @@
                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                 </Border>
             </StackPanel>
-            <Button Click="OnFindItemClick" Width="260" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Padding="10,5"
-                    Margin="24,0,10,0" WindowChrome.IsHitTestVisibleInChrome="True" Foreground="{StaticResource DimBrush}" ToolTip="Ctrl+F">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,9,0" />
-                    <TextBlock Text="Look up an item..." />
-                </StackPanel>
-            </Button>
+            <Grid Width="360" HorizontalAlignment="Left" Margin="24,0,10,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                <TextBox x:Name="TopSearchBox" Height="30" Padding="28,4,8,4" Tag="Search items, quests, maps, extracts..." ToolTip="Ctrl+F" AutomationProperties.Name="Search everything"
+                         TextChanged="OnTopSearchChanged" GotKeyboardFocus="OnTopSearchChanged" LostKeyboardFocus="OnTopSearchLostFocus" PreviewKeyDown="OnTopSearchKeyDown" />
+                <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="13" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0"
+                           Foreground="{StaticResource DimBrush}" IsHitTestVisible="False" />
+                <Popup x:Name="SearchPopup" PlacementTarget="{Binding ElementName=TopSearchBox}" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True">
+                    <Border Width="460" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="4" Padding="0,4">
+                        <StackPanel>
+                            <TextBlock x:Name="NoResultsText" Text="Nothing found." Foreground="{StaticResource DimBrush}" Margin="14,8" />
+                            <ListBox x:Name="SearchResults" Focusable="False">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Focusable" Value="False" />
+                                        <Setter Property="Padding" Value="10,5" />
+                                        <EventSetter Event="PreviewMouseLeftButtonUp" Handler="OnSearchResultClick" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Height="30">
+                                            <Grid Width="30" Height="30" Margin="0,0,12,0">
+                                                <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="15" Foreground="{StaticResource AccentBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <Image Source="{Binding ItemId, Converter={StaticResource ItemIcons}}" Stretch="Uniform" />
+                                            </Grid>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" Margin="12,0,4,0" />
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+            </Grid>
         </DockPanel>
     </local:AppWindow.TitleBarContent>
 

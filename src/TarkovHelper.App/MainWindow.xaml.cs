@@ -559,19 +559,4 @@ public partial class MainWindow : AppWindow
         return (element as DataGridRow)?.Item as T;
     }
 
-    private void OnFindItem(object sender, ExecutedRoutedEventArgs e) => FindItem();
-
-    private void OnFindItemClick(object sender, RoutedEventArgs e) => FindItem();
-
-    private void FindItem()
-    {
-        ItemsNav.IsChecked = true;
-        Dispatcher.InvokeAsync(
-            () =>
-            {
-                ItemSearchBox.Focus();
-                ItemSearchBox.SelectAll();
-            },
-            System.Windows.Threading.DispatcherPriority.Input);
-    }
 }

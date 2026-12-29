@@ -243,6 +243,26 @@ public partial class MapView
         }
     }
 
+    // From the search box: whatever is hidden or picked now, show this one.
+    public void ShowExtract(string map, MapExtract extract)
+    {
+        OwnExtractsCheckBox.IsChecked = false;
+        (extract.Faction switch { "pmc" => PmcExtractsButton, "scav" => ScavExtractsButton, _ => AllExtractsButton }).IsChecked = true;
+        ShowSidePanel(true);
+        SideTabs.SelectedIndex = 0;
+        PickMap(map);
+        UpdateCurrentExtracts();
+        ExtractList.SelectedItem = _currentExtracts.Find(r => r.Extract.Name == extract.Name);
+        ExtractList.ScrollIntoView(ExtractList.SelectedItem);
+    }
+
+    public void ShowBosses(string map)
+    {
+        ShowSidePanel(true);
+        SideTabs.SelectedItem = BossesTab;
+        PickMap(map);
+    }
+
     // Bosses
 
     private void UpdateBosses()
