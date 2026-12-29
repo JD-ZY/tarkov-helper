@@ -61,7 +61,13 @@ public partial class MainWindow : AppWindow
     public MainWindow(string appDataFolder, bool watchInput)
     {
         _appDataFolder = appDataFolder;
+        var isFromCopy = LoadWaitingProgress(appDataFolder);
         _settings = new AppSettings(appDataFolder);
+        if (isFromCopy && _settings.ScreenshotsFolder is { } folder && !Directory.Exists(folder))
+        {
+            // It was another PC's.
+            _settings.SetScreenshotsFolder(null);
+        }
 
         // One client for everything: it only downloads each file once when
         // several of these want it.

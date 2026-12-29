@@ -933,6 +933,9 @@
                                                 ToolTip="Prices refresh every 3 hours and everything else every day. This gets it all now." />
                                         <Button Content="Show the guide" Click="OnShowGuideClick" Margin="0,0,8,8" />
                                         <Button x:Name="CheckUpdateButton" Content="Check for updates" Click="OnCheckUpdateClick" Margin="0,0,8,8" />
+                                        <Button Content="Save my progress..." Click="OnSaveProgressClick" Margin="0,0,8,8"
+                                                ToolTip="Everything you've done and set, in one file: quests, hideout, trader levels, item counts, notes and settings" />
+                                        <Button Content="Load my progress..." Click="OnLoadProgressClick" Margin="0,0,8,8" ToolTip="From a file saved here or on another PC" />
                                         <Button Content="Open data folder" Click="OnOpenDataFolderClick" Margin="0,0,8,8" ToolTip="Your progress, settings and the app's log" />
                                     </WrapPanel>
                                     <TextBlock x:Name="RefreshStatusText" Style="{StaticResource OptionalText}" Foreground="{StaticResource DimBrush}" />

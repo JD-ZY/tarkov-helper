@@ -230,6 +230,66 @@ public partial class MainWindow
     private void OnOpenDataFolderClick(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(_appDataFolder) { UseShellExecute = true });
 
+    private void OnSaveProgressClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = $"Tarkov Helper progress {DateTime.Now:yyyy-MM-dd}.zip",
+            Filter = "Zip file|*.zip",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            SaveWindowPlaces();
+            ProgressCopy.Save(_appDataFolder, dialog.FileName);
+            RefreshStatusText.Text = $"Saved to {dialog.FileName}";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Saving a copy of the progress", ex);
+            RefreshStatusText.Text = $"Couldn't save it: {ex.Message}";
+        }
+    }
+
+    // Before anything reads the files it replaces.
+    private static bool LoadWaitingProgress(string appDataFolder)
+    {
+        try
+        {
+            return ProgressCopy.LoadWaiting(appDataFolder, DateTime.Now);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Loading a copy of the progress", ex);
+            return false;
+        }
+    }
+
+    private void OnLoadProgressClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Zip file|*.zip" };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            RefreshStatusText.Text = ProgressCopy.LoadAtNextStart(_appDataFolder, dialog.FileName)
+                ? "Close the app and open it again to load it. What you have now is kept in the data folder."
+                : "That isn't a copy made by Tarkov Helper.";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Loading a copy of the progress", ex);
+            RefreshStatusText.Text = $"Couldn't load it: {ex.Message}";
+        }
+    }
+
     private void OnShowGuideClick(object sender, RoutedEventArgs e) => ShowGuide();
 
     private void ShowGuide()
