@@ -176,6 +176,10 @@ public sealed class MapScene
         DrawPin(canvas, view);
         DrawPlayer(canvas, view);
         DrawLabels(canvas, view, visible, isSmall);
+        if (isSmall)
+        {
+            DrawDirections(canvas, view);
+        }
     }
 
     // The marker under the mouse, if any.
@@ -284,6 +288,70 @@ public sealed class MapScene
             {
                 DrawText(canvas, $"{metres} m", center.X, center.Y - radius - 4, SKTextAlign.Center, font, SKColors.White.WithAlpha(210));
             }
+        }
+    }
+
+    // Arrows at the edge to the nearest things that are outside the picture.
+    private void DrawDirections(SKCanvas canvas, MapViewport view)
+    {
+        if (Player is not { } player)
+        {
+            return;
+        }
+
+        const float inset = 13;
+        const int perKind = 2;
+        var from = ToMap(player.X, player.Z);
+        var screen = SKRect.Create(view.Width, view.Height);
+        var nearest = Markers.OrderBy(m => SKPoint.Distance(m.Place, from)).ToList();
+        var targets = Pin is { } pin ? new List<(SKPoint Place, SKColor Color)> { (ToMap(pin.X, pin.Z), PinColor) } : new();
+        targets.AddRange(new[] { MarkerKind.Quest, MarkerKind.Extract }
+            .SelectMany(kind => nearest.Where(m => m.Kind == kind).DistinctBy(m => m.Name).Take(perKind))
+            .Select(m => (m.Place, m.Color)));
+
+        using var font = new SKFont(TextFace, 11);
+        var middle = view.ToScreen(from);
+        var drawn = new List<SKPoint>();
+        foreach (var (place, color) in targets)
+        {
+            var to = view.ToScreen(place);
+            if (screen.Contains(to))
+            {
+                continue;
+            }
+
+            // Where the line from the player to it leaves the picture.
+            var (x, y) = (to.X - middle.X, to.Y - middle.Y);
+            var part = Math.Min(
+                x == 0 ? 1 : ((x > 0 ? view.Width - inset : inset) - middle.X) / x,
+                y == 0 ? 1 : ((y > 0 ? view.Height - inset : inset) - middle.Y) / y);
+            var edge = new SKPoint(middle.X + x * part, middle.Y + y * part);
+            if (drawn.Exists(d => SKPoint.Distance(d, edge) < 26))
+            {
+                continue;
+            }
+
+            drawn.Add(edge);
+            using var arrow = new SKPathBuilder();
+            arrow.MoveTo(9, 0);
+            arrow.LineTo(-6, -7);
+            arrow.LineTo(-3, 0);
+            arrow.LineTo(-6, 7);
+            arrow.Close();
+            using var arrowPath = arrow.Detach();
+            using var fill = new SKPaint { Color = color, IsAntialias = true };
+            using var outline = new SKPaint { Color = SKColors.Black.WithAlpha(210), IsAntialias = true, IsStroke = true, StrokeWidth = 3, StrokeJoin = SKStrokeJoin.Round };
+            canvas.Save();
+            canvas.Translate(edge);
+            canvas.RotateRadians(MathF.Atan2(y, x));
+            canvas.DrawPath(arrowPath, outline);
+            canvas.DrawPath(arrowPath, fill);
+            canvas.Restore();
+
+            // Beside it, on the side with room.
+            var isRight = edge.X > view.Width / 2;
+            DrawText(canvas, $"{SKPoint.Distance(place, from) / UnitsPerMetre:0} m", edge.X + (isRight ? -13 : 13), edge.Y + 4,
+                isRight ? SKTextAlign.Right : SKTextAlign.Left, font, color);
         }
     }
 
