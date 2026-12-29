@@ -55,6 +55,25 @@ public class PlanningTests : IDisposable
         Assert.Equal(3, entry.FoundInRaidCount);
     }
 
+    // The player only ever gets one of the two.
+    [Theory]
+    [InlineData(null, 7)]
+    [InlineData("USEC", 7)]
+    [InlineData("BEAR", 5)]
+    public void KeepList_QuestWithAVersionPerSide_CountsOnce(string? side, int expected)
+    {
+        var usec = Quest("usec", Objective("giveItem", 5, false, "rig"));
+        var bear = Quest("bear", Objective("giveItem", 3, false, "rig"));
+        var both = Quest("both", Objective("giveItem", 2, false, "rig"));
+        (usec.FactionName, bear.FactionName, both.FactionName) = ("USEC", "BEAR", "Any");
+
+        var entry = Assert.Single(KeepList.Build(
+            new[] { usec, bear, both }, Array.Empty<HideoutStation>(), new PlayerCharacter { Faction = side }, onlySoon: false));
+
+        Assert.Equal(expected, entry.Count);
+        Assert.Equal(side is null ? 3 : 2, entry.Quests.Count);
+    }
+
     [Fact]
     public void KeepList_AddsUpQuestsAndUnbuiltHideoutLevels()
     {

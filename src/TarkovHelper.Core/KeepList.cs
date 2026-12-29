@@ -50,11 +50,38 @@ public static class KeepList
         PlayerCharacter character,
         bool onlySoon)
     {
+        if (character.Faction is not null)
+        {
+            return BuildForSide(tasks, stations, character, onlySoon, character.Faction);
+        }
+
+        // Some quests have a version for each side. The player only gets one of
+        // them, so adding both up would double what they need.
+        var allStations = stations.ToList();
+        var entries = BuildForSide(tasks, allStations, character, onlySoon, "USEC").ToDictionary(e => KeyFor(e.Items));
+        foreach (var bear in BuildForSide(tasks, allStations, character, onlySoon, "BEAR"))
+        {
+            var entry = GetEntry(entries, bear.Items);
+            entry.Count = Math.Max(entry.Count, bear.Count);
+            entry.FoundInRaidCount = Math.Max(entry.FoundInRaidCount, bear.FoundInRaidCount);
+            entry.Quests.AddRange(bear.Quests.Except(entry.Quests).ToList());
+            entry.Hideout.AddRange(bear.Hideout.Except(entry.Hideout).ToList());
+        }
+        return InOrder(entries.Values);
+    }
+
+    private static List<KeepListEntry> BuildForSide(
+        IReadOnlyCollection<QuestTask> tasks,
+        IEnumerable<HideoutStation> stations,
+        PlayerCharacter character,
+        bool onlySoon,
+        string side)
+    {
         var entries = new Dictionary<string, KeepListEntry>();
         var tasksById = QuestAvailability.IndexById(tasks);
 
         var wantedTasks = tasks
-            .Where(t => !t.IsComplete && QuestAvailability.IsForFaction(t, character) &&
+            .Where(t => !t.IsComplete && (t.FactionName is null or "Any" || t.FactionName == side) &&
                 (!onlySoon || t.IsActive || QuestAvailability.CanStart(t, tasksById, character)))
             .ToList();
 
@@ -106,8 +133,11 @@ public static class KeepList
             }
         }
 
-        return entries.Values.OrderBy(e => e.Items.Count > 1).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        return InOrder(entries.Values);
     }
+
+    private static List<KeepListEntry> InOrder(IEnumerable<KeepListEntry> entries) =>
+        entries.OrderBy(e => e.Items.Count > 1).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
     // The "keep or sell" answer for one item.
     public static string Describe(string itemId, IEnumerable<KeepListEntry> keepList)

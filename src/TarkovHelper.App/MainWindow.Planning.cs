@@ -39,7 +39,13 @@ public partial class MainWindow
         }
 
         _character.Level = int.TryParse(PlayerLevelBox.Text, out var level) && level > 0 ? level : null;
-        _character.Faction = FactionComboBox.SelectedIndex switch { 1 => "BEAR", 2 => "USEC", _ => null };
+        var side = FactionComboBox.SelectedIndex switch { 1 => "BEAR", 2 => "USEC", _ => null };
+        if (side != _character.Faction)
+        {
+            _character.Faction = side;
+            _stash.KeepAllFor(KeepList.Build(_allTasks, _allStations, _character, onlySoon: false));
+            _stashRepository.Save(_stash, _currentGameMode);
+        }
         _characterRepository.Save(_character, _currentGameMode);
         OnProgressChanged();
     }

@@ -266,6 +266,7 @@ public partial class MainWindow
         {
             var use = KeepList.ItemsUsedUp(t).FirstOrDefault(u => u.Items.Exists(i => i.Id == item.Id));
             return ((use.Items is null ? $"{t.Name}: opens a door" : $"{t.Name}: {use.Count}" + (use.FoundInRaid ? " found in raid" : string.Empty)) +
+                (_character.Faction is null && t.FactionName is ("BEAR" or "USEC") ? $" ({t.FactionName})" : string.Empty) +
                 (t.IsActive ? " (active)" : string.Empty), (Action)(() => ShowQuest(t)));
         }));
 

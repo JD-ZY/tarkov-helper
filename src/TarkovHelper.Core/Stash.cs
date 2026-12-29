@@ -62,6 +62,16 @@ public class Stash
         return isChanged;
     }
 
+    // For when the list changed without anything being handed in, such as
+    // when the player says which side they're on.
+    public void KeepAllFor(IReadOnlyCollection<KeepListEntry> keepList)
+    {
+        foreach (var (itemId, count) in Items)
+        {
+            count.Needed = NeededOf(itemId, keepList);
+        }
+    }
+
     private static int NeededOf(string itemId, IEnumerable<KeepListEntry> keepList) =>
         keepList.Where(e => e.Items.Exists(i => i.Id == itemId)).Sum(e => e.Count);
 }

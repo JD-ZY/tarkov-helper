@@ -26,6 +26,18 @@ public class StashTests
     }
 
     [Fact]
+    public void NeedingFewerForAnotherReason_TakesNothing()
+    {
+        var stash = new Stash();
+        stash.Set("salewa", 5, new[] { Entry(8, "salewa") });
+
+        stash.KeepAllFor(new[] { Entry(4, "salewa") });
+
+        Assert.False(stash.TakeWhatWasHandedIn(new[] { Entry(4, "salewa") }));
+        Assert.Equal(5, stash.CountOf("salewa"));
+    }
+
+    [Fact]
     public void Keys_StayWhateverHappensToTheKeepList()
     {
         var stash = new Stash();
