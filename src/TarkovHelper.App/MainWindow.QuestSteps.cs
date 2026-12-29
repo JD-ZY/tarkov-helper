@@ -90,6 +90,14 @@ public partial class MainWindow
             return;
         }
 
+        // It's in the player's task list, so they've accepted it, even if the
+        // logs didn't say so.
+        var isNew = !task.IsActive && !task.IsComplete;
+        if (isNew)
+        {
+            SetQuestActive(task, true);
+        }
+
         OnStepsKnown(task, match.Steps.Select(s => s.Objective));
         SetSteps(task, match.Steps.Select(s => (s.Objective.Id!, s.IsComplete)).ToList());
 
@@ -98,6 +106,7 @@ public partial class MainWindow
         var done = match.Steps.Count(s => s.IsComplete);
         ShowQuestScreenResult(
             $"{task.Name}: read {match.Steps.Count} {(match.Steps.Count == 1 ? "step" : "steps")}, {done} done." +
+            (isNew ? " Added to your active quests." : string.Empty) +
             (match.UnreadRows > 0 ? $" Couldn't be sure about {match.UnreadRows} more, so tick those yourself if they're done." : string.Empty) +
             (_questsToCheck.Count > 0 ? $" Still to check: {string.Join(", ", _questsToCheck)}." : string.Empty),
             success: match.UnreadRows == 0);

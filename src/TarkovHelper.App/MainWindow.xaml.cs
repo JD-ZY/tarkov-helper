@@ -287,6 +287,12 @@ public partial class MainWindow : AppWindow
             StartBriefing(e);
         });
 
+        _logWatcher.MapLoadingCancelled += (_, _) => Dispatcher.Invoke(() =>
+        {
+            RaidStatusText.Text = "Not in a raid";
+            StopBriefing();
+        });
+
         _logWatcher.MapLoaded += (_, e) => Dispatcher.Invoke(() =>
         {
             var normalizedName = e.MapNameId is not null ? MapNameResolver.ToNormalizedName(e.MapNameId) : null;
@@ -389,7 +395,7 @@ public partial class MainWindow : AppWindow
     {
         // Only touch the on-screen task if this event belongs to the same
         // mode - the same quest ID exists in both.
-        var task = e.Mode == _allTasksMode ? _allTasks.FirstOrDefault(t => t.Id == e.TaskId) : null;
+        var task = e.Mode == _allTasksMode ? _allTasks.FirstOrDefault(t => t.Id is not null && QuestIds.Known(t.Id) == QuestIds.Known(e.TaskId)) : null;
 
         switch (e.Status)
         {

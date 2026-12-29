@@ -63,6 +63,59 @@ public class GameLogWatcherTests
         Assert.Equal("maps/factory_day.bundle", received!.ScenePath);
     }
 
+    // Written the way the game does, over several lines. The app may read the
+    // file at any point in between.
+    [Fact]
+    public void Notification_ReadWhileStillBeingWritten_IsNotLost()
+    {
+        const string notification =
+            "2026-12-28 15:56:13.120|1.4.0.0.49581|Info|push-notifications|Got notification | ChatMessageReceived\n" +
+            "{\n  \"type\": \"new_message\",\n  \"message\": {\n    \"type\": 10,\n    \"templateId\": \"quest1 description\"\n  }\n}\n";
+        const string next = "2026-12-28 15:56:13.121|1.4.0.0.49581|Info|push-notifications|NotificationMessageProcessor.ProcessMessage\n";
+
+        for (var i = 1; i < notification.Length; i++)
+        {
+            var watcher = new GameLogWatcher();
+            var accepted = new List<string>();
+            watcher.TaskStatusChanged += (_, e) => accepted.Add(e.TaskId);
+
+            // Only whole lines get here.
+            var split = notification.LastIndexOf('\n', i - 1) + 1;
+            watcher.ProcessChunk(notification[..split], isApplicationLog: false);
+            watcher.ProcessChunk(notification[split..] + next, isApplicationLog: false);
+            watcher.ProcessChunk(notification.Replace("quest1", "quest2"), isApplicationLog: false);
+
+            Assert.Equal(new[] { "quest1", "quest2" }, accepted);
+        }
+    }
+
+    [Fact]
+    public async Task Tailer_OnlyPassesOnWholeLines()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"TarkovHelperTests_{Guid.NewGuid()}.log");
+        var received = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        try
+        {
+            File.WriteAllText(path, "one\ntwo is not fin");
+            using var tailer = new LogFileTailer(path, TimeSpan.FromMilliseconds(20), skipExistingContent: false);
+            tailer.NewLogData += (_, text) => received.Enqueue(text);
+            tailer.Start();
+            await Task.Delay(300);
+            Assert.Equal(new[] { "one\n" }, received);
+
+            File.AppendAllText(path, "ished\n");
+            for (var i = 0; i < 100 && received.Count < 2; i++)
+            {
+                await Task.Delay(20);
+            }
+            Assert.Equal(new[] { "one\n", "two is not finished\n" }, received);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     // Lines as the game writes them. Interchange's is capitalised unlike the
     // others, so it used to be missed, and night Factory's name wasn't known.
     [Theory]

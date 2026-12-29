@@ -24,6 +24,9 @@ public sealed class GameLogWatcher : IDisposable
         @"(?<date>^\d{4}-\d{2}-\d{2}) (?<time>\d{2}:\d{2}:\d{2}\.\d{3})(?<tzoffset> [+-]\d{2}:\d{2})?\|(?<message>.+$)\s*(?<json>^\{[\s\S]+?^\})?",
         RegexOptions.Multiline | RegexOptions.Compiled);
 
+    private static readonly Regex EntryStartPattern = new(
+        @"^\d{4}-\d{2}-\d{2} \d{2}:", RegexOptions.Multiline | RegexOptions.RightToLeft | RegexOptions.Compiled);
+
     private static readonly Regex ScenePathPattern = new(
         @"scene preset path:(?<scenePath>maps\/[a-zA-Z0-9_]+\.bundle) rcid:(?<rcid>[a-zA-Z0-9_]+)\.scenespreset\.asset",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -80,9 +83,17 @@ public sealed class GameLogWatcher : IDisposable
     private GameMode? _currentGameMode;
     private string? _pmcProfileId;
 
-    // GameStarting is the countdown before a raid, and only PMCs get one. Of
-    // 200 real raids 56 had none, and those loaded Scav gear.
+    // GameStarting is the countdown before a raid. Scavs don't get one, but
+    // neither does a PMC who rejoins a raid or gets there late (8 of 214 real
+    // raids), so it only decides when the profile ID wasn't logged.
     private bool _hasCountdown;
+    private bool? _isScavByProfile;
+
+    // From the scene line until the raid starts or is called off.
+    private bool _isMapLoading;
+
+    // The start of a notification the game was still writing.
+    private string _unfinishedNotification = string.Empty;
 
     // True only while ReplayHistory is processing a past session's
     // application.log to recover that session's mode (see ReplayHistory).
@@ -99,6 +110,9 @@ public sealed class GameLogWatcher : IDisposable
 
     public event EventHandler<MapLoadingEventArgs>? MapLoading;
     public event EventHandler<MapLoadedEventArgs>? MapLoaded;
+
+    // The player backed out, or the game was closed, before the raid began.
+    public event EventHandler? MapLoadingCancelled;
     public event EventHandler? RaidStarting;
     public event EventHandler<RaidStartedEventArgs>? RaidStarted;
     public event EventHandler<RaidExitedEventArgs>? RaidExited;
@@ -178,19 +192,21 @@ public sealed class GameLogWatcher : IDisposable
             LastReplayedGameMode = _currentGameMode;
             _currentGameMode = null;
             _isRaidActive = false;
+            _isMapLoading = false;
             _isReplaying = false;
         }
 
         return sessions.Count;
     }
 
-    private static void ReplayFile(string folder, string logName, Action<string> process)
+    private void ReplayFile(string folder, string logName, Action<string> process)
     {
         try
         {
             if (FindLogFile(folder, logName) is { } path)
             {
                 process(ReadAllTextShared(path));
+                _unfinishedNotification = string.Empty;
             }
         }
         catch (IOException)
@@ -273,6 +289,7 @@ public sealed class GameLogWatcher : IDisposable
                 (_sessionFolder, _sessionTimestamp) = sessions[^1];
                 _pendingMapNameId = null;
                 _mapLoadedFiredForPendingMap = false;
+                _unfinishedNotification = string.Empty;
             }
 
             if (_sessionFolder is null || !Directory.Exists(_sessionFolder))
@@ -329,6 +346,11 @@ public sealed class GameLogWatcher : IDisposable
     // without needing real files on disk or EFT installed.
     internal void ProcessChunk(string text, bool isApplicationLog)
     {
+        if (!isApplicationLog)
+        {
+            text = WithoutUnfinishedNotification(_unfinishedNotification + text);
+        }
+
         foreach (Match match in LogLinePattern.Matches(text))
         {
             var message = match.Groups["message"].Value;
@@ -345,6 +367,26 @@ public sealed class GameLogWatcher : IDisposable
                 HandleNotificationLine(message, json, time);
             }
         }
+    }
+
+    // A notification is a line followed by many lines of JSON. Real bug this
+    // fixes: reading the file while the game was in the middle of writing one
+    // lost it, so an accepted quest didn't show up until the next launch.
+    private string WithoutUnfinishedNotification(string text)
+    {
+        _unfinishedNotification = string.Empty;
+        var last = EntryStartPattern.Match(text);
+        if (last.Success)
+        {
+            var entry = text[last.Index..];
+            if (entry.Contains("Got notification |") && !entry.Contains("\n}"))
+            {
+                _unfinishedNotification = entry;
+                return text[..last.Index];
+            }
+        }
+
+        return text;
     }
 
     internal void ProcessBackendChunk(string text)
@@ -389,6 +431,7 @@ public sealed class GameLogWatcher : IDisposable
             // Only logged in the menus, so a raid that was still going never
             // got an ending - EFT crashed or was closed.
             EndRaid();
+            CancelMapLoading();
 
             var mode = message.Contains("Session mode: Pve", StringComparison.Ordinal) ? GameMode.Pve
                 : message.Contains("Session mode: PvpSeason", StringComparison.Ordinal) ? GameMode.PvpSeason
@@ -418,6 +461,8 @@ public sealed class GameLogWatcher : IDisposable
                     MapLoading?.Invoke(this, new MapLoadingEventArgs { ScenePath = scenePath, MapNameId = _pendingMapNameId, Time = time });
                 }
                 _hasCountdown = false;
+                _isScavByProfile = null;
+                _isMapLoading = true;
                 _mapLoadedFiredForPendingMap = false;
             }
             return;
@@ -430,6 +475,7 @@ public sealed class GameLogWatcher : IDisposable
             var isOnline = message.Contains("RaidMode: Online");
             var profileMatch = RaidProfilePattern.Match(message);
 
+            _isScavByProfile = profileMatch.Success && _pmcProfileId is not null ? profileMatch.Groups["id"].Value != _pmcProfileId : null;
             _mapLoadedFiredForPendingMap = true;
             if (!_isReplaying)
             {
@@ -438,7 +484,7 @@ public sealed class GameLogWatcher : IDisposable
                     MapNameId = locationMatch.Success ? locationMatch.Groups["map"].Value : _pendingMapNameId,
                     IsOnline = isOnline,
                     RaidId = raidIdMatch.Success ? raidIdMatch.Groups["raidId"].Value : null,
-                    IsKnownScav = profileMatch.Success && _pmcProfileId is not null && profileMatch.Groups["id"].Value != _pmcProfileId,
+                    IsKnownScav = _isScavByProfile == true,
                 });
             }
             return;
@@ -480,13 +526,21 @@ public sealed class GameLogWatcher : IDisposable
                 _mapLoadedFiredForPendingMap = true;
             }
 
-            var isScav = !_hasCountdown;
+            var isScav = _isScavByProfile ?? !_hasCountdown;
             _hasCountdown = false;
+            _isScavByProfile = null;
+            _isMapLoading = false;
             _isRaidActive = true;
             if (!_isReplaying)
             {
                 RaidStarted?.Invoke(this, new RaidStartedEventArgs { IsScav = isScav });
             }
+            return;
+        }
+
+        if (message.Contains("application|Network game matching cancelled") || message.Contains("application|Network game matching aborted"))
+        {
+            CancelMapLoading();
             return;
         }
 
@@ -496,6 +550,18 @@ public sealed class GameLogWatcher : IDisposable
         if (message.Contains("application|BEClient exit successfully"))
         {
             EndRaid();
+        }
+    }
+
+    private void CancelMapLoading()
+    {
+        if (_isMapLoading)
+        {
+            _isMapLoading = false;
+            if (!_isReplaying)
+            {
+                MapLoadingCancelled?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 

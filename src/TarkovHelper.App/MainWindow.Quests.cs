@@ -153,6 +153,8 @@ public partial class MainWindow
         }.Where(s => !string.IsNullOrEmpty(s)));
         QuestWikiButton.Visibility = task.WikiLink is not null ? Visibility.Visible : Visibility.Collapsed;
         QuestMapButton.Visibility = !task.IsComplete && FindMapFor(task) is not null ? Visibility.Visible : Visibility.Collapsed;
+        QuestActiveButton.Content = task.IsActive ? "Not accepted after all" : "I've accepted this";
+        QuestActiveButton.Visibility = task.Id is not null && !task.IsComplete ? Visibility.Visible : Visibility.Collapsed;
         QuestDoneButton.Content = task.IsComplete ? "Not finished after all" : "Mark as finished";
         QuestDoneButton.Visibility = task.Id is not null ? Visibility.Visible : Visibility.Collapsed;
 
@@ -214,6 +216,30 @@ public partial class MainWindow
     }
 
     private void OnQuestWikiClick(object sender, RoutedEventArgs e) => OpenWebPage(SelectedQuest?.WikiLink);
+
+    private void OnQuestActiveClick(object sender, RoutedEventArgs e)
+    {
+        if (SelectedQuest is not { Id: not null } task)
+        {
+            return;
+        }
+
+        SetQuestActive(task, !task.IsActive);
+        OnProgressChanged();
+    }
+
+    private void SetQuestActive(QuestTask task, bool isActive)
+    {
+        _repository.SetTaskActive(task.Id!, isActive, _allTasksMode);
+        task.IsActive = isActive;
+        if (isActive)
+        {
+            // The repository does the same with the saved copy.
+            task.IsComplete = false;
+            task.Objectives.ForEach(o => o.IsComplete = false);
+        }
+        ShowQuestStatus();
+    }
 
     private void OnQuestDoneClick(object sender, RoutedEventArgs e)
     {

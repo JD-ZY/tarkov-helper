@@ -48,27 +48,10 @@ public sealed class LogFileTailer : IDisposable
                     {
                         stream.Seek(_position, SeekOrigin.Begin);
 
-                        // Real bug this fixes: a multi-byte UTF-8 character
-                        // (EFT's logs can contain non-ASCII text, e.g.
-                        // Cyrillic item/location names) can land split
-                        // across two separate ReadAsync calls when new log
-                        // content happens to straddle a MaxBufferLength
-                        // chunk boundary. Decoding each raw byte chunk
-                        // independently with Encoding.UTF8.GetString (the
-                        // original approach) corrupts/mangles whatever
-                        // character was split, and depending on exactly
-                        // where the split falls, that corruption can land
-                        // inside a line this watcher's regexes need to
-                        // match (e.g. the "TRACE-NetworkGameCreate" line
-                        // MapLoaded fires from) - explaining reports of the
-                        // map intermittently failing to follow a raid
-                        // change with no visible error, since a single
-                        // mis-decoded poll cycle silently drops that
-                        // raid's MapLoaded event entirely. Fixed by
-                        // accumulating raw bytes across ALL reads first,
-                        // then decoding once at the end - a chunk boundary
-                        // can no longer split a multi-byte character
-                        // mid-decode.
+                        // Only whole lines are passed on. The game may be
+                        // halfway through writing one, and neither half
+                        // would be recognised. Splitting a character that
+                        // takes several bytes would garble it as well.
                         using var byteBuffer = new MemoryStream();
                         int bytesRead;
                         while ((bytesRead = await stream.ReadAsync(buffer, ct)) > 0)
@@ -76,8 +59,10 @@ public sealed class LogFileTailer : IDisposable
                             byteBuffer.Write(buffer, 0, bytesRead);
                         }
 
-                        _position = stream.Position;
-                        var text = Encoding.UTF8.GetString(byteBuffer.ToArray());
+                        var bytes = byteBuffer.ToArray();
+                        var length = Array.LastIndexOf(bytes, (byte)'\n') + 1;
+                        _position += length;
+                        var text = Encoding.UTF8.GetString(bytes, 0, length);
                         if (text.Length > 0)
                         {
                             NewLogData?.Invoke(this, text);

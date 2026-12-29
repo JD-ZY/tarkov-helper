@@ -130,10 +130,11 @@ public class QuestRepository
         {
             if (task.Id is not null)
             {
-                task.IsComplete = completedIds.Contains(task.Id);
-                task.IsActive = activeIds.Contains(task.Id);
+                var id = QuestIds.Known(task.Id);
+                task.IsComplete = completedIds.Contains(id);
+                task.IsActive = activeIds.Contains(id);
 
-                var doneSteps = steps.GetValueOrDefault(task.Id);
+                var doneSteps = steps.GetValueOrDefault(id);
                 foreach (var objective in task.Objectives)
                 {
                     objective.IsComplete = objective.Id is not null && doneSteps?.Contains(objective.Id) == true;
@@ -145,6 +146,7 @@ public class QuestRepository
     public void SetObjectivesComplete(
         string taskId, IEnumerable<(string ObjectiveId, bool IsComplete)> objectives, GameMode mode)
     {
+        taskId = QuestIds.Known(taskId);
         var steps = LoadSteps(mode);
         var doneSteps = steps.GetValueOrDefault(taskId) ?? new HashSet<string>();
         foreach (var (objectiveId, isComplete) in objectives)
@@ -201,7 +203,7 @@ public class QuestRepository
     public int CountActiveIdsMissingFrom(IEnumerable<QuestTask> tasks, GameMode mode)
     {
         var activeIds = LoadIdSet(ActiveFilePath(mode));
-        var knownIds = tasks.Select(t => t.Id).Where(id => id is not null).ToHashSet();
+        var knownIds = tasks.Select(t => t.Id).OfType<string>().Select(QuestIds.Known).ToHashSet();
         return activeIds.Count(id => !knownIds.Contains(id));
     }
 
@@ -215,7 +217,7 @@ public class QuestRepository
         try
         {
             var json = File.ReadAllText(filePath);
-            return JsonSerializer.Deserialize<HashSet<string>>(json) ?? new HashSet<string>();
+            return (JsonSerializer.Deserialize<HashSet<string>>(json) ?? new HashSet<string>()).Select(QuestIds.Known).ToHashSet();
         }
         catch (JsonException)
         {
@@ -225,6 +227,7 @@ public class QuestRepository
 
     public void SetTaskComplete(string taskId, bool isComplete, GameMode mode)
     {
+        taskId = QuestIds.Known(taskId);
         var progressFilePath = ProgressFilePath(mode);
         var completedIds = LoadIdSet(progressFilePath);
         if (isComplete)
@@ -247,6 +250,7 @@ public class QuestRepository
 
     public void SetTaskActive(string taskId, bool isActive, GameMode mode)
     {
+        taskId = QuestIds.Known(taskId);
         var activeFilePath = ActiveFilePath(mode);
         var activeIds = LoadIdSet(activeFilePath);
         if (isActive)
@@ -384,8 +388,9 @@ public class QuestRepository
 
         var finishedInHistory = new HashSet<string>();
 
-        foreach (var (taskId, status) in transitions)
+        foreach (var (loggedId, status) in transitions)
         {
+            var taskId = QuestIds.Known(loggedId);
             switch (status)
             {
                 case QuestTaskStatus.Started:

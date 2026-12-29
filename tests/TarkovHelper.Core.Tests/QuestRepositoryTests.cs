@@ -128,6 +128,28 @@ public class QuestRepositoryTests : IDisposable
         Assert.True(tasks.Single(t => t.Id == "t1").IsComplete);
     }
 
+    // Burning Rubber, which Tarkov gave a new ID.
+    [Theory]
+    [InlineData("657315e270bb0b8dba00cc48")]
+    [InlineData("6b2bad7af652d77d0f1ee8e0")]
+    public async Task QuestWithANewId_IsFoundWhicheverIdTarkovDevHas(string idInData)
+    {
+        const string logged = "6b2bad7af652d77d0f1ee8e0";
+        Directory.CreateDirectory(_tempDir);
+        File.WriteAllText(Path.Combine(_tempDir, "active-quests-season.json"), $"[\"{logged}\"]");
+        var repo = new QuestRepository(new JsonTarkovDevClient(new HttpClient(new FakeHandler(r => RespondWithTask(r, idInData)))), _tempDir);
+
+        // Saved by a version that didn't know the two were the same.
+        var tasks = await repo.LoadTasksAsync(GameMode.PvpSeason);
+        Assert.True(tasks.Single().IsActive);
+        Assert.Equal(0, repo.CountActiveIdsMissingFrom(tasks, GameMode.PvpSeason));
+
+        repo.ApplyStatusHistory(new[] { (logged, QuestTaskStatus.Started), (logged, QuestTaskStatus.Finished) }, GameMode.PvpSeason);
+        var finished = (await repo.LoadTasksAsync(GameMode.PvpSeason)).Single();
+        Assert.True(finished.IsComplete);
+        Assert.False(finished.IsActive);
+    }
+
     [Fact]
     public async Task UnsettingCompletion_Persists()
     {

@@ -183,6 +183,8 @@
                                         <WrapPanel>
                                             <Button x:Name="QuestMapButton" Content="Show on map" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" Click="OnQuestMapClick" />
                                             <Button x:Name="QuestWikiButton" Content="Wiki guide" Margin="0,0,8,8" Click="OnQuestWikiClick" />
+                                            <Button x:Name="QuestActiveButton" Content="I've accepted this" Margin="0,0,8,8" Click="OnQuestActiveClick"
+                                                    ToolTip="Quests you accept are picked up from Tarkov by themselves. Use this if one is missing or shouldn't be here." />
                                             <Button x:Name="QuestDoneButton" Content="Mark as finished" Margin="0,0,0,8" Click="OnQuestDoneClick"
                                                     ToolTip="Finished quests are picked up from Tarkov by themselves. Use this for ones from before you had this app." />
                                         </WrapPanel>

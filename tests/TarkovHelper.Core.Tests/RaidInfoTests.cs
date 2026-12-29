@@ -68,6 +68,46 @@ public class RaidInfoTests
         Assert.Equal(new[] { false, true, true }, raids);
     }
 
+    private const string Selected = Prefix + "PrepareSelectedProfileLocally ProfileId:0123456789abcdef01234567 AccountId:1\n";
+
+    private static string Found(string profileId) =>
+        Prefix + $"TRACE-NetworkGameCreate profileStatus: 'Profileid: {profileId}, Status: Busy, RaidMode: Online, Location: bigmap, shortId: A1B2C3'\n";
+
+    [Fact]
+    public void RaidStarted_ProfileDecidesWhenKnown()
+    {
+        using var watcher = new GameLogWatcher();
+        var raids = new List<bool>();
+        watcher.RaidStarted += (_, e) => raids.Add(e.IsScav);
+
+        // Rejoining a raid as a PMC has no countdown.
+        watcher.ProcessChunk(Selected + Scene + Found("0123456789abcdef01234567") + Started, isApplicationLog: true);
+        watcher.ProcessChunk(Scene + Found("0123456789abcdef01234568") + Started, isApplicationLog: true);
+
+        // PvE: nothing about the profile, and the last raid's doesn't count.
+        watcher.ProcessChunk(Scene + Countdown + Started, isApplicationLog: true);
+
+        Assert.Equal(new[] { false, true, false }, raids);
+    }
+
+    [Theory]
+    [InlineData("Network game matching cancelled.")]
+    [InlineData("Network game matching aborted. ErrorCode: 0")]
+    [InlineData("Session mode: Pve")]
+    public void MapLoading_CanBeCalledOff(string line)
+    {
+        using var watcher = new GameLogWatcher();
+        var cancelled = 0;
+        watcher.MapLoadingCancelled += (_, _) => cancelled++;
+
+        watcher.ProcessChunk(Prefix + line + "\n", isApplicationLog: true);
+        watcher.ProcessChunk(Scene + Countdown + Started + Prefix + line + "\n", isApplicationLog: true);
+        Assert.Equal(0, cancelled);
+
+        watcher.ProcessChunk(Scene + Prefix + line + "\n", isApplicationLog: true);
+        Assert.Equal(1, cancelled);
+    }
+
     // Trimmed from json.tarkov.dev's real /maps response.
     private const string MapsJson = """
         { "data": { "maps": { "1": { "normalizedName": "reserve", "raidDuration": 40,

@@ -68,8 +68,9 @@ folder, for trying things without touching the player's own progress.
 
 These are genuinely separate in-game characters with independent progress -
 not a filter on one dataset. `GameMode` has all three (`Regular`, `Pve`,
-`PvpSeason`). tarkov.dev only has two data sets, so both PvP modes share
-quest *data* (`tasks-cache.json`) but never *progress*.
+`PvpSeason`). Both PvP modes share quest *data* (`tasks-cache.json`) but never
+*progress*. tarkov.dev used to have no season data; `json.tarkov.dev/pvp-season/`
+exists now (seen December 2026) but isn't used yet.
 
 - `GameLogWatcher` parses EFT's own `application.log` "Session mode: ..."
   line to detect which mode is currently live, and fires `GameModeChanged`.
@@ -155,8 +156,9 @@ game's code or memory.
   PvP Season has no data of its own; the UI says so.
 - Some bosses only come when triggered (`spawnTrigger`, or a `spawnTime` past
   the end of the raid). Don't show those as ordinary chances.
-- `GameStarting` (the countdown) is only logged for PMCs, which is how Scav
-  raids are recognised.
+- A Scav raid has a different profile ID from the PMC's. PvE doesn't log it, so
+  there it's the missing countdown (`GameStarting`) that says so. A PMC who
+  rejoins a raid has no countdown either, so the ID goes first.
 - A raid timer was built and taken out again because the player didn't want it
   (December 2026).
 - Distances come from the last screenshot, and only for the map being played.
@@ -211,6 +213,14 @@ where other PMCs are bots.
 EFT creates a new log folder every launch. `GameLogWatcher.Start` tails the
 newest one and rechecks every 5 seconds, so this app can be opened before EFT
 and survives EFT restarts.
+
+The app reads the logs while the game is writing them. `LogFileTailer` passes on
+whole lines only, and `GameLogWatcher` waits for the rest of a notification:
+without that, accepted quests were missing until the next launch.
+
+Tarkov sometimes gives a quest a new ID that tarkov.dev doesn't have yet
+(Burning Rubber, December 2026). Then it's only counted as "not in tarkov.dev's
+data". `QuestIds` says which old quest it is.
 
 The end of a raid is `BEClient exit successfully` in application.log. The
 `UserMatchOver` notification is hardly ever logged any more.
