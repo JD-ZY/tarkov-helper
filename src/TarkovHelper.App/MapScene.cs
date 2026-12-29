@@ -106,6 +106,7 @@ public sealed class MapScene
     public List<SKPoint> Trail { get; set; } = new();
     public PlayerPosition? Player { get; set; }
     public MapPoint? Pin { get; set; }
+    public bool HasRings { get; set; }
 
     public void SetPicture(MapCalibration? calibration, MapPicture? picture, MapLayer? floor)
     {
@@ -160,6 +161,7 @@ public sealed class MapScene
 
         DrawAreas(canvas, view, picture);
         DrawTrail(canvas, view);
+        DrawRings(canvas, view);
         DrawBossAreas(canvas, view, picture);
 
         // Loot comes in hundreds, so it's worth skipping what isn't on screen.
@@ -259,6 +261,28 @@ public sealed class MapScene
         {
             canvas.DrawLine(view.ToScreen(Trail[i - 1]), view.ToScreen(Trail[i]), line);
             canvas.DrawCircle(view.ToScreen(Trail[i - 1]), 2.5f, dot);
+        }
+    }
+
+    // How far 50, 100 and 200 metres from the player reach.
+    private void DrawRings(SKCanvas canvas, MapViewport view)
+    {
+        if (!HasRings || Player is not { } player)
+        {
+            return;
+        }
+
+        var center = view.ToScreen(ToMap(player.X, player.Z));
+        using var line = new SKPaint { Color = SKColors.White.WithAlpha(120), IsAntialias = true, IsStroke = true, StrokeWidth = 1.2f };
+        using var font = new SKFont(TextFace, 11);
+        foreach (var metres in new[] { 50, 100, 200 })
+        {
+            var radius = metres * UnitsPerMetre * view.Scale;
+            canvas.DrawCircle(center, radius, line);
+            if (radius > 25)
+            {
+                DrawText(canvas, $"{metres} m", center.X, center.Y - radius - 4, SKTextAlign.Center, font, SKColors.White.WithAlpha(210));
+            }
         }
     }
 

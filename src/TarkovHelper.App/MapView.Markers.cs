@@ -48,6 +48,7 @@ public partial class MapView
         AddLayer("Other loot", MapScene.PlainColor, null, d.ShowOtherLoot, v => d.ShowOtherLoot = v);
         AddLayer("Place names", MapScene.PlainColor, null, d.ShowPlaceNames, v => d.ShowPlaceNames = v);
         AddLayer("Where I've been", MapScene.PlayerColor, "Joins up the places you took a screenshot this raid", d.ShowTrail, v => d.ShowTrail = v);
+        AddLayer("Distance rings around me", SKColors.White, "50, 100 and 200 metres from where you took your last screenshot", d.ShowRings, v => d.ShowRings = v);
         AddLayer("Keep the map on me", MapScene.PlayerColor, "Moves the map when you take a screenshot while zoomed in", d.FollowPlayer, v => d.FollowPlayer = v);
     }
 
@@ -90,6 +91,7 @@ public partial class MapView
     {
         var position = PositionOnShownMap;
         Scene.Player = position;
+        Scene.HasRings = _display.ShowRings;
         Scene.Trail = _display.ShowTrail && position is not null && Scene.Picture is not null
             ? _trail.Select(p => Scene.ToMap(p.X, p.Z)).ToList()
             : new();

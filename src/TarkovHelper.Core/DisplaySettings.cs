@@ -73,6 +73,7 @@ public class DisplaySettings
     public bool ShowSwitches { get; set; } = true;
     public bool ShowGuns { get; set; }
     public bool ShowTrail { get; set; } = true;
+    public bool ShowRings { get; set; }
     public bool ShowPlaceNames { get; set; } = true;
     public bool ShowBestLoot { get; set; }
     public bool ShowOtherLoot { get; set; }

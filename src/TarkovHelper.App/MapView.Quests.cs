@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using TarkovHelper.Core;
+using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
 using TarkovHelper.Core.Position;
 
@@ -75,7 +76,7 @@ public partial class MapView
     }
 
     // For the small map on top of the game.
-    public (string Quest, string Distance)? NearestQuestStep
+    public (string Quest, string Distance, string Step)? NearestQuestStep
     {
         get
         {
@@ -86,12 +87,21 @@ public partial class MapView
 
             var nearest = ObjectiveMarkerFactory.BuildForMap(_quests, map)
                 .MinBy(m => DistanceTo(m.Place, position));
-            return nearest is null ? null : (nearest.QuestName, DescribeFrom(position, nearest.Place));
+            if (nearest is null)
+            {
+                return null;
+            }
+
+            var step = nearest.ObjectiveDescription.Replace($" on {MapNames.Display(map)}", string.Empty);
+            return (nearest.QuestName, DescribeFrom(position, nearest.Place),
+                string.Join("\n", nearest.Keys.Select(k => $"Needs {RaidPlanner.ChoiceName(k)}").Prepend(step)));
         }
     }
 
+    // Being somewhere in an area that covers half the map doesn't make that
+    // step the nearest one.
     private static float DistanceTo(ObjectivePlace place, PlayerPosition player) =>
-        place.Contains(player) ? 0 : PmcSpawns.Distance(place.NearestTo(player), ToPoint(player));
+        place.Spots.Exists(s => s.Width() < 150 && s.Contains(player)) ? 0 : PmcSpawns.Distance(place.NearestTo(player), ToPoint(player));
 
     private void AddQuestText(string text) =>
         QuestPanel.Children.Add(new TextBlock

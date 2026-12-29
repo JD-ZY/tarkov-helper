@@ -50,6 +50,9 @@ public class ObjectiveZone : MapPoint
     public bool Contains(PlayerPosition player) =>
         player.Y >= Bottom && player.Y <= Top + PlayerHeight && MapPoint.IsInside(Outline, player.X, player.Z);
 
+    public float Width() =>
+        Outline.Count == 0 ? 0 : Math.Max(Outline.Max(p => p.X) - Outline.Min(p => p.X), Outline.Max(p => p.Z) - Outline.Min(p => p.Z));
+
     private const float PlayerHeight = 1.5f;
 }
 
