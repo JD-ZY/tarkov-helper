@@ -547,6 +547,7 @@
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
                                                 <TextBlock Text="{Binding NextOther}" Style="{StaticResource OptionalText}" Foreground="{StaticResource DimBrush}" Margin="0,6,0,0" />
+                                                <TextBlock Text="{Binding NextGives}" Style="{StaticResource OptionalText}" Foreground="{StaticResource GoodBrush}" Margin="0,6,0,0" />
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>

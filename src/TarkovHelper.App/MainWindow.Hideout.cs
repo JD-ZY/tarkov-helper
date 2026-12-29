@@ -46,7 +46,7 @@ public partial class MainWindow
 
         HideoutStatusText.Text = $"Your {ModeName(_allStationsMode)} hideout: {_allStations.Sum(s => s.CurrentLevel)} of {_allStations.Sum(s => s.Levels.Count)} levels built. " +
             "Set each station's level with + and -. Tarkov doesn't record them where this app can read them.";
-        HideoutList.ItemsSource = _allStations.OrderBy(s => s.Name).Select(s => new HideoutStationRow(s)).ToList();
+        HideoutList.ItemsSource = _allStations.OrderBy(s => s.Name).Select(s => new HideoutStationRow(s, _trades)).ToList();
     }
 
     private void OnHideoutUpClick(object sender, RoutedEventArgs e) => ChangeHideoutLevel(sender, 1);

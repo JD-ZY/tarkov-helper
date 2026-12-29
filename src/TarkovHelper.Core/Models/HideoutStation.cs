@@ -26,6 +26,11 @@ public class HideoutLevel
     public List<HideoutItemRequirement> ItemRequirements { get; set; } = new();
     public List<HideoutStationRequirement> StationRequirements { get; set; } = new();
     public List<HideoutTraderRequirement> TraderRequirements { get; set; } = new();
+
+    // Ready to show, like what it's good for.
+    public List<string> SkillRequirements { get; set; } = new();
+    public List<string> Bonuses { get; set; } = new();
+    public int BuildSeconds { get; set; }
 }
 
 public class HideoutStation

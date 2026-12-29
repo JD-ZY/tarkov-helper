@@ -435,6 +435,14 @@ public partial class JsonTarkovDevClient
                             TraderName = traderNames.TryGetValue(r.Trader!, out var traderName) ? traderName : r.Trader!,
                             Level = r.Value,
                         }).ToList(),
+                    SkillRequirements = (l.SkillRequirements ?? new List<JsonSkillRequirementDto>())
+                        .Where(r => r.Skill is not null)
+                        .Select(r => $"{SkillName(r.Skill!)} skill level {r.Level}")
+                        .ToList(),
+                    BuildSeconds = l.ConstructionTime ?? 0,
+                    Bonuses = (l.Bonuses ?? new List<JsonBonusDto>())
+                        .Select(b => DescribeBonus(b, Translate, id => itemNames.GetValueOrDefault(id, id)))
+                        .OfType<string>().Distinct().ToList(),
                 }).ToList(),
             };
 
@@ -1838,6 +1846,16 @@ public partial class JsonTarkovDevClient
 
         [JsonPropertyName("traderRequirements")]
         public List<JsonHideoutTraderRequirementDto>? TraderRequirements { get; set; }
+
+        [JsonPropertyName("skillRequirements")]
+        public List<JsonSkillRequirementDto>? SkillRequirements { get; set; }
+
+        // Seconds.
+        [JsonPropertyName("constructionTime")]
+        public int? ConstructionTime { get; set; }
+
+        [JsonPropertyName("bonuses")]
+        public List<JsonBonusDto>? Bonuses { get; set; }
     }
 
     private class JsonHideoutItemRequirementDto

@@ -72,6 +72,27 @@ public class JsonTarkovDevClientHideoutTests
     }
 
     [Fact]
+    public void ParseHideoutStations_SaysWhatALevelNeedsAndGives()
+    {
+        var level = JsonTarkovDevClient.ParseHideoutStations(
+            JsonSerializer.Deserialize<JsonElement>("""
+                {"data":{"s":{"id":"s","name":"n","levels":[{"level":1,"constructionTime":3600,
+                  "skillRequirements":[{"skill":"HideoutManagement","level":5}],
+                  "bonuses":[{"type":"RagfairCommission","name":"fee","value":-0.3},{"type":"HealthRegeneration","name":"hp","value":0.06},
+                             {"type":"AdditionalSlots","name":"slots","value":2,"slotItems":["fuel"]},{"type":"SkillGroupLevelingBoost","name":"hp","value":0},
+                             {"type":"DebuffEndDelay","name":"hp","value":-0.5}]}]}}}
+                """),
+            new Dictionary<string, string> { ["fee"] = "Flea Market fee", ["hp"] = "Health" },
+            new Dictionary<string, string>(), new Dictionary<string, string> { ["fuel"] = "Metal fuel tank" })[0].Levels[0];
+
+        Assert.Equal(new[] { "Hideout Management skill level 5" }, level.SkillRequirements);
+        Assert.Equal(
+            new[] { "Flea Market fee: -30%", "Health comes back faster between raids", "2 more slots for Metal fuel tank", "Negative effects wear off 50% sooner" },
+            level.Bonuses);
+        Assert.Equal(3600, level.BuildSeconds);
+    }
+
+    [Fact]
     public void ParseHideoutStations_ResolvesTraderRequirementName()
     {
         var hideoutRoot = LoadFixture("hideout-sample.json");

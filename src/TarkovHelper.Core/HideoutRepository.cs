@@ -14,7 +14,7 @@ public class HideoutRepository
     // See QuestRepository.CacheSchemaVersion for why this exists: bump
     // whenever HideoutStation's shape changes in a way that adds fields
     // old cached JSON won't have.
-    private const int CacheSchemaVersion = 1;
+    private const int CacheSchemaVersion = 2;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _cacheFilePath;
