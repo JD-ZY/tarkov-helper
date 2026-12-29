@@ -237,13 +237,20 @@ public partial class MainWindow
                 .Select(i => (_itemNames[i], (Action)(() => ShowItem(i)))));
         }
 
-        AddSection(RaidPlanNeedsPanel, "Keys to bring", plan.Keys.Select(k => k.Label).DefaultIfEmpty("None"));
-        AddSection(RaidPlanNeedsPanel, "Items to bring", plan.ItemsToBring.Select(i => i.Label).DefaultIfEmpty("None"));
+        AddNeeds("Keys to bring", plan.Keys);
+        AddNeeds("Items to bring", plan.ItemsToBring);
 
-        AddSection(RaidPlanNeedsPanel, "Bosses", (_mapDetails.GetValueOrDefault(map)?.Bosses ?? new())
+        AddLinks(RaidPlanNeedsPanel, "Bosses", (_mapDetails.GetValueOrDefault(map)?.Bosses ?? new())
             .Where(b => !b.IsTriggered)
             .OrderByDescending(b => b.Chance)
-            .Select(b => $"{b.Name}: {Math.Round(b.Chance * 100)}%"));
+            .Select(b => (
+                $"{b.Name}: {Math.Round(b.Chance * 100)}%" +
+                    (RaidPlanner.QuestsAbout(b, _allTasks, map) is { Count: > 0 } quests ? $" ({string.Join(", ", quests)})" : string.Empty),
+                (Action)(() =>
+                {
+                    _map.ShowBosses(map);
+                    ShowMap();
+                }))));
         if (_goonReport is { } goons)
         {
             AddText(RaidPlanNeedsPanel, GoonReportRepository.Describe(goons, DateTime.UtcNow), goons.Map == map ? "WarnBrush" : "DimBrush");
@@ -262,15 +269,36 @@ public partial class MainWindow
 
     private void AddQuestPlan(RaidPlanQuest quest, string prefix)
     {
-        AddHeading(RaidPlanQuestsPanel, prefix + quest.Name);
-        AddText(RaidPlanQuestsPanel, quest.TraderName, "DimBrush");
-        foreach (var objective in quest.Objectives)
+        var heading = new System.Windows.Controls.Button
+        {
+            Content = prefix + quest.Name,
+            Style = (Style)FindResource("LinkButton"),
+            FontFamily = (System.Windows.Media.FontFamily)FindResource("HeadingFont"),
+            FontSize = 15,
+            Margin = new Thickness(0, 14, 0, 4),
+        };
+        heading.Click += (_, _) => ShowQuest(quest.Quest);
+        RaidPlanQuestsPanel.Children.Add(heading);
+        AddText(RaidPlanQuestsPanel, quest.Quest.Trader.Name, "DimBrush");
+        foreach (var step in quest.Steps)
         {
             // Two pieces, so a long one's next line starts under its first.
             var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
             row.Children.Add(new TextBlock { Text = "•", Width = 14 });
-            row.Children.Add(new TextBlock { Text = objective, TextWrapping = TextWrapping.Wrap });
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = RaidPlanner.DescribeObjective(step), TextWrapping = TextWrapping.Wrap });
+            step.Conditions.ForEach(c => AddText(text, c, "DimBrush"));
+            row.Children.Add(text);
             RaidPlanQuestsPanel.Children.Add(row);
         }
+    }
+
+    private void AddNeeds(string heading, List<RaidPlanNeed> needs)
+    {
+        if (needs.Count == 0)
+        {
+            AddSection(RaidPlanNeedsPanel, heading, new[] { "None" });
+        }
+        AddLinks(RaidPlanNeedsPanel, heading, needs.Select(n => (n.Label, (Action)(() => ShowItem(n.ItemId)))));
     }
 }

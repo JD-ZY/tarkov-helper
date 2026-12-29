@@ -2,11 +2,17 @@ using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.Core;
 
-public record RaidPlanQuest(string Name, string TraderName, List<string> Objectives);
+public record RaidPlanQuest(QuestTask Quest, List<TaskObjective> Steps)
+{
+    public string Name => Quest.Name;
+    public List<string> Objectives => Steps.Select(RaidPlanner.DescribeObjective).ToList();
+}
 
 // Something to bring, and the quests it's for.
 public record RaidPlanNeed(string Name, List<string> Quests)
 {
+    // The first one, if any of several will do.
+    public string? ItemId { get; init; }
     public string Label => $"{Name} ({string.Join(", ", Quests)})";
 }
 
@@ -33,6 +39,7 @@ public static class RaidPlanner
     public static RaidPlan Build(IEnumerable<QuestTask> tasks, string mapNormalizedName)
     {
         var plan = new RaidPlan();
+        var ids = new Dictionary<string, string?>();
         var keys = new Dictionary<string, List<string>>();
         var items = new Dictionary<string, (int Count, List<string> Quests)>();
 
@@ -55,15 +62,17 @@ public static class RaidPlanner
 
             if (here.Count > 0)
             {
-                plan.Quests.Add(new RaidPlanQuest(task.Name, task.Trader.Name, here.Select(DescribeObjective).ToList()));
+                plan.Quests.Add(new RaidPlanQuest(task, here));
             }
             if (anywhere.Any(o => !o.Optional))
             {
-                plan.AnyMapQuests.Add(new RaidPlanQuest(task.Name, task.Trader.Name, anywhere.Select(DescribeObjective).ToList()));
+                plan.AnyMapQuests.Add(new RaidPlanQuest(task, anywhere));
             }
 
-            foreach (var key in here.SelectMany(o => o.RequiredKeys).Where(k => k.Count > 0).Select(ChoiceName).Distinct())
+            foreach (var choice in here.SelectMany(o => o.RequiredKeys).Where(k => k.Count > 0).DistinctBy(ChoiceName))
             {
+                var key = ChoiceName(choice);
+                ids[key] = choice[0].Id;
                 if (!keys.TryGetValue(key, out var quests))
                 {
                     keys[key] = quests = new List<string>();
@@ -80,14 +89,15 @@ public static class RaidPlanner
                 }
 
                 var name = ChoiceName(needed);
+                ids[name] = needed[0].Id;
                 var (count, quests) = items.GetValueOrDefault(name, (0, new List<string>()));
                 quests.Add(task.Name);
                 items[name] = (count + (objective.Count ?? 1), quests);
             }
         }
 
-        plan.Keys.AddRange(keys.Select(k => new RaidPlanNeed(k.Key, k.Value)));
-        plan.ItemsToBring.AddRange(items.Select(i => new RaidPlanNeed($"{i.Value.Count}x {i.Key}", i.Value.Quests.Distinct().ToList())));
+        plan.Keys.AddRange(keys.Select(k => new RaidPlanNeed(k.Key, k.Value) { ItemId = ids[k.Key] }));
+        plan.ItemsToBring.AddRange(items.Select(i => new RaidPlanNeed($"{i.Value.Count}x {i.Key}", i.Value.Quests.Distinct().ToList()) { ItemId = ids[i.Key] }));
         return plan;
     }
 
