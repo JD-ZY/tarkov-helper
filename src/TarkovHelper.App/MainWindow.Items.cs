@@ -177,6 +177,10 @@ public partial class MainWindow
         }
 
         var verdict = KeepList.Describe(itemId, _keepList);
+        if (_stash.CountOf(itemId) is > 0 and var have)
+        {
+            verdict += $". You have {have}";
+        }
         return (verdict.Length > 0 ? verdict : "Money: spend or save it", verdict.Length > 0 && !verdict.StartsWith("OK to sell", StringComparison.Ordinal));
     }
 
@@ -197,6 +201,8 @@ public partial class MainWindow
         var (verdict, isKeep) = JudgeItem(item.Id);
         ItemVerdictText.Text = verdict;
         ItemVerdictPanel.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, isKeep ? "AccentBrush" : "GoodBrush");
+        ItemHavePanel.Visibility = _keepNotes.ContainsKey(item.Id) ? Visibility.Visible : Visibility.Collapsed;
+        ItemHaveText.Text = _stash.CountOf(item.Id).ToString();
         ItemValueText.Text = ItemValue.Describe(item, _character.Level, HasFleaFeeDiscount);
 
         ItemDetailsBody.Children.Clear();

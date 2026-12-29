@@ -19,6 +19,7 @@ public partial class MainWindow
     private void ShowCharacter()
     {
         _character = _characterRepository.Load(_currentGameMode);
+        _stash = _stashRepository.Load(_currentGameMode);
         ModeText.Text = ModeName(_currentGameMode);
         CharacterTitle.Text = $"My {ModeName(_currentGameMode)} character";
 
@@ -45,6 +46,7 @@ public partial class MainWindow
     // Keep list
 
     private List<KeepListEntry> _keepList = new();
+    private Stash _stash = new();
 
     // Item ID -> what to say about it in a list.
     private Dictionary<string, string> _keepNotes = new();
@@ -56,19 +58,32 @@ public partial class MainWindow
             ? new()
             : KeepList.Build(_allTasks, _allStations, _character, onlySoon: false);
 
+        // While switching mode, one of these can still be the other character's.
+        if (_keepList.Count > 0 && _allTasksMode == _currentGameMode && _allStationsMode == _currentGameMode && _stash.TakeWhatWasHandedIn(_keepList))
+        {
+            _stashRepository.Save(_stash, _currentGameMode);
+        }
+
         _keepNotes = new();
         foreach (var entry in _keepList.OrderByDescending(e => e.Items.Count))
         {
             // The entry for just the one item comes last, so it wins.
             foreach (var item in entry.Items.Where(i => i.Id is not null))
             {
-                _keepNotes[item.Id!] = entry.Items.Count == 1 ? $"Keep {entry.Count}" : "Worth keeping";
+                _keepNotes[item.Id!] = entry.Items.Count == 1
+                    ? $"Keep {entry.Count}" + (_stash.CountOf(item.Id) is > 0 and var have ? $", have {have}" : string.Empty)
+                    : "Worth keeping";
             }
         }
 
         var wanted = new Dictionary<string, string>();
         foreach (var entry in _keepList.Count == 0 ? new() : KeepList.Build(_allTasks, _allStations, _character, onlySoon: true))
         {
+            if (_stash.CountFor(entry) >= entry.Count)
+            {
+                continue;
+            }
+
             // Here the entry for just the one item comes first.
             foreach (var item in entry.Items.Where(i => i.Id is not null))
             {
@@ -93,10 +108,17 @@ public partial class MainWindow
         var query = KeepListSearchBox.Text.Trim();
         var rows = shown
             .Where(e => query.Length == 0 || e.Items.Any(i => i.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
-            .Select(e => new KeepListRow(e))
+            .Select(e => new KeepListRow(e, _stash))
+            .Where(r => KeepListMissingCheckBox.IsChecked != true || !r.HasEnough)
             .ToList();
 
+        // Keeps the order the player clicked a column into.
+        var sorting = KeepListGrid.Items.SortDescriptions.ToList();
         KeepListGrid.ItemsSource = rows;
+        foreach (var sort in sorting)
+        {
+            KeepListGrid.Items.SortDescriptions.Add(sort);
+        }
         KeepListStatusText.Text = $"{rows.Count} {(rows.Count == 1 ? "item" : "items")}";
     }
 
@@ -109,6 +131,31 @@ public partial class MainWindow
     }
 
     private void OnKeepListDoubleClick(object sender, MouseButtonEventArgs e) => ShowItem(RowAt<KeepListRow>(e.OriginalSource)?.ItemId);
+
+    private void OnHaveMoreClick(object sender, RoutedEventArgs e) => ChangeHave((sender as FrameworkElement)?.DataContext, 1);
+
+    private void OnHaveFewerClick(object sender, RoutedEventArgs e) => ChangeHave((sender as FrameworkElement)?.DataContext, -1);
+
+    // From a row of the keep list, or for the item being looked at.
+    private void ChangeHave(object? row, int change)
+    {
+        if ((row as KeepListRow)?.ItemId is not { } itemId)
+        {
+            if ((ItemList.SelectedItem as ItemRow)?.Id is not { } selected)
+            {
+                return;
+            }
+
+            itemId = selected;
+        }
+
+        // Some quests want thousands of rounds.
+        change *= Keyboard.Modifiers switch { ModifierKeys.Shift => 10, ModifierKeys.Control => 100, _ => 1 };
+        _stash.Set(itemId, _stash.CountOf(itemId) + change, _keepList);
+        _stashRepository.Save(_stash, _currentGameMode);
+        RebuildKeepList();
+        RefreshPage();
+    }
 
     // Raid plan
 

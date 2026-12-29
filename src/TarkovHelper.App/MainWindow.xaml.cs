@@ -30,6 +30,7 @@ public partial class MainWindow : AppWindow
     private readonly TradeRepository _tradeRepository;
     private readonly ItemPictureRepository _itemPictures;
     private readonly PlayerCharacterRepository _characterRepository;
+    private readonly StashRepository _stashRepository;
     private readonly GameLogWatcher _logWatcher = new();
     private readonly AppSettings _settings;
 
@@ -77,6 +78,7 @@ public partial class MainWindow : AppWindow
         _traderRepository = new TraderRepository(client, appDataFolder);
         _tradeRepository = new TradeRepository(client, appDataFolder);
         _characterRepository = new PlayerCharacterRepository(appDataFolder);
+        _stashRepository = new StashRepository(appDataFolder);
         _itemPictures = new ItemPictureRepository(appDataFolder, Path.Combine(IconsPath, "images"));
         ItemIcons.DownloadedFolder = _itemPictures.Folder;
         WebPicture.Pictures = new PictureRepository(appDataFolder);
@@ -416,6 +418,7 @@ public partial class MainWindow : AppWindow
         {
             _hideoutRepository.StartNewCharacter(created.Mode, created.Time);
             _characterRepository.StartNewCharacter(created.Mode, created.Time);
+            _stashRepository.StartNewCharacter(created.Mode, created.Time);
         }
 
         // Start on the character the player used last rather than always
@@ -432,6 +435,7 @@ public partial class MainWindow : AppWindow
             var isNew = _repository.StartNewCharacter(e.Mode, e.Time);
             isNew |= _hideoutRepository.StartNewCharacter(e.Mode, e.Time);
             isNew |= _characterRepository.StartNewCharacter(e.Mode, e.Time);
+            isNew |= _stashRepository.StartNewCharacter(e.Mode, e.Time);
             if (isNew && e.Mode == _currentGameMode)
             {
                 await ReloadForCurrentCharacterAsync();
@@ -567,7 +571,7 @@ public partial class MainWindow : AppWindow
     private static T? RowAt<T>(object source) where T : class
     {
         var element = source as DependencyObject;
-        while (element is not null and not DataGridRow and not DataGridColumnHeader)
+        while (element is not null and not DataGridRow and not System.Windows.Controls.Primitives.ButtonBase)
         {
             element = element is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
         }

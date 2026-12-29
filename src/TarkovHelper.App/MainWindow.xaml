@@ -320,6 +320,12 @@
                                             <StackPanel>
                                                 <TextBlock x:Name="ItemVerdictText" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
                                                 <TextBlock x:Name="ItemValueText" Style="{StaticResource OptionalText}" Margin="0,4,0,0" />
+                                                <StackPanel x:Name="ItemHavePanel" Orientation="Horizontal" Margin="0,8,0,0">
+                                                    <TextBlock Text="I have" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                    <Button Content="&#xE738;" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="10" Click="OnHaveFewerClick" ToolTip="One fewer. 10 with Shift, 100 with Ctrl." />
+                                                    <TextBlock x:Name="ItemHaveText" Width="34" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                                    <Button Content="&#xE710;" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="10" Click="OnHaveMoreClick" ToolTip="One more. 10 with Shift, 100 with Ctrl." />
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                         <StackPanel x:Name="ItemDetailsBody" />
@@ -335,11 +341,12 @@
                     <DockPanel Margin="24,18,24,16">
                         <TextBlock DockPanel.Dock="Top" Text="Keep list" Style="{StaticResource PageTitle}" />
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageHint}"
-                                   Text="Don't sell these: quests and hideout upgrades you haven't done need them. Set your levels on the Hideout page to keep this right. A quest step counts in full until it's done, even if you've handed some of its items in." />
+                                   Text="Don't sell these: quests and hideout upgrades you haven't done need them. Set your levels on the Hideout page to keep this right. Count what you have with + and -, and it goes down by itself when you finish what it was for." />
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                             <TextBox x:Name="KeepListSearchBox" Width="240" Height="33" Tag="Search items" TextChanged="OnKeepListFilterChanged" />
                             <CheckBox x:Name="KeepListSoonCheckBox" Content="Only what I can use soon" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnKeepListFilterChanged"
                                       ToolTip="Active quests, quests you can start now, and the next level of each hideout station" />
+                            <CheckBox x:Name="KeepListMissingCheckBox" Content="Only what I don't have yet" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnKeepListFilterChanged" />
                             <TextBlock x:Name="KeepListStatusText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
                         </WrapPanel>
                         <DataGrid x:Name="KeepListGrid" MouseDoubleClick="OnKeepListDoubleClick" ToolTipService.InitialShowDelay="900" ToolTip="Double-click for prices and where to get it">
@@ -356,8 +363,45 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="260" MinWidth="180" ElementStyle="{StaticResource Wrap}" />
-                                <DataGridTextColumn Header="Keep" Binding="{Binding Count}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="230" MinWidth="170" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Keep" Binding="{Binding Count}" Width="Auto" MinWidth="60" />
+                                <DataGridTemplateColumn Header="Have" Width="112" MinWidth="112" SortMemberPath="Missing">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <StackPanel.Resources>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                                        <Setter Property="Width" Value="26" />
+                                                        <Setter Property="Height" Value="26" />
+                                                        <Setter Property="FontSize" Value="10" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding CanCount}" Value="False">
+                                                                <Setter Property="Visibility" Value="Hidden" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Resources>
+                                                <Button Content="&#xE738;" Click="OnHaveFewerClick" ToolTip="One fewer. 10 with Shift, 100 with Ctrl." />
+                                                <TextBlock Text="{Binding Have}" Width="34" TextAlignment="Center" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasEnough}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Have}" Value="0">
+                                                                    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <Button Content="&#xE710;" Click="OnHaveMoreClick" ToolTip="One more. 10 with Shift, 100 with Ctrl." />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Found in raid" Binding="{Binding FoundInRaid}" Width="Auto" MinWidth="70" />
                                 <DataGridTextColumn Header="For quests" Binding="{Binding Quests}" Width="*" MinWidth="150" ElementStyle="{StaticResource Wrap}" />
                                 <DataGridTextColumn Header="For hideout" Binding="{Binding Hideout}" Width="*" MinWidth="130" ElementStyle="{StaticResource Wrap}" />
