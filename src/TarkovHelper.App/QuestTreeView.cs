@@ -77,6 +77,11 @@ public sealed class QuestTreeView : Grid
         Select(selected);
     }
 
+    // The canvas itself isn't made bigger with the rest of the window, which
+    // would only stretch the picture. Everything on it is drawn bigger instead.
+    public void SetTextScale(double scale) =>
+        _canvas.LayoutTransform = scale == 1 ? null : new System.Windows.Media.ScaleTransform(1 / scale, 1 / scale);
+
     private void Select(QuestTask? quest)
     {
         _selected = quest;
@@ -138,7 +143,7 @@ public sealed class QuestTreeView : Grid
             PlaceView();
         }
 
-        canvas.Scale((float)(e.Info.Width / _canvas.ActualWidth));
+        canvas.Scale((float)(e.Info.Width / ActualWidth));
         canvas.Translate(_offset);
         canvas.Scale(_scale);
         var visible = SKRect.Create(-_offset.X / _scale, -_offset.Y / _scale, (float)ActualWidth / _scale, (float)ActualHeight / _scale);

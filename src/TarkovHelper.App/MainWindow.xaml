@@ -365,7 +365,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="230" MinWidth="170" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="1.1*" MinWidth="140" MaxWidth="260" ElementStyle="{StaticResource Wrap}" />
                                 <DataGridTextColumn Header="Keep" Binding="{Binding Count}" Width="Auto" MinWidth="60" />
                                 <DataGridTemplateColumn Header="Have" Width="112" MinWidth="112" SortMemberPath="Missing">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -405,8 +405,8 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Found in raid" Binding="{Binding FoundInRaid}" Width="Auto" MinWidth="70" />
-                                <DataGridTextColumn Header="Needed for" Binding="{Binding NeededFor}" Width="*" MinWidth="150" ElementStyle="{StaticResource Wrap}" />
-                                <DataGridTextColumn Header="How to get it" Binding="{Binding HowToGet}" Width="1.1*" MinWidth="170" CanUserSort="False" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Needed for" Binding="{Binding NeededFor}" Width="*" MinWidth="120" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="How to get it" Binding="{Binding HowToGet}" Width="1.1*" MinWidth="130" CanUserSort="False" ElementStyle="{StaticResource Wrap}" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>
@@ -677,7 +677,7 @@
                             <WrapPanel x:Name="BuildNumbers" />
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Top" x:Name="BuildExtras" Margin="0,0,0,10" Visibility="Collapsed">
-                            <CheckBox x:Name="BuildOverGameCheckBox" DockPanel.Dock="Right" Click="OnBuildOverGameClick" Margin="16,0,0,0"
+                            <CheckBox x:Name="BuildOverGameCheckBox" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnBuildOverGameClick" Margin="16,0,0,0"
                                       ToolTip="For while you're buying them. During a raid the same key shows what's left to do." />
                             <Button x:Name="BuildAmmoButton" Style="{StaticResource LinkButton}" Click="OnBuildAmmoClick" HorizontalAlignment="Left" />
                         </DockPanel>

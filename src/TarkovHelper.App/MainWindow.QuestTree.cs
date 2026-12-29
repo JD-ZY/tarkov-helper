@@ -55,6 +55,7 @@ public partial class MainWindow
         QuestTreeComboBox.ItemsSource = choices;
         QuestTreeComboBox.SelectedItem = target is not null ? choices[0] : choices.Find(c => c == trader) ?? choices.Find(c => c == before) ?? choices[0];
         _isFillingTree = false;
+        QuestsNav.IsChecked = true;
         Pages.SelectedItem = QuestTreePage;
         RefreshQuestTree();
     }
