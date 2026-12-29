@@ -31,24 +31,52 @@ public partial class MapView
             return;
         }
 
-        var elsewhere = new List<QuestTask>();
-        foreach (var quest in active)
+        var position = PositionOnShownMap;
+        var onMap = active
+            .Select(q => (Quest: q, Steps: (_currentMapName is null ? new() : RaidPlanner.StepsLeftOn(q, _currentMapName))
+                .Select(s => (Step: s, Place: NearestPlaceFor(s))).ToList()))
+            .ToList();
+        foreach (var (quest, steps) in onMap.Where(q => q.Steps.Count > 0)
+            .OrderBy(q => position is { } from ? q.Steps.Min(s => s.Place is { } p ? PmcSpawns.Distance(p, ToPoint(from)) : float.MaxValue) : 0))
         {
-            var steps = _currentMapName is null ? new() : RaidPlanner.StepsLeftOn(quest, _currentMapName);
-            if (steps.Count == 0)
-            {
-                elsewhere.Add(quest);
-                continue;
-            }
-
             AddQuestHeading(quest.Name);
-            steps.ForEach(s => AddStepCheckBox(quest, s));
+            foreach (var (step, place) in steps)
+            {
+                AddStep(quest, step, place);
+            }
         }
+
+        var elsewhere = onMap.Where(q => q.Steps.Count == 0).Select(q => q.Quest).ToList();
 
         if (elsewhere.Count > 0)
         {
             AddQuestHeading(_currentMapName is null ? "Active quests" : "Nothing to do on this map");
             elsewhere.ForEach(q => AddQuestText(q.Name));
+        }
+    }
+
+    // Of the places on this map where a step can be done. Null if it isn't
+    // tied to one.
+    private MapPoint? NearestPlaceFor(TaskObjective step)
+    {
+        var places = _currentMapName is null ? new() : ObjectiveMarkerFactory.PlacesFor(step, _currentMapName);
+        return PositionOnShownMap is { } position ? places.MinBy(p => PmcSpawns.Distance(p, ToPoint(position))) : places.FirstOrDefault();
+    }
+
+    // For the small map on top of the game.
+    public (string Quest, string Distance)? NearestQuestStep
+    {
+        get
+        {
+            if (PositionOnShownMap is not { } position || _currentMapName is not { } map)
+            {
+                return null;
+            }
+
+            var nearest = ObjectiveMarkerFactory.BuildForMap(_quests, map)
+                .Select(m => (m.QuestName, Place: new MapPoint { X = m.X, Y = m.Y, Z = m.Z }))
+                .MinBy(m => PmcSpawns.Distance(m.Place, ToPoint(position)));
+            return nearest.Place is null ? null : (nearest.QuestName, DescribeFrom(position, nearest.Place));
         }
     }
 
@@ -69,7 +97,7 @@ public partial class MapView
             Margin = new Thickness(0, QuestPanel.Children.Count == 0 ? 0 : 14, 0, 4),
         });
 
-    private void AddStepCheckBox(QuestTask quest, TaskObjective step)
+    private void AddStep(QuestTask quest, TaskObjective step, MapPoint? place)
     {
         var box = new CheckBox
         {
@@ -80,5 +108,34 @@ public partial class MapView
         };
         box.Click += (_, _) => StepDone?.Invoke(this, (quest, step));
         QuestPanel.Children.Add(box);
+
+        foreach (var keys in step.RequiredKeys.Where(k => k.Count > 0))
+        {
+            QuestPanel.Children.Add(new TextBlock
+            {
+                Text = $"Needs {RaidPlanner.ChoiceName(keys)}",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (System.Windows.Media.Brush)FindResource("WarnBrush"),
+                Margin = new Thickness(26, 0, 0, 2),
+            });
+        }
+
+        if (place is not null)
+        {
+            var floor = CurrentCalibration is null ? null : FloorAt(place.X, place.Y, place.Z);
+            var link = new Button
+            {
+                Content = (PositionOnShownMap is { } position ? DescribeFrom(position, place) : "Show on the map") +
+                    (floor is null ? string.Empty : $", {floor.Name}"),
+                Style = (Style)FindResource("LinkButton"),
+                Margin = new Thickness(26, 0, 0, 4),
+            };
+            link.Click += (_, _) =>
+            {
+                ShowFloor(floor);
+                LookAt(place, 250);
+            };
+            QuestPanel.Children.Add(link);
+        }
     }
 }

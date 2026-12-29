@@ -703,6 +703,25 @@ public class JsonTarkovDevClient
         return result;
     }
 
+    public async Task<Dictionary<string, List<LooseLootSpot>>> GetLooseLootByMapAsync(CancellationToken ct = default) =>
+        ParseLooseLoot(await FetchJsonAsync($"{BaseUrl}/regular/maps", ct));
+
+    internal static Dictionary<string, List<LooseLootSpot>> ParseLooseLoot(JsonElement mapsRoot)
+    {
+        if (!mapsRoot.TryGetProperty("data", out var dataElement) || !dataElement.TryGetProperty("maps", out var mapsElement))
+        {
+            return new Dictionary<string, List<LooseLootSpot>>();
+        }
+
+        return mapsElement.EnumerateObject()
+            .Select(m => m.Value.Deserialize<JsonMapDto>(JsonOptions))
+            .Where(m => m?.NormalizedName is not null)
+            .ToDictionary(m => m!.NormalizedName!, m => (m!.LooseLoot ?? new List<JsonLooseLootDto>())
+                .Where(s => s.Position is not null && s.Items is { Count: > 0 })
+                .Select(s => new LooseLootSpot { X = s.Position!.X, Y = s.Position.Y, Z = s.Position.Z, ItemIds = s.Items!.Distinct().ToList() })
+                .ToList());
+    }
+
     // Internal (not private) so tests can feed captured JSON fixtures directly.
     internal static Dictionary<string, List<MapExtract>> ParseExtracts(
         JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string>? itemNames = null)
@@ -1276,6 +1295,9 @@ public class JsonTarkovDevClient
         [JsonPropertyName("lootContainers")]
         public List<JsonLootContainerPositionDto>? LootContainers { get; set; }
 
+        [JsonPropertyName("lootLoose")]
+        public List<JsonLooseLootDto>? LooseLoot { get; set; }
+
         [JsonPropertyName("raidDuration")]
         public int RaidDuration { get; set; }
 
@@ -1428,6 +1450,15 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("position")]
         public JsonPositionDto? Position { get; set; }
+    }
+
+    private class JsonLooseLootDto
+    {
+        [JsonPropertyName("position")]
+        public JsonPositionDto? Position { get; set; }
+
+        [JsonPropertyName("items")]
+        public List<string>? Items { get; set; }
     }
 
     private class JsonLootContainerTypeDto

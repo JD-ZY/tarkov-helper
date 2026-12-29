@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
 using TarkovHelper.Core;
-using TarkovHelper.Core.JsonFallback;
 using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Position;
 
@@ -17,11 +16,11 @@ public partial class MainWindow
 
     private ScreenshotPositionWatcher _positionWatcher = new();
 
-    private MapView CreateMap(JsonTarkovDevClient client)
+    private MapView CreateMap()
     {
         var map = new MapView(
             new MapDataRepository(null, _appDataFolder), new MapImageRepository(_appDataFolder), _extractRepository, _mapDetailsRepository,
-            new LootRepository(client, _appDataFolder), _settings.Display, _settings.Save);
+            _lootRepository, _settings.Display, _settings.Save);
         map.StepDone += (_, e) => OnMapStepDone(e.Task, e.Objective);
         map.ItemRequested += (_, itemId) =>
         {

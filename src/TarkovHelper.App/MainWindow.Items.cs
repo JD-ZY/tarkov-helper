@@ -14,6 +14,7 @@ public partial class MainWindow
     private Dictionary<string, string> _itemNames = new();
     private List<ItemTrade> _trades = new();
     private GameMode _itemsMode;
+    private LooseLoot? _looseLoot;
 
     private async Task LoadItemsAsync(bool forceRefresh)
     {
@@ -37,6 +38,7 @@ public partial class MainWindow
             _items = items;
             _itemsMode = mode;
             _itemNames = items.ToDictionary(i => i.Key, i => i.Value.Name);
+            _map.SetItemNames(_itemNames);
             ItemsHintText.Text = "Search for one here, or point at it in Tarkov and press the item key.";
             RefreshPage();
         }
@@ -85,6 +87,26 @@ public partial class MainWindow
         {
             // Prices and what to keep are still there without these.
             AppLog.Write("Loading barters and crafts", ex);
+        }
+    }
+
+    // The same in every mode.
+    private async Task LoadLooseLootAsync(bool forceRefresh)
+    {
+        if (_looseLoot is not null && !forceRefresh)
+        {
+            return;
+        }
+
+        try
+        {
+            _looseLoot = await _lootRepository.LoadLooseAsync(forceRefresh);
+            _map.SetLooseLoot(_looseLoot);
+            ShowSelectedItem();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Loading where items can be found", ex);
         }
     }
 
@@ -202,6 +224,9 @@ public partial class MainWindow
             .Where(x => x.Doors > 0)
             .Select(x => ($"{MapNames.Display(x.Map)} ({x.Doors})", (Action)(() => ShowDoorsOn(x.Map)))));
 
+        AddLinks(ItemDetailsBody, "Can lie around on", (_looseLoot?.MapsFor(item.Id) ?? new())
+            .Select(m => ($"{MapNames.Display(m.Map)} ({m.Spots} {(m.Spots == 1 ? "spot" : "spots")})", (Action)(() => ShowSpotsOn(m.Map, item.Id)))));
+
         AddTrades("How to get it", _trades.Where(t => t.Gives.ItemId == item.Id));
         AddTrades("What it's used for", _trades.Where(t => t.Needs.Exists(n => n.ItemId == item.Id)));
 
@@ -209,6 +234,13 @@ public partial class MainWindow
         {
             AddLinks(ItemDetailsBody, "More", new[] { ("Wiki page", (Action)(() => OpenWebPage(wiki))) });
         }
+    }
+
+    private void ShowSpotsOn(string map, string itemId)
+    {
+        _map.ShowItem(itemId);
+        _map.PickMap(map);
+        ShowMap();
     }
 
     private IEnumerable<string> DescribePrices(ItemDetails item)

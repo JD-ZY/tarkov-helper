@@ -4,6 +4,9 @@ public class ObjectiveMarker
 {
     public required string QuestName { get; init; }
     public required string ObjectiveDescription { get; init; }
+
+    // What opens the way to it. Any one of each list will do.
+    public List<List<Item>> Keys { get; init; } = new();
     public required float X { get; init; }
     public float Y { get; init; }
     public required float Z { get; init; }
@@ -36,32 +39,26 @@ public static class ObjectiveMarkerFactory
 
             foreach (var objective in task.Objectives.Where(o => !o.IsComplete))
             {
-                var zonesOnMap = objective.Zones
-                    .Where(z => z.MapNormalizedName == mapNormalizedName)
-                    .ToList();
-
-                if (zonesOnMap.Count == 0)
+                markers.AddRange(PlacesFor(objective, mapNormalizedName).Select(place => new ObjectiveMarker
                 {
-                    continue;
-                }
-
-                foreach (var cluster in ClusterZones(zonesOnMap))
-                {
-                    var (centerX, centerY, centerZ) = ClusterCenter(cluster);
-                    markers.Add(new ObjectiveMarker
-                    {
-                        QuestName = task.Name,
-                        ObjectiveDescription = objective.Description,
-                        X = centerX,
-                        Y = centerY,
-                        Z = centerZ,
-                    });
-                }
+                    QuestName = task.Name,
+                    ObjectiveDescription = objective.Description,
+                    Keys = objective.RequiredKeys,
+                    X = place.X,
+                    Y = place.Y,
+                    Z = place.Z,
+                }));
             }
         }
 
         return markers;
     }
+
+    // Where a step can be done on a map, or empty if nothing says.
+    public static List<MapPoint> PlacesFor(TaskObjective objective, string mapNormalizedName) =>
+        ClusterZones(objective.Zones.Where(z => z.MapNormalizedName == mapNormalizedName).ToList())
+            .Select(c => new MapPoint { X = c.Average(z => z.X), Y = c.Average(z => z.Y), Z = c.Average(z => z.Z) })
+            .ToList();
 
     // Simple greedy clustering: each zone joins the first existing cluster
     // within ClusterDistance of ANY of its members, else starts a new one.
@@ -101,7 +98,4 @@ public static class ObjectiveMarkerFactory
         var dz = a.Z - b.Z;
         return MathF.Sqrt(dx * dx + dz * dz);
     }
-
-    private static (float X, float Y, float Z) ClusterCenter(List<ObjectiveZone> cluster) =>
-        (cluster.Average(z => z.X), cluster.Average(z => z.Y), cluster.Average(z => z.Z));
 }

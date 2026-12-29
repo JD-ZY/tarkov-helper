@@ -4,7 +4,7 @@ using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.Core;
 
-// Where loot containers are, per map. The same in every mode.
+// Where loot containers and loose items are, per map. The same in every mode.
 public class LootRepository
 {
     private const int CacheSchemaVersion = 1;
@@ -12,10 +12,10 @@ public class LootRepository
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;
 
-    private class CacheEnvelope
+    private class CacheEnvelope<T>
     {
         public int SchemaVersion { get; set; }
-        public Dictionary<string, List<LootContainerSpawn>> Data { get; set; } = new();
+        public Dictionary<string, List<T>> Data { get; set; } = new();
     }
 
     public LootRepository(JsonTarkovDevClient client, string appDataFolder)
@@ -26,17 +26,23 @@ public class LootRepository
     }
 
     public Task<Dictionary<string, List<LootContainerSpawn>>> LoadAsync(bool forceRefresh = false, CancellationToken ct = default) =>
+        LoadAsync("loot-cache.json", token => _client.GetLootContainersByMapAsync(ct: token), forceRefresh, ct);
+
+    public async Task<LooseLoot> LoadLooseAsync(bool forceRefresh = false, CancellationToken ct = default) =>
+        new(await LoadAsync("loose-loot-cache.json", _client.GetLooseLootByMapAsync, forceRefresh, ct));
+
+    private Task<Dictionary<string, List<T>>> LoadAsync<T>(
+        string fileName, Func<CancellationToken, Task<Dictionary<string, List<T>>>> fetch, bool forceRefresh, CancellationToken ct) =>
         JsonCache.LoadAsync(
-            Path.Combine(_appDataFolder, "loot-cache.json"),
+            Path.Combine(_appDataFolder, fileName),
             forceRefresh,
-            async token => JsonSerializer.Serialize(
-                new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Data = await _client.GetLootContainersByMapAsync(ct: token) }),
-            ParseCache,
+            async token => JsonSerializer.Serialize(new CacheEnvelope<T> { SchemaVersion = CacheSchemaVersion, Data = await fetch(token) }),
+            ParseCache<T>,
             ct);
 
-    private static Dictionary<string, List<LootContainerSpawn>>? ParseCache(string json)
+    private static Dictionary<string, List<T>>? ParseCache<T>(string json)
     {
-        var envelope = JsonSerializer.Deserialize<CacheEnvelope>(json);
+        var envelope = JsonSerializer.Deserialize<CacheEnvelope<T>>(json);
         return envelope?.SchemaVersion == CacheSchemaVersion && envelope.Data.Count > 0 ? envelope.Data : null;
     }
 }

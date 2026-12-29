@@ -22,6 +22,13 @@
                 <StackPanel Orientation="Horizontal">
                     <ComboBox x:Name="MapSelector" Width="230" Height="34" DisplayMemberPath="Label" SelectionChanged="OnMapSelectorChanged"
                               AutomationProperties.Name="Map" ToolTip="Which map to show" />
+                    <Border x:Name="ShownItemPanel" Style="{StaticResource Card}" Padding="10,0,4,0" Height="34" Margin="8,0,0,0" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ShownItemText" VerticalAlignment="Center" Foreground="#B8F03C" MaxWidth="360" TextTrimming="CharacterEllipsis" />
+                            <Button Content="&#xE711;" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="10" Margin="8,0,0,0"
+                                    Background="Transparent" BorderThickness="0" ToolTip="Stop showing this item" Click="OnHideItemClick" />
+                        </StackPanel>
+                    </Border>
                     <Border x:Name="PinPanel" Style="{StaticResource Card}" Padding="10,0,4,0" Height="34" Margin="8,0,0,0" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="PinText" VerticalAlignment="Center" Foreground="#FF7AC8" />
@@ -106,6 +113,29 @@
                     <ScrollViewer>
                         <StackPanel x:Name="QuestPanel" Margin="0,0,8,0" />
                     </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Loot">
+                    <DockPanel>
+                        <TextBox x:Name="LootSearchBox" DockPanel.Dock="Top" Height="33" Tag="Find an item on this map" TextChanged="OnLootSearchChanged" />
+                        <TextBlock x:Name="LootStatusText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource DimBrush}" Margin="0,8,0,6" />
+                        <ListBox x:Name="LootList" SelectionChanged="OnLootSelected">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Border Width="36" Height="36" Background="{StaticResource WindowBrush}" Margin="0,0,10,0" VerticalAlignment="Top">
+                                            <Image Source="{Binding Id, Converter={StaticResource ItemIcons}}" Stretch="Uniform" />
+                                        </Border>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Spots}" Foreground="{StaticResource DimBrush}" Margin="8,0,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Note}" Style="{StaticResource OptionalText}" Foreground="{StaticResource AccentBrush}" FontSize="12" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
                 </TabItem>
 
                 <TabItem Header="Bosses">

@@ -22,6 +22,7 @@ public partial class MainWindow : AppWindow
     private readonly AmmoRepository _ammoRepository;
     private readonly ExtractRepository _extractRepository;
     private readonly MapDetailsRepository _mapDetailsRepository;
+    private readonly LootRepository _lootRepository;
     private readonly ItemRepository _itemRepository;
     private readonly TradeRepository _tradeRepository;
     private readonly ItemPictureRepository _itemPictures;
@@ -65,6 +66,7 @@ public partial class MainWindow : AppWindow
         _ammoRepository = new AmmoRepository(client, appDataFolder);
         _extractRepository = new ExtractRepository(client, appDataFolder);
         _mapDetailsRepository = new MapDetailsRepository(client, appDataFolder);
+        _lootRepository = new LootRepository(client, appDataFolder);
         _itemRepository = new ItemRepository(client, appDataFolder);
         _tradeRepository = new TradeRepository(client, appDataFolder);
         _characterRepository = new PlayerCharacterRepository(appDataFolder);
@@ -73,7 +75,7 @@ public partial class MainWindow : AppWindow
 
         InitializeComponent();
         GoTo(_settings.Display.MainWindow);
-        _map = CreateMap(client);
+        _map = CreateMap();
         ShowSettings();
 
         Loaded += async (_, _) => await StartAsync(watchInput);
@@ -207,6 +209,7 @@ public partial class MainWindow : AppWindow
             LoadMapDetailsAsync(forceRefresh),
             LoadExtractsAsync(forceRefresh),
             LoadTradesAsync(forceRefresh),
+            LoadLooseLootAsync(forceRefresh),
             LoadAmmoAsync(forceRefresh));
     }
 

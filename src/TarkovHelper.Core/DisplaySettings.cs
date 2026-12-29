@@ -53,6 +53,7 @@ public class DisplaySettings
     public bool ShowPlaceNames { get; set; } = true;
     public bool ShowBestLoot { get; set; }
     public bool ShowOtherLoot { get; set; }
+    public bool ShowWantedItems { get; set; }
 
     // The small map on top of the game.
     public bool IsOverlayOn { get; set; }

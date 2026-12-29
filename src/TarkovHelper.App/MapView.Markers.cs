@@ -31,6 +31,7 @@ public partial class MapView
         AddLayer("Locked doors", MapScene.PlainColor, "Point at one to see which key it needs", d.ShowLocks, v => d.ShowLocks = v, _locksCheckBox);
         AddLayer("Switches", MapScene.PlainColor, "Power, alarms and extract levers", d.ShowSwitches, v => d.ShowSwitches = v);
         AddLayer("Mounted guns and BTR stops", MapScene.PlainColor, null, d.ShowGuns, v => d.ShowGuns = v);
+        AddLayer("Items I need", MapScene.ItemColor, "Where things for your quests and next hideout upgrades can lie around", d.ShowWantedItems, v => d.ShowWantedItems = v);
         AddLayer("Best loot", MapScene.GoodLootColor, "Safes, weapon boxes, bags, PCs and registers", d.ShowBestLoot, v => d.ShowBestLoot = v);
         AddLayer("Other loot", MapScene.PlainColor, null, d.ShowOtherLoot, v => d.ShowOtherLoot = v);
         AddLayer("Place names", MapScene.PlainColor, null, d.ShowPlaceNames, v => d.ShowPlaceNames = v);
@@ -123,8 +124,11 @@ public partial class MapView
         if (_display.ShowQuests && _currentMapName is not null)
         {
             markers.AddRange(ObjectiveMarkerFactory.BuildForMap(_quests, _currentMapName).Select(m => Marker(
-                MarkerKind.Quest, new MapPoint { X = m.X, Y = m.Y, Z = m.Z }, m.QuestName, MapScene.QuestColor, m.ObjectiveDescription)));
+                MarkerKind.Quest, new MapPoint { X = m.X, Y = m.Y, Z = m.Z }, m.QuestName, MapScene.QuestColor,
+                string.Join("\n", m.Keys.Select(k => $"Needs {RaidPlanner.ChoiceName(k)}").Prepend(m.ObjectiveDescription)))));
         }
+
+        markers.AddRange(LootMarkers());
 
         if (_spawnsCheckBox.IsChecked == true)
         {

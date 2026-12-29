@@ -67,6 +67,17 @@ public partial class MainWindow
                 _keepNotes[item.Id!] = entry.Items.Count == 1 ? $"Keep {entry.Count}" : "Worth keeping";
             }
         }
+
+        var wanted = new Dictionary<string, string>();
+        foreach (var entry in _keepList.Count == 0 ? new() : KeepList.Build(_allTasks, _allStations, _character, onlySoon: true))
+        {
+            // Here the entry for just the one item comes first.
+            foreach (var item in entry.Items.Where(i => i.Id is not null))
+            {
+                wanted.TryAdd(item.Id!, string.Join(", ", entry.Quests.Concat(entry.Hideout)));
+            }
+        }
+        _map.SetWantedItems(wanted);
     }
 
     private void RefreshKeepList()

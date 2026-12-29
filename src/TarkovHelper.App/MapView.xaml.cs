@@ -304,7 +304,6 @@ public partial class MapView : UserControl
             (_floor is not null && !picture.HasFloor ? $"  ·  no drawing of this floor, so this is the ground" : string.Empty);
         UpdateTrail();
         UpdateMarkers();
-        CenterOnPlayer();
         QueueDetail();
     }
 

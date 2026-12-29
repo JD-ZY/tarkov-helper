@@ -15,6 +15,7 @@ public enum MarkerKind
     Lock,
     BtrStop,
     Spawn,
+    Item,
     Transit,
     Extract,
     Quest,
@@ -69,6 +70,7 @@ public sealed class MapScene
     public static readonly SKColor SpawnColor = new(0x5B, 0xA9, 0xFF);
     public static readonly SKColor PlainColor = new(0xC9, 0xC6, 0xBA);
     public static readonly SKColor GoodLootColor = new(0xFF, 0x6B, 0x5E);
+    public static readonly SKColor ItemColor = new(0xB8, 0xF0, 0x3C);
     public static readonly SKColor PlayerColor = new(0xFF, 0x3B, 0x30);
     public static readonly SKColor PinColor = new(0xFF, 0x7A, 0xC8);
 
@@ -279,7 +281,7 @@ public sealed class MapScene
         var icon = IconOf(marker.Kind);
         if (icon.Length == 0)
         {
-            var size = marker.Kind == MarkerKind.BestLoot ? 4f : 2.8f;
+            var size = marker.Kind switch { MarkerKind.Item => 5f, MarkerKind.BestLoot => 4f, _ => 2.8f };
             canvas.DrawCircle(place, size, fill);
             canvas.DrawCircle(place, size, edge);
             return;
@@ -406,7 +408,7 @@ public sealed class MapScene
         using var font = new SKFont(TextFace, size);
         foreach (var marker in visible.OrderByDescending(m => m.IsHighlighted).ThenByDescending(m => m.Kind))
         {
-            if (marker.Kind is MarkerKind.OtherLoot or MarkerKind.BestLoot or MarkerKind.Spawn || (marker.Kind < MarkerKind.Transit && (!isClose || isSmall)))
+            if (marker.Kind is MarkerKind.OtherLoot or MarkerKind.BestLoot or MarkerKind.Spawn or MarkerKind.Item || (marker.Kind < MarkerKind.Transit && (!isClose || isSmall)))
             {
                 continue;
             }

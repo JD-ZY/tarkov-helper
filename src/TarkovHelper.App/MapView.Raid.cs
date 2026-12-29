@@ -197,6 +197,7 @@ public partial class MapView
         UpdateBosses();
         UpdateSpawns();
         UpdateQuests();
+        UpdateLoot();
         UpdateMarkers();
     }
 

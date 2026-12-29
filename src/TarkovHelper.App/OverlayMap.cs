@@ -15,6 +15,7 @@ public sealed class OverlayMap : OverlayWindow
     private readonly SKElement _canvas = new();
     private readonly Border _frame;
     private readonly TextBlock _text = new() { Margin = new Thickness(8, 5, 8, 6), TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _questText = new() { Margin = new Thickness(8, 0, 8, 6), TextTrimming = TextTrimming.CharacterEllipsis };
 
     public OverlayMap(MapView map, DisplaySettings display)
     {
@@ -25,6 +26,9 @@ public sealed class OverlayMap : OverlayWindow
         var stack = new StackPanel();
         stack.Children.Add(_canvas);
         stack.Children.Add(_text);
+        stack.Children.Add(_questText);
+        _text.Foreground = ExtractRow.ToBrush(MapScene.PmcColor);
+        _questText.Foreground = ExtractRow.ToBrush(MapScene.QuestColor);
         _frame = new Border { Child = stack, BorderThickness = new Thickness(1) };
         _frame.SetResourceReference(Border.BackgroundProperty, "WindowBrush");
         _frame.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
@@ -34,8 +38,11 @@ public sealed class OverlayMap : OverlayWindow
     public void ShowOver(Int32Rect? game)
     {
         _canvas.Width = _canvas.Height = _display.OverlaySize;
-        _text.Width = _display.OverlaySize - 16;
+        _text.Width = _questText.Width = _display.OverlaySize - 16;
         _text.Text = _map.NearestExtract is { } extract ? $"{extract.Name}  {extract.Distance}" : "Take a screenshot in a raid";
+        var quest = _map.NearestQuestStep;
+        _questText.Text = quest is { } step ? $"{step.Quest}  {step.Distance}" : string.Empty;
+        _questText.Visibility = quest is null ? Visibility.Collapsed : Visibility.Visible;
         _frame.Opacity = _display.OverlayOpacity;
         ShowOver(game, (area, size) =>
         {
