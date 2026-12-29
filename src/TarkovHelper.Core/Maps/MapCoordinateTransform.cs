@@ -124,6 +124,12 @@ public static class MapCoordinateTransform
         return (rotatedX, rotatedY);
     }
 
+    // The floor a spot in the world is on, or null for the ground floor.
+    // Floors limited to one building win over ones that go by height alone.
+    public static MapLayer? SelectLayer(float x, float y, float z, MapCalibration calibration) =>
+        calibration.Layers.Find(l => l.Extents.Exists(e => e.Areas.Count > 0 && e.Contains(x, y, z)))
+        ?? calibration.Layers.Find(l => l.Extents.Exists(e => e.Areas.Count == 0 && e.Contains(x, y, z)));
+
     // Selects which layer/floor a given world Y (altitude) falls within,
     // or null if it's within the base/ground layer's own heightRange (or no
     // layer data exists, e.g. single-floor maps).

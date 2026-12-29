@@ -31,9 +31,25 @@ public class JsonTarkovDevClient
         PropertyNameCaseInsensitive = true,
     };
 
+    // tarkov.dev's files shrink to about a tenth of their size when
+    // compressed, which HttpClient doesn't ask for by itself.
+    private static readonly Lazy<HttpClient> CompressedHttp = new(() => new HttpClient(new SocketsHttpHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+    }));
+
+    // Quests, hideout, ammo, items and maps are all built from a handful of
+    // the same files, so at startup one download serves everyone who asks for
+    // it. Dropped after a minute: these are big.
+    private static readonly TimeSpan ShareFor = TimeSpan.FromMinutes(1);
+    private readonly Dictionary<string, Task<JsonElement>> _shared = new();
+    private readonly bool _canShare;
+
     public JsonTarkovDevClient(HttpClient? httpClient = null)
     {
-        _http = httpClient ?? new HttpClient();
+        _http = httpClient ?? CompressedHttp.Value;
+        _canShare = httpClient is null;
     }
 
     // gameMode is typed (unlike the other Get*Async methods below, which
@@ -77,12 +93,13 @@ public class JsonTarkovDevClient
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/items_en", ct);
         var traderNames = await FetchTraderNamesAsync(gameMode, ct);
 
-        return ParseItemDetails(itemsJson, translations, traderNames);
+        return ParseItemDetails(itemsJson, translations, traderNames, await FetchTaskNamesAsync(gameMode, ct));
     }
 
     // Internal (not private) so tests can feed captured JSON fixtures directly.
     internal static Dictionary<string, ItemDetails> ParseItemDetails(
-        JsonElement itemsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string> traderNames)
+        JsonElement itemsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string> traderNames,
+        IReadOnlyDictionary<string, string>? taskNames = null)
     {
         var result = new Dictionary<string, ItemDetails>();
 
@@ -127,8 +144,13 @@ public class JsonTarkovDevClient
             {
                 Id = dto.Id,
                 Name = name,
+                ShortName = dto.ShortName is not null ? translations.GetValueOrDefault(dto.ShortName, string.Empty) : string.Empty,
+                WikiLink = dto.WikiLink,
+                Types = dto.Types ?? new List<string>(),
                 FleaPriceRub = dto.Avg24hPrice,
+                PriceChangePercent = dto.ChangeLast48hPercent,
                 BestTraderOffer = bestOffer,
+                CheapestToBuy = BuildBuyOffers(dto.BuyFromTrader, traderNames, taskNames).MinBy(o => o.PriceRub),
                 Width = Math.Max(1, dto.Width),
                 Height = Math.Max(1, dto.Height),
                 StackSize = Math.Max(1, dto.StackMaxSize),
@@ -185,28 +207,6 @@ public class JsonTarkovDevClient
             var name = dto.Name is not null && translations.TryGetValue(dto.Name, out var translatedName) ? translatedName : dto.Id;
             var shortName = dto.ShortName is not null && translations.TryGetValue(dto.ShortName, out var translatedShortName) ? translatedShortName : name;
 
-            var offers = new List<AmmoTraderOffer>();
-            foreach (var offer in dto.BuyFromTrader ?? new List<JsonBuyFromTraderDto>())
-            {
-                if (offer.PriceRub is not { } priceRub || offer.Trader is null || offer.MinTraderLevel is not { } loyaltyLevel)
-                {
-                    continue;
-                }
-
-                var traderName = traderNames.TryGetValue(offer.Trader, out var resolvedTraderName) ? resolvedTraderName : offer.Trader;
-                var questName = offer.TaskUnlock is not null && taskNames.TryGetValue(offer.TaskUnlock, out var resolvedTaskName)
-                    ? resolvedTaskName
-                    : null;
-
-                offers.Add(new AmmoTraderOffer
-                {
-                    TraderName = traderName,
-                    LoyaltyLevel = loyaltyLevel,
-                    PriceRub = priceRub,
-                    RequiredQuestName = questName,
-                });
-            }
-
             result.Add(new Ammo
             {
                 Id = dto.Id,
@@ -222,11 +222,84 @@ public class JsonTarkovDevClient
                 AccuracyModifier = props.AccuracyModifier,
                 RecoilModifier = props.RecoilModifier,
                 Tracer = props.Tracer,
-                TraderOffers = offers,
+                TraderOffers = BuildBuyOffers(dto.BuyFromTrader, traderNames, taskNames),
             });
         }
 
         return result;
+    }
+
+    private static List<AmmoTraderOffer> BuildBuyOffers(
+        List<JsonBuyFromTraderDto>? offers, IReadOnlyDictionary<string, string> traderNames, IReadOnlyDictionary<string, string>? taskNames) =>
+        (offers ?? new List<JsonBuyFromTraderDto>())
+            .Where(o => o.PriceRub is not null && o.Trader is not null && o.MinTraderLevel is not null)
+            .Select(o => new AmmoTraderOffer
+            {
+                TraderName = traderNames.GetValueOrDefault(o.Trader!, o.Trader!),
+                LoyaltyLevel = o.MinTraderLevel!.Value,
+                PriceRub = o.PriceRub!.Value,
+                RequiredQuestName = o.TaskUnlock is not null ? taskNames?.GetValueOrDefault(o.TaskUnlock) : null,
+            })
+            .ToList();
+
+    // Every trader barter and hideout craft.
+    public async Task<List<ItemTrade>> GetItemTradesAsync(string gameMode = "regular", CancellationToken ct = default)
+    {
+        var barters = await FetchJsonAsync($"{BaseUrl}/{gameMode}/barters", ct);
+        var crafts = await FetchJsonAsync($"{BaseUrl}/{gameMode}/crafts", ct);
+        var hideout = await FetchJsonAsync($"{BaseUrl}/{gameMode}/hideout", ct);
+        var hideoutTranslations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/hideout_en", ct);
+
+        return ParseItemTrades(
+            barters, crafts, await FetchTraderNamesAsync(gameMode, ct), ParseStationNames(hideout, hideoutTranslations),
+            await FetchTaskNamesAsync(gameMode, ct));
+    }
+
+    private static Dictionary<string, string> ParseStationNames(JsonElement hideoutRoot, IReadOnlyDictionary<string, string> translations) =>
+        hideoutRoot.TryGetProperty("data", out var data)
+            ? data.EnumerateObject()
+                .Select(p => p.Value.Deserialize<JsonHideoutStationDto>(JsonOptions))
+                .Where(s => s?.Id is not null && s.Name is not null)
+                .ToDictionary(s => s!.Id!, s => translations.GetValueOrDefault(s!.Name!, s.Name!))
+            : new Dictionary<string, string>();
+
+    // Internal (not private) so tests can feed captured JSON fixtures directly.
+    internal static List<ItemTrade> ParseItemTrades(
+        JsonElement bartersRoot, JsonElement craftsRoot, IReadOnlyDictionary<string, string> traderNames,
+        IReadOnlyDictionary<string, string> stationNames, IReadOnlyDictionary<string, string> taskNames)
+    {
+        static IEnumerable<JsonTradeDto> Read(JsonElement root) =>
+            root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array
+                ? data.EnumerateArray().Select(t => t.Deserialize<JsonTradeDto>(JsonOptions)).OfType<JsonTradeDto>()
+                : Enumerable.Empty<JsonTradeDto>();
+
+        static ItemAmount ToAmount(JsonTradeItemDto item) => new() { ItemId = item.Item!, Count = (int)Math.Ceiling(item.Count) };
+
+        ItemTrade? ToTrade(JsonTradeDto dto, bool isCraft)
+        {
+            var sourceId = isCraft ? dto.Station : dto.Trader;
+            var gives = isCraft ? dto.ProductItem : dto.OfferedItem;
+            if (sourceId is null || gives?.Item is null)
+            {
+                return null;
+            }
+
+            return new ItemTrade
+            {
+                IsCraft = isCraft,
+                Source = (isCraft ? stationNames : traderNames).GetValueOrDefault(sourceId, sourceId),
+                Level = isCraft ? dto.Level : dto.MinTraderLevel,
+                RequiredQuestName = dto.TaskUnlock is not null ? taskNames.GetValueOrDefault(dto.TaskUnlock) : null,
+                DurationSeconds = dto.Duration,
+                Needs = (dto.RequiredItems ?? new List<JsonTradeItemDto>()).Where(i => i.Item is not null).Select(ToAmount).ToList(),
+                Gives = ToAmount(gives),
+            };
+        }
+
+        return Read(bartersRoot).Select(b => ToTrade(b, isCraft: false))
+            .Concat(Read(craftsRoot).Select(c => ToTrade(c, isCraft: true)))
+            .OfType<ItemTrade>()
+            .ToList();
     }
 
     // Task translation keys use "<id> name" (lowercase) - same convention
@@ -401,11 +474,12 @@ public class JsonTarkovDevClient
         var mapsJson = await FetchJsonAsync($"{BaseUrl}/{PathFor(gameMode)}/maps", ct);
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{PathFor(gameMode)}/maps_en", ct);
 
-        return ParseMapDetails(mapsJson, translations);
+        return ParseMapDetails(mapsJson, translations, await FetchItemNamesAsync(PathFor(gameMode), ct));
     }
 
     // Internal (not private) so tests can feed captured JSON fixtures directly.
-    internal static Dictionary<string, MapDetails> ParseMapDetails(JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations)
+    internal static Dictionary<string, MapDetails> ParseMapDetails(
+        JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string>? itemNames = null)
     {
         var result = new Dictionary<string, MapDetails>();
 
@@ -414,6 +488,16 @@ public class JsonTarkovDevClient
         {
             return result;
         }
+
+        // Some have no translation, and an internal name means nothing to a player.
+        string NameOr(string? key, string fallback) =>
+            key is not null && translations.GetValueOrDefault(key) is { Length: > 0 } name ? name : fallback;
+
+        List<MapPlace> ToPlaces(List<JsonPlaceDto>? places, Func<JsonPlaceDto, string?> nameKey, string fallback) =>
+            (places ?? new List<JsonPlaceDto>())
+                .Where(p => p.Position is not null)
+                .Select(p => ToPlace(p.Position!, NameOr(nameKey(p), fallback)))
+                .ToList();
 
         foreach (var mapProperty in mapsElement.EnumerateObject())
         {
@@ -436,6 +520,28 @@ public class JsonTarkovDevClient
                         s.Sides?.Any(side => side is "pmc" or "all") == true)
                     .Select(s => s.Position!)
                     .ToList())),
+                Transits = ToPlaces(dto.Transits, t => t.Description, "Transit"),
+                Switches = ToPlaces(dto.Switches, s => s.Name, "Switch"),
+                BtrStops = (dto.BtrStops ?? new List<JsonBtrStopDto>())
+                    .Select(b => new MapPlace { Name = NameOr(b.Name, "BTR stop"), X = b.X, Y = b.Y, Z = b.Z })
+                    .ToList(),
+                MountedGuns = (dto.StationaryWeapons ?? new List<JsonStationaryWeaponDto>())
+                    .Where(w => w.Position is not null)
+                    .Select(w => ToPlace(w.Position!, NameOr($"{w.StationaryWeapon} ShortName", "Mounted gun")))
+                    .ToList(),
+                Locks = (dto.Locks ?? new List<JsonLockDto>())
+                    .Where(l => l.Position is not null && l.Key is not null)
+                    .Select(l => new LockedDoor
+                    {
+                        KeyId = l.Key!,
+                        KeyName = itemNames?.GetValueOrDefault(l.Key!) ?? "Unknown key",
+                        Type = l.LockType ?? "door",
+                        NeedsPower = l.NeedsPower,
+                        X = l.Position!.X,
+                        Y = l.Position.Y,
+                        Z = l.Position.Z,
+                    })
+                    .ToList(),
             };
         }
 
@@ -443,7 +549,10 @@ public class JsonTarkovDevClient
     }
 
     private static List<MapPoint> ToPoints(List<JsonPositionDto>? positions) =>
-        (positions ?? new List<JsonPositionDto>()).Select(p => new MapPoint { X = p.X, Z = p.Z }).ToList();
+        (positions ?? new List<JsonPositionDto>()).Select(p => new MapPoint { X = p.X, Y = p.Y, Z = p.Z }).ToList();
+
+    private static MapPlace ToPlace(JsonPositionDto position, string name) =>
+        new() { Name = name, X = position.X, Y = position.Y, Z = position.Z };
 
     // The list also has the AI PMCs of PvE and the Christmas Santa, who aren't
     // bosses, and guards that come with a boss anyway.
@@ -566,6 +675,7 @@ public class JsonTarkovDevClient
                         ContainerNormalizedName = normalizedName,
                         ContainerName = name,
                         X = c.Position!.X,
+                        Y = c.Position.Y,
                         Z = c.Position.Z,
                     };
                 })
@@ -611,6 +721,7 @@ public class JsonTarkovDevClient
                         ? itemNames?.GetValueOrDefault(itemId) ?? "a special item"
                         : null,
                     X = e.Position!.X,
+                    Y = e.Position.Y,
                     Z = e.Position.Z,
                 })
                 .ToList();
@@ -692,12 +803,38 @@ public class JsonTarkovDevClient
                         .DistinctBy(m => m.NormalizedName).ToList(),
                     Zones = BuildZones(o, mapNames),
                 }).ToList(),
+                Experience = dto.Experience,
+                Rewards = DescribeRewards(dto.FinishRewards, TraderName, id => ToItem(id).Name),
             };
 
             result.Add(task);
         }
 
         return result;
+    }
+
+    private static List<string> DescribeRewards(JsonRewardsDto? rewards, Func<string, string> traderName, Func<string, string> itemName)
+    {
+        static string Number(double value, string format) => value.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+
+        var lines = new List<string>();
+        if (rewards is null)
+        {
+            return lines;
+        }
+
+        lines.AddRange((rewards.Items ?? new()).Where(i => i.Item is not null)
+            .Select(i => $"{Number(i.Count, "N0")}x {itemName(i.Item!)}"));
+        lines.AddRange((rewards.TraderStanding ?? new()).Where(s => s.Trader is not null && s.Standing != 0)
+            .Select(s => $"{Number(s.Standing, "+0.##;-0.##")} standing with {traderName(s.Trader!)}"));
+        lines.AddRange((rewards.SkillLevelReward ?? new()).Where(s => s.Skill is not null)
+            .Select(s => $"+{Number(s.Level, "0.##")} {s.Skill} skill"));
+        lines.AddRange((rewards.TraderUnlock ?? new()).Select(t => $"Unlocks {traderName(t)}"));
+        lines.AddRange((rewards.OfferUnlock ?? new()).Where(o => o.Item is not null && o.Trader is not null)
+            .Select(o => $"Lets you buy {itemName(o.Item!)} from {traderName(o.Trader!)} (level {o.Level})"));
+        lines.AddRange((rewards.CraftUnlock ?? new()).Where(c => c.Item is not null)
+            .Select(c => $"Lets you craft {itemName(c.Item!)}"));
+        return lines;
     }
 
     // Resolves a task's top-level map ID (e.g. "653e6760052c01c1c805532f")
@@ -738,6 +875,7 @@ public class JsonTarkovDevClient
             {
                 MapNormalizedName = mapNames.TryGetValue(z.Map!, out var mapName) ? mapName : null,
                 X = z.Position!.X,
+                Y = z.Position.Y,
                 Z = z.Position.Z,
             });
 
@@ -748,6 +886,7 @@ public class JsonTarkovDevClient
                 {
                     MapNormalizedName = mapNames.TryGetValue(pl.Map!, out var mapName) ? mapName : null,
                     X = pos.X,
+                    Y = pos.Y,
                     Z = pos.Z,
                 }));
 
@@ -804,7 +943,49 @@ public class JsonTarkovDevClient
         return result;
     }
 
-    private async Task<JsonElement> FetchJsonAsync(string url, CancellationToken ct)
+    private Task<JsonElement> FetchJsonAsync(string url, CancellationToken ct)
+    {
+        if (!_canShare)
+        {
+            return DownloadJsonAsync(url, ct);
+        }
+
+        Task<JsonElement> download;
+        lock (_shared)
+        {
+            if (!_shared.TryGetValue(url, out download!) || download.IsFaulted || download.IsCanceled)
+            {
+                // Not tied to ct: someone else may be waiting for it too.
+                _shared[url] = download = DownloadJsonAsync(url, CancellationToken.None);
+                _ = ForgetLaterAsync(url, download);
+            }
+        }
+
+        return download.WaitAsync(ct);
+    }
+
+    private async Task ForgetLaterAsync(string url, Task<JsonElement> download)
+    {
+        try
+        {
+            await download.ConfigureAwait(false);
+            await Task.Delay(ShareFor).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Whoever asked for it gets the error.
+        }
+
+        lock (_shared)
+        {
+            if (_shared.GetValueOrDefault(url) == download)
+            {
+                _shared.Remove(url);
+            }
+        }
+    }
+
+    private async Task<JsonElement> DownloadJsonAsync(string url, CancellationToken ct)
     {
         using var response = await _http.GetAsync(url, ct);
         response.EnsureSuccessStatusCode();
@@ -878,6 +1059,103 @@ public class JsonTarkovDevClient
         // regardless of the real data.
         [JsonPropertyName("map")]
         public string? Map { get; set; }
+
+        [JsonPropertyName("experience")]
+        public int Experience { get; set; }
+
+        [JsonPropertyName("finishRewards")]
+        public JsonRewardsDto? FinishRewards { get; set; }
+    }
+
+    private class JsonRewardsDto
+    {
+        [JsonPropertyName("items")]
+        public List<JsonTradeItemDto>? Items { get; set; }
+
+        [JsonPropertyName("traderStanding")]
+        public List<JsonStandingDto>? TraderStanding { get; set; }
+
+        [JsonPropertyName("skillLevelReward")]
+        public List<JsonSkillRewardDto>? SkillLevelReward { get; set; }
+
+        [JsonPropertyName("traderUnlock")]
+        public List<string>? TraderUnlock { get; set; }
+
+        [JsonPropertyName("offerUnlock")]
+        public List<JsonUnlockDto>? OfferUnlock { get; set; }
+
+        [JsonPropertyName("craftUnlock")]
+        public List<JsonUnlockDto>? CraftUnlock { get; set; }
+    }
+
+    private class JsonStandingDto
+    {
+        [JsonPropertyName("trader")]
+        public string? Trader { get; set; }
+
+        [JsonPropertyName("standing")]
+        public double Standing { get; set; }
+    }
+
+    private class JsonSkillRewardDto
+    {
+        [JsonPropertyName("skill")]
+        public string? Skill { get; set; }
+
+        [JsonPropertyName("level")]
+        public double Level { get; set; }
+    }
+
+    private class JsonUnlockDto
+    {
+        [JsonPropertyName("item")]
+        public string? Item { get; set; }
+
+        [JsonPropertyName("trader")]
+        public string? Trader { get; set; }
+
+        [JsonPropertyName("level")]
+        public int Level { get; set; }
+    }
+
+    private class JsonTradeItemDto
+    {
+        [JsonPropertyName("item")]
+        public string? Item { get; set; }
+
+        [JsonPropertyName("count")]
+        public double Count { get; set; }
+    }
+
+    // Barters and crafts have the same shape apart from a few names.
+    private class JsonTradeDto
+    {
+        [JsonPropertyName("trader")]
+        public string? Trader { get; set; }
+
+        [JsonPropertyName("minTraderLevel")]
+        public int MinTraderLevel { get; set; }
+
+        [JsonPropertyName("station")]
+        public string? Station { get; set; }
+
+        [JsonPropertyName("level")]
+        public int Level { get; set; }
+
+        [JsonPropertyName("duration")]
+        public int Duration { get; set; }
+
+        [JsonPropertyName("taskUnlock")]
+        public string? TaskUnlock { get; set; }
+
+        [JsonPropertyName("requiredItems")]
+        public List<JsonTradeItemDto>? RequiredItems { get; set; }
+
+        [JsonPropertyName("offeredItem")]
+        public JsonTradeItemDto? OfferedItem { get; set; }
+
+        [JsonPropertyName("productItem")]
+        public JsonTradeItemDto? ProductItem { get; set; }
     }
 
     private class JsonTaskRequirementDto
@@ -996,6 +1274,73 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("spawns")]
         public List<JsonSpawnDto>? Spawns { get; set; }
+
+        [JsonPropertyName("transits")]
+        public List<JsonPlaceDto>? Transits { get; set; }
+
+        [JsonPropertyName("switches")]
+        public List<JsonPlaceDto>? Switches { get; set; }
+
+        [JsonPropertyName("locks")]
+        public List<JsonLockDto>? Locks { get; set; }
+
+        [JsonPropertyName("stationaryWeapons")]
+        public List<JsonStationaryWeaponDto>? StationaryWeapons { get; set; }
+
+        [JsonPropertyName("btrStops")]
+        public List<JsonBtrStopDto>? BtrStops { get; set; }
+    }
+
+    // A transit (named by its description) or a switch.
+    private class JsonPlaceDto
+    {
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("description")]
+        public string? Description { get; set; }
+
+        [JsonPropertyName("position")]
+        public JsonPositionDto? Position { get; set; }
+    }
+
+    private class JsonLockDto
+    {
+        [JsonPropertyName("lockType")]
+        public string? LockType { get; set; }
+
+        [JsonPropertyName("key")]
+        public string? Key { get; set; }
+
+        [JsonPropertyName("needsPower")]
+        public bool NeedsPower { get; set; }
+
+        [JsonPropertyName("position")]
+        public JsonPositionDto? Position { get; set; }
+    }
+
+    private class JsonStationaryWeaponDto
+    {
+        [JsonPropertyName("stationaryWeapon")]
+        public string? StationaryWeapon { get; set; }
+
+        [JsonPropertyName("position")]
+        public JsonPositionDto? Position { get; set; }
+    }
+
+    private class JsonBtrStopDto
+    {
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("x")]
+        public float X { get; set; }
+
+        [JsonPropertyName("y")]
+        public float Y { get; set; }
+
+        [JsonPropertyName("z")]
+        public float Z { get; set; }
     }
 
     private class JsonSpawnDto
@@ -1108,6 +1453,9 @@ public class JsonTarkovDevClient
         [JsonPropertyName("x")]
         public float X { get; set; }
 
+        [JsonPropertyName("y")]
+        public float Y { get; set; }
+
         [JsonPropertyName("z")]
         public float Z { get; set; }
     }
@@ -1192,6 +1540,21 @@ public class JsonTarkovDevClient
         // same pattern as tasks/hideout, "<id> Name" casing verified live.
         [JsonPropertyName("name")]
         public string? Name { get; set; }
+
+        [JsonPropertyName("shortName")]
+        public string? ShortName { get; set; }
+
+        [JsonPropertyName("wikiLink")]
+        public string? WikiLink { get; set; }
+
+        [JsonPropertyName("types")]
+        public List<string>? Types { get; set; }
+
+        [JsonPropertyName("changeLast48hPercent")]
+        public double? ChangeLast48hPercent { get; set; }
+
+        [JsonPropertyName("buyFromTrader")]
+        public List<JsonBuyFromTraderDto>? BuyFromTrader { get; set; }
 
         [JsonPropertyName("avg24hPrice")]
         public int? Avg24hPrice { get; set; }

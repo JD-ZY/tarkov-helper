@@ -36,12 +36,19 @@ public class QuestRepository
     // caches may still be on disk.)
     // v6: added objective maps, required keys and marker items, trader level
     // requirements and faction, for the raid plan and keep list.
-    private const int CacheSchemaVersion = 7;
+    // v8: added rewards, and heights for telling floors apart.
+    private const int CacheSchemaVersion = 8;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    // The cache is megabytes and nobody reads it, unlike the progress files.
+    private static readonly JsonSerializerOptions CacheJsonOptions = new()
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
 
     private class CacheEnvelope
     {
@@ -98,7 +105,7 @@ public class QuestRepository
             forceRefresh,
             async token => JsonSerializer.Serialize(
                 new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Tasks = await _client.GetTasksAsync(mode, token) },
-                JsonOptions),
+                CacheJsonOptions),
             ParseCache,
             ct);
 

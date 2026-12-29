@@ -1,52 +1,79 @@
 using System.Diagnostics;
+using System.IO.Compression;
 
 namespace TarkovHelper.Core;
 
 // Replaces the running app's own files with a freshly downloaded update and
-// relaunches - a running .exe can't overwrite or delete itself on Windows,
-// so this hands off to a short-lived PowerShell script that waits for this
-// process to fully exit first, then extracts the new zip over the install
-// directory and starts the new exe. Reserved as a public class (not
-// static/inline in MainWindow) because it does no UI work and both halves
-// of the swap (writing the script, launching it) are independently testable
-// without needing a real WPF Application.
+// relaunches. A running .exe can't overwrite itself on Windows, so this
+// unpacks the update next to it in the temp folder, then hands off to a
+// short-lived PowerShell script that waits for this process to exit, copies
+// the files over and starts the new exe.
+//
+// Versions up to 1.2.0 unpack the zip straight over their install folder, so
+// a release must stay a flat zip with TarkovHelper.App.exe at the top.
 public class SelfUpdater
 {
     // Split out from ApplyUpdateAndRestart so the script content itself
     // (the part with actual logic worth getting wrong) is testable without
     // triggering the process-exit side effect below.
-    internal static string BuildUpdateScript(int waitForPid, string zipPath, string installDir, string exePath)
+    internal static string BuildUpdateScript(int waitForPid, string unpackedDir, string installDir, string exePath)
     {
-        // -Force on Expand-Archive overwrites existing files in place;
-        // everything not present in the new zip (e.g. user data, which
-        // lives in %LocalAppData%\TarkovHelper, not the install dir) is
-        // untouched. Waits on the PID rather than a fixed sleep, since WPF
-        // shutdown time isn't constant across machines.
+        // Waits on the PID rather than a fixed sleep, since shutdown time
+        // isn't constant across machines. Robocopy retries files that are
+        // still in use for a moment (antivirus scans a new exe), and leaves
+        // anything that isn't in the update alone. The app is started again
+        // whatever happens, so a failed update never leaves it closed.
         return $$"""
-            $ErrorActionPreference = 'Stop'
             while (Get-Process -Id {{waitForPid}} -ErrorAction SilentlyContinue) {
                 Start-Sleep -Milliseconds 200
             }
-            Expand-Archive -Path '{{zipPath}}' -DestinationPath '{{installDir}}' -Force
-            Remove-Item -Path '{{zipPath}}' -Force -ErrorAction SilentlyContinue
-            Start-Process -FilePath '{{exePath}}'
-            Remove-Item -Path $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
+            & robocopy.exe {{Quote(unpackedDir)}} {{Quote(installDir.TrimEnd('\\'))}} /E /R:15 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+            Remove-Item -LiteralPath {{Quote(unpackedDir)}} -Recurse -Force -ErrorAction SilentlyContinue
+            Start-Process -FilePath {{Quote(exePath)}}
+            Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
             """;
     }
 
-    // Applies the update and exits the CURRENT process - control never
-    // returns to the caller on success. installDir is the folder containing
-    // the running exe (all of TarkovHelper's files live flat in one
-    // directory, no subfolder nesting to preserve); exeName is just the
-    // filename (e.g. "TarkovHelper.App.exe") to relaunch once the swap
-    // finishes.
-    public void ApplyUpdateAndRestart(string zipPath, string installDir, string exeName)
+    // A single-quoted PowerShell string: only the quote itself is special,
+    // and Windows user names can have one ("O'Brien").
+    private static string Quote(string text) => $"'{text.Replace("'", "''")}'";
+
+    // Unpacks the update, checking that it is one. Takes a while, so not on
+    // the UI thread. Returns the folder to pass to ApplyUpdateAndRestart.
+    public static string Unpack(string zipPath, string exeName)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"TarkovHelperUpdate_{Guid.NewGuid():N}");
+        try
+        {
+            ZipFile.ExtractToDirectory(zipPath, folder);
+            if (!File.Exists(Path.Combine(folder, exeName)))
+            {
+                throw new InvalidDataException("The update doesn't contain the app.");
+            }
+        }
+        catch (Exception)
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            throw;
+        }
+
+        File.Delete(zipPath);
+        return folder;
+    }
+
+    // Exits the CURRENT process - control never returns to the caller on
+    // success. installDir is the folder containing the running exe.
+    public void ApplyUpdateAndRestart(string unpackedDir, string installDir, string exeName)
     {
         var scriptPath = Path.Combine(Path.GetTempPath(), $"TarkovHelperUpdate_{Guid.NewGuid()}.ps1");
-        var exePath = Path.Combine(installDir, exeName);
-        var script = BuildUpdateScript(Environment.ProcessId, zipPath, installDir, exePath);
+        var script = BuildUpdateScript(Environment.ProcessId, unpackedDir, installDir, Path.Combine(installDir, exeName));
 
-        File.WriteAllText(scriptPath, script);
+        // With a byte order mark: without one, Windows PowerShell misreads
+        // any accented letter in the paths.
+        File.WriteAllText(scriptPath, script, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
         Process.Start(new ProcessStartInfo
         {

@@ -3,7 +3,29 @@ namespace TarkovHelper.Core.Models;
 public class MapPoint
 {
     public float X { get; set; }
+
+    // Height, for telling which floor it's on.
+    public float Y { get; set; }
     public float Z { get; set; }
+}
+
+// Something with a name in one spot: a switch, a transit, a BTR stop...
+public class MapPlace : MapPoint
+{
+    public string Name { get; set; } = string.Empty;
+}
+
+// A door, car boot or the like that needs a key.
+public class LockedDoor : MapPoint
+{
+    public string KeyId { get; set; } = string.Empty;
+    public string KeyName { get; set; } = string.Empty;
+
+    // "door", "trunk"...
+    public string Type { get; set; } = string.Empty;
+
+    // Stays shut until the power is switched on, key or not.
+    public bool NeedsPower { get; set; }
 }
 
 public class HazardZone
@@ -49,4 +71,11 @@ public class MapDetails
     // Where PMC squads can start, and how many PMCs there are ("10-12").
     public List<MapPoint> PmcSpawns { get; set; } = new();
     public string Players { get; set; } = string.Empty;
+
+    // Ways to walk to another map.
+    public List<MapPlace> Transits { get; set; } = new();
+    public List<LockedDoor> Locks { get; set; } = new();
+    public List<MapPlace> Switches { get; set; } = new();
+    public List<MapPlace> MountedGuns { get; set; } = new();
+    public List<MapPlace> BtrStops { get; set; } = new();
 }

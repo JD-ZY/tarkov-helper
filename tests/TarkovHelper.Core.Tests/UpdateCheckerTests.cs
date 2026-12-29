@@ -118,7 +118,7 @@ public class UpdateCheckerTests
 
         try
         {
-            await checker.DownloadUpdateZipAsync("https://example.com/TarkovHelper.zip", destination);
+            await checker.DownloadUpdateZipAsync(new UpdateInfo(new Version(2, 0, 0), "https://example.com/TarkovHelper.zip", ""), destination);
 
             Assert.True(File.Exists(destination));
             Assert.Equal(content, await File.ReadAllBytesAsync(destination));
@@ -130,5 +130,45 @@ public class UpdateCheckerTests
                 File.Delete(destination);
             }
         }
+    }
+
+    [Theory]
+    [InlineData("9F64A747E1B97F131FABB6B447296C9B6F0201E79FB3C5356E6C77E89B6A806A", true)]
+    [InlineData("0000000000000000000000000000000000000000000000000000000000000000", false)]
+    public async Task DownloadUpdateZipAsync_OnlyKeepsAFileWithTheRightChecksum(string sha256, bool isKept)
+    {
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[] { 1, 2, 3, 4 }) });
+        var checker = new UpdateChecker("JD-ZY", "tarkov-helper", new HttpClient(handler));
+        var update = new UpdateInfo(new Version(2, 0, 0), "https://example.com/TarkovHelper.zip", "", sha256);
+        var destination = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.zip");
+
+        try
+        {
+            var error = await Record.ExceptionAsync(() => checker.DownloadUpdateZipAsync(update, destination));
+
+            Assert.Equal(isKept, error is null);
+            Assert.Equal(isKept, File.Exists(destination));
+        }
+        finally
+        {
+            File.Delete(destination);
+        }
+    }
+
+    [Fact]
+    public async Task CheckForUpdate_ReadsTheChecksumAndNotes()
+    {
+        var handler = new FakeHandler(_ => JsonResponse(new
+        {
+            tag_name = "v2.0.0",
+            html_url = "https://example.com",
+            body = "What's new",
+            assets = new[] { new { name = "TarkovHelper.zip", browser_download_url = "https://example.com/a.zip", digest = "sha256:abc" } },
+        }));
+
+        var update = await new UpdateChecker("JD-ZY", "tarkov-helper", new HttpClient(handler)).CheckForUpdateAsync(new Version(1, 0, 0));
+
+        Assert.Equal("abc", update!.Sha256);
+        Assert.Equal("What's new", update.Notes);
     }
 }

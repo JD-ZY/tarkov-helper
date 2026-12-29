@@ -38,18 +38,22 @@ public static class TileGridCalculator
     // crs.latLngToPoint's real output at every zoom level checked).
     private static float ZoomScale(int zoom) => MathF.Pow(2f, zoom);
 
-    // Picks a zoom level for stitching: high enough for markers/labels to
-    // stay legible, low enough to not require hundreds of tile requests to
-    // open one map. The Lab's own MaxZoom (6) spans ~60x44 tiles at 175px
-    // each - three zoom levels down (a factor of 8 fewer tiles per axis)
-    // lands in the same tile-count ballpark (well under 100) as every
-    // SVG-rendered map's typical exported size, while MinZoom is respected
-    // as a floor so a map whose whole native range is already coarse isn't
-    // pushed below what tarkov.dev even serves.
+    // Sharp enough to zoom in on, without hundreds of requests to open one
+    // map: The Lab's MaxZoom (6) would be about 60x44 tiles.
+    private const int MaxTiles = 200;
+
     public static int SelectZoom(MapCalibration calibration)
     {
-        var preferred = calibration.MaxZoom - 3;
-        return Math.Clamp(preferred, calibration.MinZoom, calibration.MaxZoom);
+        for (var zoom = calibration.MaxZoom; zoom > calibration.MinZoom; zoom--)
+        {
+            var grid = ComputeGrid(calibration, zoom);
+            if (grid.TileCountX * grid.TileCountY <= MaxTiles)
+            {
+                return zoom;
+            }
+        }
+
+        return calibration.MinZoom;
     }
 
     public static TileGrid ComputeGrid(MapCalibration calibration, int zoom)

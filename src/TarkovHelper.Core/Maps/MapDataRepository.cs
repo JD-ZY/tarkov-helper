@@ -49,6 +49,8 @@ public class MapDataRepository
             {
                 NormalizedName = group.NormalizedName,
                 Key = interactive.Key ?? group.NormalizedName,
+                Author = interactive.Author,
+                SvgLayer = interactive.SvgLayer,
                 Transform = interactive.Transform,
                 CoordinateRotationDegrees = interactive.CoordinateRotation ?? 0f,
                 SvgPath = interactive.SvgPath,
@@ -68,7 +70,12 @@ public class MapDataRepository
                     TilePath = l.TilePath,
                     Extents = (l.Extents ?? new List<MapExtentDto>())
                         .Where(e => e.Height is { Length: 2 })
-                        .Select(e => new MapHeightExtent { MinHeight = e.Height![0], MaxHeight = e.Height[1] })
+                        .Select(e => new MapHeightExtent
+                        {
+                            MinHeight = e.Height![0],
+                            MaxHeight = e.Height[1],
+                            Areas = ParseAreas(e.Bounds),
+                        })
                         .ToList(),
                 }).ToList(),
                 // label.position is [x, z] (verified against real Customs/
@@ -79,13 +86,58 @@ public class MapDataRepository
                 // not a shared convention to assume elsewhere.
                 Pois = (interactive.Labels ?? new List<MapLabelDto>())
                     .Where(l => l.Position is { Length: >= 2 } && l.Text is not null)
-                    .Select(l => new MapPoi { Text = l.Text!, X = l.Position![0], Z = l.Position[1] })
+                    .Select(l => new MapPoi
+                    {
+                        Text = l.Text!,
+                        X = l.Position![0],
+                        Z = l.Position[1],
+                        RotationDegrees = ParseNumber(l.Rotation) ?? 0,
+                        Size = ParseNumber(l.Size) ?? 100,
+                    })
                     .ToList(),
             };
         }
 
         return result;
     }
+
+    // Each area is [[x, z], [x, z], "a name for people reading the file"].
+    private static List<MapArea> ParseAreas(JsonElement bounds)
+    {
+        var areas = new List<MapArea>();
+        if (bounds.ValueKind != JsonValueKind.Array)
+        {
+            return areas;
+        }
+
+        foreach (var area in bounds.EnumerateArray().Where(a => a.ValueKind == JsonValueKind.Array && a.GetArrayLength() >= 2))
+        {
+            var corners = area.EnumerateArray().Take(2)
+                .Where(c => c.ValueKind == JsonValueKind.Array && c.GetArrayLength() >= 2)
+                .Select(c => (X: c[0].GetSingle(), Z: c[1].GetSingle()))
+                .ToList();
+            if (corners.Count == 2)
+            {
+                areas.Add(new MapArea
+                {
+                    MinX = Math.Min(corners[0].X, corners[1].X),
+                    MaxX = Math.Max(corners[0].X, corners[1].X),
+                    MinZ = Math.Min(corners[0].Z, corners[1].Z),
+                    MaxZ = Math.Max(corners[0].Z, corners[1].Z),
+                });
+            }
+        }
+
+        return areas;
+    }
+
+    // Mostly numbers, but the file is written by hand and has a few strings.
+    private static float? ParseNumber(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Number ? value.GetSingle()
+            : value.ValueKind == JsonValueKind.String && float.TryParse(
+                value.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number)
+                ? number
+                : null;
 
     private class MapGroupDto
     {
@@ -112,6 +164,12 @@ public class MapDataRepository
 
         [JsonPropertyName("svgPath")]
         public string? SvgPath { get; set; }
+
+        [JsonPropertyName("svgLayer")]
+        public string? SvgLayer { get; set; }
+
+        [JsonPropertyName("author")]
+        public string? Author { get; set; }
 
         [JsonPropertyName("tilePath")]
         public string? TilePath { get; set; }
@@ -148,6 +206,12 @@ public class MapDataRepository
 
         [JsonPropertyName("text")]
         public string? Text { get; set; }
+
+        [JsonPropertyName("rotation")]
+        public JsonElement Rotation { get; set; }
+
+        [JsonPropertyName("size")]
+        public JsonElement Size { get; set; }
     }
 
     private class MapLayerDto
@@ -169,5 +233,8 @@ public class MapDataRepository
     {
         [JsonPropertyName("height")]
         public float[]? Height { get; set; }
+
+        [JsonPropertyName("bounds")]
+        public JsonElement Bounds { get; set; }
     }
 }

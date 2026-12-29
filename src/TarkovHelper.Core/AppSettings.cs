@@ -32,6 +32,14 @@ public class AppSettings
 
         public bool ReadQuestPopups { get; set; } = true;
         public bool ReadExtractList { get; set; } = true;
+
+        // Same parts for the key that shows and hides the overlay.
+        public string? OverlayInputKind { get; set; }
+        public int? OverlayKeyCode { get; set; }
+        public string? OverlayMouseButton { get; set; }
+        public string? OverlayModifier { get; set; }
+
+        public DisplaySettings Display { get; set; } = new();
     }
 
     private SettingsData _data = new();
@@ -88,6 +96,23 @@ public class AppSettings
         Save();
     }
 
+    public (string Kind, int KeyCode, string MouseButton, string Modifier)? OverlayBinding =>
+        _data.OverlayInputKind is not null && _data.OverlayMouseButton is not null && _data.OverlayModifier is not null
+            ? (_data.OverlayInputKind, _data.OverlayKeyCode ?? 0, _data.OverlayMouseButton, _data.OverlayModifier)
+            : null;
+
+    public void SetOverlayBinding(string kind, int keyCode, string mouseButton, string modifier)
+    {
+        _data.OverlayInputKind = kind;
+        _data.OverlayKeyCode = keyCode;
+        _data.OverlayMouseButton = mouseButton;
+        _data.OverlayModifier = modifier;
+        Save();
+    }
+
+    // Change what you like, then call Save.
+    public DisplaySettings Display => _data.Display;
+
     // Whether to watch for Tarkov's "Subtask completed" pop-ups.
     public bool ReadQuestPopups => _data.ReadQuestPopups;
 
@@ -117,6 +142,7 @@ public class AppSettings
         {
             var json = File.ReadAllText(_filePath);
             _data = JsonSerializer.Deserialize<SettingsData>(json, JsonOptions) ?? new SettingsData();
+            _data.Display ??= new DisplaySettings();
         }
         catch (JsonException)
         {
@@ -124,6 +150,16 @@ public class AppSettings
         }
     }
 
-    private void Save() =>
-        File.WriteAllText(_filePath, JsonSerializer.Serialize(_data, JsonOptions));
+    public void Save()
+    {
+        try
+        {
+            File.WriteAllText(_filePath, JsonSerializer.Serialize(_data, JsonOptions));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Worth trying again on the next change, not worth stopping for.
+            AppLog.Write("Couldn't save the settings", ex);
+        }
+    }
 }

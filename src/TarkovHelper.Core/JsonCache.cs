@@ -29,10 +29,11 @@ internal static class JsonCache
         bool forceRefresh,
         Func<CancellationToken, Task<string>> fetch,
         Func<string, T?> parse,
-        CancellationToken ct) where T : class
+        CancellationToken ct,
+        TimeSpan? maxAge = null) where T : class
     {
         var cached = forceRefresh ? null : await ReadCachedAsync(cacheFilePath, parse, ct);
-        if (cached is not null && DateTime.UtcNow - File.GetLastWriteTimeUtc(cacheFilePath) < MaxAge)
+        if (cached is not null && DateTime.UtcNow - File.GetLastWriteTimeUtc(cacheFilePath) < (maxAge ?? MaxAge))
         {
             return cached;
         }
@@ -76,6 +77,7 @@ internal static class JsonCache
         var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(tempPath, text, ct);
             File.Move(tempPath, path, overwrite: true);
         }

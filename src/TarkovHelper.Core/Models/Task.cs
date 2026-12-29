@@ -40,6 +40,7 @@ public class ObjectiveZone
 {
     public string? MapNormalizedName { get; set; }
     public float X { get; set; }
+    public float Y { get; set; }
     public float Z { get; set; }
 }
 
@@ -119,6 +120,10 @@ public class QuestTask
     // "BEAR" or "USEC" for the quests only one side gets, otherwise "Any".
     public string? FactionName { get; set; }
     public List<TaskObjective> Objectives { get; set; } = new();
+
+    // What finishing it gives, ready to show.
+    public int Experience { get; set; }
+    public List<string> Rewards { get; set; } = new();
 
     // Local-only tracking state, not from the API.
     public bool IsComplete { get; set; }

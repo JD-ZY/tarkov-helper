@@ -18,9 +18,10 @@ public class TileGridCalculatorTests
     };
 
     [Fact]
-    public void SelectZoom_PicksMaxZoomMinusThree_ClampedToRange()
+    public void SelectZoom_PicksTheSharpestThatIsNotTooManyTiles()
     {
-        Assert.Equal(3, TileGridCalculator.SelectZoom(LabCalibration));
+        // 15x11 tiles; one level sharper is four times as many.
+        Assert.Equal(4, TileGridCalculator.SelectZoom(LabCalibration));
     }
 
     [Fact]

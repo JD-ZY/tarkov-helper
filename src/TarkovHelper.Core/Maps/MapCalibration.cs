@@ -4,6 +4,23 @@ public class MapHeightExtent
 {
     public float MinHeight { get; set; }
     public float MaxHeight { get; set; }
+
+    // Only counts inside one of these rectangles (world X and Z), or
+    // anywhere if there are none.
+    public List<MapArea> Areas { get; set; } = new();
+
+    public bool Contains(float x, float y, float z) =>
+        y >= MinHeight && y <= MaxHeight && (Areas.Count == 0 || Areas.Exists(a => a.Contains(x, z)));
+}
+
+public class MapArea
+{
+    public float MinX { get; set; }
+    public float MaxX { get; set; }
+    public float MinZ { get; set; }
+    public float MaxZ { get; set; }
+
+    public bool Contains(float x, float z) => x >= MinX && x <= MaxX && z >= MinZ && z <= MaxZ;
 }
 
 public class MapLayer
@@ -28,6 +45,10 @@ public class MapPoi
     public string Text { get; set; } = string.Empty;
     public float X { get; set; }
     public float Z { get; set; }
+    public float RotationDegrees { get; set; }
+
+    // 100 is normal.
+    public float Size { get; set; } = 100;
 }
 
 // Calibration data for one map's "interactive" projection, sourced from
@@ -45,6 +66,12 @@ public class MapCalibration
 
     public float CoordinateRotationDegrees { get; set; }
     public string? SvgPath { get; set; }
+
+    // The id of the ground floor's group in the SVG.
+    public string? SvgLayer { get; set; }
+
+    // Who drew it, for the credit on the map.
+    public string? Author { get; set; }
 
     // The Lab, The Labyrinth, and Icebreaker have no single SVG image in
     // tarkov-dev's data at all - only a Leaflet slippy-tile pyramid

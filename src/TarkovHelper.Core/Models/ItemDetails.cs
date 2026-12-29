@@ -13,6 +13,11 @@ public class ItemDetails
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
+    public string ShortName { get; init; } = string.Empty;
+    public string? WikiLink { get; init; }
+
+    // tarkov.dev's own tags: "keys", "ammo", "gun", "noFlea"...
+    public List<string> Types { get; init; } = new();
 
     // Rolling 24h flea market average, in RUB - null if the item is
     // currently untradeable/flea-restricted rather than genuinely worth 0,
@@ -24,6 +29,12 @@ public class ItemDetails
     // priceRUB field is the pre-converted value, avoiding a currency
     // conversion step here) - null if no trader buys this item at all.
     public TraderOffer? BestTraderOffer { get; init; }
+
+    // Cheapest trader that sells it, if any does for money.
+    public AmmoTraderOffer? CheapestToBuy { get; init; }
+
+    // How the flea price has moved over the last two days, in percent.
+    public double? PriceChangePercent { get; init; }
 
     public int Width { get; init; } = 1;
     public int Height { get; init; } = 1;

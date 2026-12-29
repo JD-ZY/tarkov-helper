@@ -9,7 +9,7 @@ namespace TarkovHelper.Core;
 // and nothing separate for PvP Season, so there's only one set.
 public class ExtractRepository
 {
-    private const int CacheSchemaVersion = 1;
+    private const int CacheSchemaVersion = 2;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _cacheFilePath;

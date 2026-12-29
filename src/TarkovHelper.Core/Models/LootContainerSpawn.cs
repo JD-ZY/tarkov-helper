@@ -10,6 +10,7 @@ public class LootContainerSpawn
     public required string ContainerNormalizedName { get; init; }
     public required string ContainerName { get; init; }
     public required float X { get; init; }
+    public float Y { get; init; }
     public required float Z { get; init; }
 }
 

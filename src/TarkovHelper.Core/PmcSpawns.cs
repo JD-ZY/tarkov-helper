@@ -25,7 +25,7 @@ public static class PmcSpawns
             group.Add(spot);
         }
 
-        return groups.Select(g => new MapPoint { X = g.Average(p => p.X), Z = g.Average(p => p.Z) }).ToList();
+        return groups.Select(g => new MapPoint { X = g.Average(p => p.X), Y = g.Average(p => p.Y), Z = g.Average(p => p.Z) }).ToList();
     }
 
     // The spawn the player started from, given where they were first seen.

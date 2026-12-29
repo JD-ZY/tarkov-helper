@@ -15,5 +15,6 @@ public class MapExtract
     public bool IsPaid { get; set; }
 
     public float X { get; set; }
+    public float Y { get; set; }
     public float Z { get; set; }
 }

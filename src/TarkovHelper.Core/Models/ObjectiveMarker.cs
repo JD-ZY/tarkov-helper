@@ -5,6 +5,7 @@ public class ObjectiveMarker
     public required string QuestName { get; init; }
     public required string ObjectiveDescription { get; init; }
     public required float X { get; init; }
+    public float Y { get; init; }
     public required float Z { get; init; }
 }
 
@@ -46,12 +47,13 @@ public static class ObjectiveMarkerFactory
 
                 foreach (var cluster in ClusterZones(zonesOnMap))
                 {
-                    var (centerX, centerZ) = ClusterCenter(cluster);
+                    var (centerX, centerY, centerZ) = ClusterCenter(cluster);
                     markers.Add(new ObjectiveMarker
                     {
                         QuestName = task.Name,
                         ObjectiveDescription = objective.Description,
                         X = centerX,
+                        Y = centerY,
                         Z = centerZ,
                     });
                 }
@@ -100,6 +102,6 @@ public static class ObjectiveMarkerFactory
         return MathF.Sqrt(dx * dx + dz * dz);
     }
 
-    private static (float X, float Z) ClusterCenter(List<ObjectiveZone> cluster) =>
-        (cluster.Average(z => z.X), cluster.Average(z => z.Z));
+    private static (float X, float Y, float Z) ClusterCenter(List<ObjectiveZone> cluster) =>
+        (cluster.Average(z => z.X), cluster.Average(z => z.Y), cluster.Average(z => z.Z));
 }

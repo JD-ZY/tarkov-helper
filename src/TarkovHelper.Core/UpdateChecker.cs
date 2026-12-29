@@ -4,7 +4,8 @@ using System.Text.Json;
 
 namespace TarkovHelper.Core;
 
-public record UpdateInfo(Version Version, string ZipDownloadUrl, string ReleaseUrl);
+// Sha256 is null for a release from before GitHub listed checksums.
+public record UpdateInfo(Version Version, string ZipDownloadUrl, string ReleaseUrl, string? Sha256 = null, string Notes = "");
 
 // Checks GitHub Releases for a newer build than the one currently running.
 // Uses the unauthenticated REST API (60 req/hour per IP is more than enough
@@ -70,6 +71,7 @@ public class UpdateChecker
             // "TarkovHelper.zip" (see RELEASING.md) - skip auto-generated
             // "Source code" archives GitHub attaches to every release.
             string? zipUrl = null;
+            string? sha256 = null;
             foreach (var asset in assetsElement.EnumerateArray())
             {
                 if (asset.TryGetProperty("name", out var nameEl) &&
@@ -77,6 +79,10 @@ public class UpdateChecker
                     asset.TryGetProperty("browser_download_url", out var urlEl))
                 {
                     zipUrl = urlEl.GetString();
+                    sha256 = asset.TryGetProperty("digest", out var digest) && digest.ValueKind == JsonValueKind.String &&
+                        digest.GetString()!.StartsWith("sha256:", StringComparison.Ordinal)
+                            ? digest.GetString()!["sha256:".Length..]
+                            : null;
                     break;
                 }
             }
@@ -88,7 +94,9 @@ public class UpdateChecker
 
             var releaseUrl = root.TryGetProperty("html_url", out var htmlUrlEl) ? htmlUrlEl.GetString() ?? url : url;
 
-            return new UpdateInfo(latestVersion, zipUrl, releaseUrl);
+            var notes = root.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String ? body.GetString()! : string.Empty;
+
+            return new UpdateInfo(latestVersion, zipUrl, releaseUrl, sha256, notes);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
@@ -96,14 +104,43 @@ public class UpdateChecker
         }
     }
 
-    public async Task<string> DownloadUpdateZipAsync(string zipDownloadUrl, string destinationPath, CancellationToken ct = default)
+    // progress goes from 0 to 1. Throws if what arrives isn't what the
+    // release says it should be, so a broken download is never installed.
+    public async Task<string> DownloadUpdateZipAsync(
+        UpdateInfo update, string destinationPath, IProgress<double>? progress = null, CancellationToken ct = default)
     {
-        using var response = await _http.GetAsync(zipDownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await _http.GetAsync(update.ZipDownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
+        var totalBytes = response.Content.Headers.ContentLength ?? 0;
 
-        await using var httpStream = await response.Content.ReadAsStreamAsync(ct);
-        await using var fileStream = File.Create(destinationPath);
-        await httpStream.CopyToAsync(fileStream, ct);
+        await using (var httpStream = await response.Content.ReadAsStreamAsync(ct))
+        await using (var fileStream = File.Create(destinationPath))
+        {
+            var buffer = new byte[81920];
+            long received = 0;
+            int read;
+            while ((read = await httpStream.ReadAsync(buffer, ct)) > 0)
+            {
+                await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                received += read;
+                if (totalBytes > 0)
+                {
+                    progress?.Report((double)received / totalBytes);
+                }
+            }
+        }
+
+        if (update.Sha256 is { } expected)
+        {
+            await using var downloaded = File.OpenRead(destinationPath);
+            var actual = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(downloaded, ct));
+            if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+            {
+                downloaded.Close();
+                File.Delete(destinationPath);
+                throw new InvalidDataException("The download was damaged. Try again later.");
+            }
+        }
 
         return destinationPath;
     }
