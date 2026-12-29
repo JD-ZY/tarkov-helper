@@ -232,6 +232,14 @@ public partial class MainWindow
         AddLinks(ItemDetailsBody, "Can lie around on", (_looseLoot?.MapsFor(item.Id) ?? new())
             .Select(m => ($"{MapNames.Display(m.Map)} ({m.Spots} {(m.Spots == 1 ? "spot" : "spots")})", (Action)(() => ShowSpotsOn(m.Map, item.Id)))));
 
+        AddSection(ItemDetailsBody, "Often carried by", _mapDetails
+            .SelectMany(m => m.Value.Bosses
+                .Where(b => b.Loot.ContainsKey(item.Id))
+                .Select(b => (b.Name, Map: MapNames.Display(MapNames.BaseName(m.Key)), Chance: b.Loot[item.Id])))
+            .GroupBy(x => x.Name)
+            .OrderByDescending(g => g.Max(x => x.Chance))
+            .Select(g => $"{g.Key}, {g.Max(x => x.Chance):0}% ({string.Join(", ", g.Select(x => x.Map).Distinct().Order())})"));
+
         AddTrades("How to get it", _trades.Where(t => t.Gives.ItemId == item.Id));
         AddTrades("What it's used for", _trades.Where(t => t.Needs.Exists(n => n.ItemId == item.Id)));
 

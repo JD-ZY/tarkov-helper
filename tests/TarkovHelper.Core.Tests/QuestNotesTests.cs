@@ -51,7 +51,7 @@ public class QuestNotesTests
         var task = Parse("""
             {"id":"q1","restartable":true,"kappaRequired":true,"availableDelaySecondsMin":36000,"taskImageLink":"https://assets.tarkov.dev/q1.webp",
              "failConditions":[{"type":"taskStatus","task":"q2","status":["complete"]},{"type":"extract"},
-                {"type":"shoot","shotType":"hit","targetNames":["bossBoar","bossKolontay"]},
+                {"type":"shoot","shotType":"hit","targetNames":["bossBoar","bossKollontay"]},
                 {"type":"shoot","shotType":"kill","targetNames":["somebodyNew"]},{"type":"new"}]}
             """);
 
@@ -59,7 +59,7 @@ public class QuestNotesTests
         {
             "You finish Chemical - Part 4",
             "You die, leave the raid early or run out of time",
-            "You hit Kaban or Kolontay",
+            "You hit Kaban or Kollontay",
             "You kill someone the quest tells you to leave alone",
         }, task.FailsIf);
         Assert.True(task.CanRestart);

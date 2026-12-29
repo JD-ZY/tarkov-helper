@@ -13,6 +13,7 @@ public class BossAndExtractDataTests
           "goonReports": [ { "map": "1", "timestamp": "1798490121000" }, { "map": "gone", "timestamp": "1798490121000" } ],
           "mobs": {
             "bossGluhar": { "imagePortraitLink": "https://assets.tarkov.dev/glukhar-portrait.png",
+              "items": [ { "id": "ifak", "attributes": { "difficulty": "normal", "prevalence": 69.66 } }, { "id": "rare", "attributes": { "prevalence": 0.4 } }, { "id": "x", "attributes": null } ],
               "health": [ { "id": "Head", "max": 70 }, { "id": "Chest", "max": 220 }, { "id": "LeftArm", "max": 100 } ],
               "equipment": [
                 { "item": "vest3", "attributes": { "slot": "TacticalVest" } }, { "item": "plate4", "attributes": { "slot": "Front_plate" } },
@@ -69,6 +70,7 @@ public class BossAndExtractDataTests
         var bosses = JsonTarkovDevClient.ParseMapDetails(Root(Maps), Names, null, classes)["night-factory"].Bosses;
 
         var glukhar = bosses[0];
+        Assert.Equal(new[] { "ifak" }, glukhar.Loot.Keys);
         Assert.Equal((390, 70, 220), (glukhar.Health, glukhar.HeadHealth, glukhar.ChestHealth));
 
         // Going by the plates and not the vest around them.

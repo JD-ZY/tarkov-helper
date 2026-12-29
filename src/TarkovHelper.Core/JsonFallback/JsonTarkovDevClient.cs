@@ -699,6 +699,10 @@ public partial class JsonTarkovDevClient
                     HeadArmor = ArmorClassesOf(kinds, armorClasses, "Headwear", "FaceCover"),
                     Guards = BuildGuards(spawns, translations),
                     PictureLink = kinds.Select(k => k.Picture).FirstOrDefault(p => p is not null),
+                    Loot = kinds.SelectMany(k => k.Items ?? new List<JsonMobLootDto>())
+                        .Where(i => i.Id is not null && i.Attributes?.Prevalence >= 1)
+                        .GroupBy(i => i.Id!)
+                        .ToDictionary(g => g.Key, g => g.Max(i => i.Attributes!.Prevalence)),
                 };
             })
             .OrderByDescending(b => b.Chance)
@@ -1664,8 +1668,27 @@ public partial class JsonTarkovDevClient
         [JsonPropertyName("equipment")]
         public List<JsonMobItemDto>? Equipment { get; set; }
 
+        [JsonPropertyName("items")]
+        public List<JsonMobLootDto>? Items { get; set; }
+
         // Null for the whole body.
         public int HealthOf(string? part) => (int)(Health ?? new List<JsonMobHealthDto>()).Where(h => part is null || h.Id == part).Sum(h => h.Max);
+    }
+
+    private class JsonMobLootDto
+    {
+        [JsonPropertyName("id")]
+        public string? Id { get; set; }
+
+        [JsonPropertyName("attributes")]
+        public JsonMobLootAttributesDto? Attributes { get; set; }
+    }
+
+    private class JsonMobLootAttributesDto
+    {
+        // Percent.
+        [JsonPropertyName("prevalence")]
+        public double Prevalence { get; set; }
     }
 
     private class JsonMobHealthDto

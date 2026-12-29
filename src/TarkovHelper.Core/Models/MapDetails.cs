@@ -96,6 +96,9 @@ public class BossSpawn
     // Who comes along. Its own name if it's one of a group.
     public List<BossGuards> Guards { get; set; } = new();
     public string? PictureLink { get; set; }
+
+    // What it often has on it: item ID -> chance in percent.
+    public Dictionary<string, double> Loot { get; set; } = new();
 }
 
 public class BossGuards
