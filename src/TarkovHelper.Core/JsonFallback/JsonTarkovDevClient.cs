@@ -1057,6 +1057,7 @@ public partial class JsonTarkovDevClient
                     TargetIds = o.TargetNames ?? new List<string>(),
                     Parts = (o.Item is not null && o.Type == "buildWeapon" ? new[] { o.Item } : Array.Empty<string>())
                         .Concat(o.ContainsAll ?? new List<string>()).Select(ToItem).ToList(),
+                    Limits = o.Type == "buildWeapon" ? LimitsOf(o) : null,
                     Conditions = DescribeConditions(o, ItemName, ShortName),
                 }).ToList(),
                 Experience = dto.Experience,

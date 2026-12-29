@@ -31,6 +31,10 @@ public class QuestNotesTests
             "With any suppressor",
         }, task.Objectives[0].Conditions);
         Assert.Equal(new[] { "hk", "peq" }, task.Objectives[0].Parts.Select(p => p.Id));
+        var limits = task.Objectives[0].Limits!;
+        Assert.Equal((50d, 310d, 3.8), (limits.MinErgonomics, limits.MaxRecoil, limits.MaxWeightKg));
+        Assert.Equal((null, null), (limits.MinMagazine, limits.MaxWidth));
+        Assert.Equal(new[] { "peq" }, limits.Parts);
     }
 
     [Fact]

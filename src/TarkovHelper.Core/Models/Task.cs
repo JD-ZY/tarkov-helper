@@ -92,6 +92,9 @@ public class TaskObjective
     // be on it.
     public List<Item> Parts { get; set; } = new();
 
+    // Also for building a weapon.
+    public BuildLimits? Limits { get; set; }
+
     // What the description leaves out, ready to show: how a weapon has to be
     // built, or which weapons count.
     public List<string> Conditions { get; set; } = new();

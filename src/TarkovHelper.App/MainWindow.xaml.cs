@@ -28,6 +28,7 @@ public partial class MainWindow : AppWindow
     private readonly SeasonRepository _seasonRepository;
     private readonly TraderRepository _traderRepository;
     private readonly TradeRepository _tradeRepository;
+    private readonly WeaponPartRepository _weaponPartRepository;
     private readonly ItemPictureRepository _itemPictures;
     private readonly PlayerCharacterRepository _characterRepository;
     private readonly StashRepository _stashRepository;
@@ -83,6 +84,7 @@ public partial class MainWindow : AppWindow
         _seasonRepository = new SeasonRepository(client, appDataFolder);
         _traderRepository = new TraderRepository(client, appDataFolder);
         _tradeRepository = new TradeRepository(client, appDataFolder);
+        _weaponPartRepository = new WeaponPartRepository(client, appDataFolder);
         _characterRepository = new PlayerCharacterRepository(appDataFolder);
         _stashRepository = new StashRepository(appDataFolder);
         _itemPictures = new ItemPictureRepository(appDataFolder, Path.Combine(IconsPath, "images"));
@@ -159,6 +161,7 @@ public partial class MainWindow : AppWindow
             : nav == AmmoNav ? AmmoPage
             : nav == HideoutNav ? HideoutPage
             : nav == GearNav ? GearPage
+            : nav == BuildsNav ? BuildsPage
             : nav == TradersNav ? TradersPage
             : nav == SeasonNav ? SeasonPage
             : nav == SettingsNav ? SettingsPage
@@ -221,6 +224,10 @@ public partial class MainWindow : AppWindow
         else if (Pages.SelectedItem == GearPage)
         {
             RefreshGear();
+        }
+        else if (Pages.SelectedItem == BuildsPage)
+        {
+            RefreshBuilds();
         }
         else if (Pages.SelectedItem == TradersPage)
         {

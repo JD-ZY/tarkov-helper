@@ -151,6 +151,11 @@ tarkov.dev's data that are easy to get wrong:
 - Which headsets fit under a helmet comes from both items' `conflictingItems`.
   `blocksHeadphones` is false for nearly every helmet that does block them.
 - Shotgun damage in the data is per pellet.
+- `WeaponBuilder` finds the best parts for a weapon, or ones within a Gunsmith
+  quest's limits (`BuildLimits`). Its sums match tarkov.dev's 395 presets: recoil
+  percentages add up, and a quest's recoil limit is for up and sideways together.
+  It solved all 30 build quests, but none was tried in the game.
+- A part's root `recoilModifier` is in percent, the one in `properties` a fraction.
 
 ## Quest steps
 

@@ -38,7 +38,7 @@ public class QuestRepository
     // requirements and faction, for the raid plan and keep list.
     // v8: added rewards, and heights for telling floors apart.
     // v9: added weapon builds, what makes a quest fail, pictures and Kappa.
-    private const int CacheSchemaVersion = 10;
+    private const int CacheSchemaVersion = 11;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;

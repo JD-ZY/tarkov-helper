@@ -175,6 +175,8 @@ public partial class MainWindow
                 .Where(k => k.Count > 0)
                 .DistinctBy(RaidPlanner.ChoiceName)
                 .Select(k => (RaidPlanner.ChoiceName(k) + (_stash.HasAny(k) ? ", you have it" : string.Empty), (Action)(() => ShowItem(k[0].Id)))));
+            AddLinks(QuestDetailsBody, "How to build it", task.Objectives.Where(o => !o.IsComplete && o.Limits is not null && o.Parts.Count > 0)
+                .Select(o => ($"Show parts for a {o.Parts[0].Name} that passes", (Action)(() => ShowBuildFor(o.Parts[0].Id, o)))));
             AddLinks(QuestDetailsBody, "Weapon and parts", task.Objectives.Where(o => !o.IsComplete)
                 .SelectMany(o => o.Parts)
                 .Select(i => (i.Name, (Action)(() => ShowItem(i.Id)))));

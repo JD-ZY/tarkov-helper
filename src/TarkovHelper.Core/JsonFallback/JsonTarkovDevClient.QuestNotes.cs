@@ -47,6 +47,29 @@ public partial class JsonTarkovDevClient
         return lines;
     }
 
+    private static BuildLimits LimitsOf(JsonObjectiveDto objective)
+    {
+        var build = objective.BuildAttributes;
+        return new BuildLimits
+        {
+            MinErgonomics = Min(build?.Ergonomics),
+            MaxRecoil = Max(build?.Recoil),
+            MaxWeightKg = Max(build?.Weight),
+            MinMagazine = (int?)Min(build?.MagazineCapacity),
+            MaxMagazine = (int?)Max(build?.MagazineCapacity),
+            MinSightRange = (int?)Min(build?.EffectiveDistance),
+            MinWidth = (int?)Min(build?.Width),
+            MaxWidth = (int?)Max(build?.Width),
+            MinHeight = (int?)Min(build?.Height),
+            MaxHeight = (int?)Max(build?.Height),
+            Parts = objective.ContainsAll ?? new(),
+            Categories = objective.ContainsCategory ?? new(),
+        };
+
+        static double? Min(JsonLimitDto? limit) => limit is { Value: > 0 } && limit.CompareMethod?.StartsWith('<') != true ? limit.Value : null;
+        static double? Max(JsonLimitDto? limit) => limit is { Value: > 0 } && limit.CompareMethod?.StartsWith('>') != true ? limit.Value : null;
+    }
+
     // Zero means it isn't asked for.
     private static string? Limit(string name, JsonLimitDto? limit, string unit) => limit is null || limit.Value <= 0 ? null
         : $"{name}: {limit.Value.ToString("0.##", CultureInfo.InvariantCulture)}{unit} " +

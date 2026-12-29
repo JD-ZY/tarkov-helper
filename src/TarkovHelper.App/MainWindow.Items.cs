@@ -238,6 +238,10 @@ public partial class MainWindow
         {
             AddLinks(ItemDetailsBody, "With all its parts", new[] { ($"{complete.Name}, {complete.Width}x{complete.Height}, {complete.WeightKg:0.##} kg", (Action)(() => ShowItem(completeId))) });
         }
+        if (item.Gear?.Kind == GearKind.Weapon)
+        {
+            AddLinks(ItemDetailsBody, "Best parts", new[] { ("Put together a build", (Action)(() => ShowBuildFor(item.Id))) });
+        }
         AddSection(ItemDetailsBody, "Prices", DescribePrices(item));
 
         var quests = _allTasks

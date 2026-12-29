@@ -108,6 +108,7 @@
                         <RadioButton x:Name="KeysNav" Content="Keys" Tag="&#xE8D7;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                         <RadioButton x:Name="AmmoNav" Content="Ammo" Tag="&#xF272;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                         <RadioButton x:Name="GearNav" Content="Gear" Tag="&#xEA18;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                        <RadioButton x:Name="BuildsNav" Content="Builds" Tag="&#xE90F;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                         <RadioButton x:Name="HideoutNav" Content="Hideout" Tag="&#xE80F;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                         <RadioButton x:Name="TradersNav" Content="Traders" Tag="&#xE716;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                         <RadioButton x:Name="SeasonNav" Content="Season" Tag="&#xE787;" Style="{StaticResource NavButton}" Checked="OnNavChecked" Visibility="Collapsed" />
@@ -621,6 +622,75 @@
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="TextWrapping" Value="Wrap" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- Builds -->
+                <TabItem x:Name="BuildsPage">
+                    <DockPanel Margin="24,18,24,16">
+                        <TextBlock DockPanel.Dock="Top" Text="Weapon builds" Style="{StaticResource PageTitle}" />
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageHint}"
+                                   Text="The best parts for a weapon out of the ones you can get. It also works out the weapons that quests like Gunsmith ask for." />
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <ComboBox x:Name="BuildWeaponComboBox" Width="300" Height="33" Margin="0,0,8,6" DisplayMemberPath="Name" SelectionChanged="OnBuildWeaponChanged" AutomationProperties.Name="Weapon"
+                                      ToolTip="Start typing a name to jump to it" />
+                            <ComboBox x:Name="BuildGoalComboBox" Width="230" Height="33" Margin="0,0,8,6" DisplayMemberPath="Name" SelectionChanged="OnBuildChoiceChanged" AutomationProperties.Name="What the build is for" />
+                            <ComboBox x:Name="BuildSourceComboBox" Width="250" Height="33" Margin="0,0,8,6" SelectionChanged="OnBuildChoiceChanged" SelectedIndex="1" AutomationProperties.Name="Where parts may come from">
+                                <ComboBoxItem Content="Parts my traders sell" />
+                                <ComboBoxItem Content="My traders and the flea market" />
+                                <ComboBoxItem Content="Any part in the game" />
+                            </ComboBox>
+                            <CheckBox x:Name="BuildSilencedCheckBox" Content="With a suppressor" Margin="8,0,0,6" VerticalAlignment="Center" Click="OnBuildChoiceChanged" />
+                        </WrapPanel>
+                        <TextBlock DockPanel.Dock="Top" x:Name="BuildStatusText" Style="{StaticResource OptionalText}" Foreground="{StaticResource WarnBrush}" Margin="0,0,0,10" />
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <Border DockPanel.Dock="Left" Background="{StaticResource PanelBrush}" CornerRadius="3" Padding="10" Margin="0,0,12,0" VerticalAlignment="Top">
+                                <Image x:Name="BuildPicture" Width="150" Height="76" />
+                            </Border>
+                            <WrapPanel x:Name="BuildNumbers" />
+                        </DockPanel>
+                        <DataGrid x:Name="BuildGrid" MouseDoubleClick="OnBuildDoubleClick" CanUserSortColumns="False">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="60" MinWidth="60">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Image Source="{Binding Id, Converter={StaticResource ItemIcons}}" Height="30" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Part" Binding="{Binding Name}" Width="*" MinWidth="200">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                            <Setter Property="Margin" Value="{Binding Indent}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsWanted}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                    <Setter Property="ToolTip" Value="The quest asks for this one" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Recoil" Binding="{Binding Recoil}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Ergonomics" Binding="{Binding Ergonomics}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Get it from" Binding="{Binding Source}" Width="1.1*" MinWidth="180">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOnWeapon}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsLocked}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>

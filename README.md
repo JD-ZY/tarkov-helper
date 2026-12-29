@@ -37,6 +37,8 @@ your quests and raids by itself, and shows you where you are on the map.
   armour, and which upgrades you can build now.
 - **Gear:** compare weapons, armour, helmets, headsets, bags, medicine and more, and
   see who sells them to you.
+- **Builds:** the best parts for any weapon out of the ones you can get, and a build
+  that passes for each weapon quests like Gunsmith ask for.
 - **Traders:** what the next loyalty level takes and gives.
 - **Season:** what's different in PvP Season, with a planner for its perks.
 - Search everything with **Ctrl+F**, make the text bigger, or save your progress to a
