@@ -404,8 +404,8 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Found in raid" Binding="{Binding FoundInRaid}" Width="Auto" MinWidth="70" />
-                                <DataGridTextColumn Header="For quests" Binding="{Binding Quests}" Width="*" MinWidth="150" ElementStyle="{StaticResource Wrap}" />
-                                <DataGridTextColumn Header="For hideout" Binding="{Binding Hideout}" Width="*" MinWidth="130" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Needed for" Binding="{Binding NeededFor}" Width="*" MinWidth="150" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="How to get it" Binding="{Binding HowToGet}" Width="1.1*" MinWidth="170" CanUserSort="False" ElementStyle="{StaticResource Wrap}" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>

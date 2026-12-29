@@ -9,7 +9,15 @@ public class LooseLoot
 {
     private readonly Dictionary<string, List<LooseLootSpot>> _byMap;
 
-    public LooseLoot(Dictionary<string, List<LooseLootSpot>>? byMap = null) => _byMap = byMap ?? new();
+    private readonly Lazy<ILookup<string, (string Map, int Spots)>> _mapsByItem;
+
+    public LooseLoot(Dictionary<string, List<LooseLootSpot>>? byMap = null)
+    {
+        _byMap = byMap ?? new();
+        _mapsByItem = new(() => _byMap.Keys.Where(m => MapNames.BaseName(m) == m)
+            .SelectMany(m => ItemsOn(m).Select(i => (Item: i.Key, Map: m, Spots: i.Value)))
+            .ToLookup(x => x.Item, x => (x.Map, x.Spots)));
+    }
 
     // Every spot on a map that can have one of these items.
     public List<LooseLootSpot> SpotsFor(IReadOnlySet<string> itemIds, string map) =>
@@ -22,9 +30,5 @@ public class LooseLoot
     // The maps an item can be found on, most spots first. Without the variants
     // (see MapNames), which would list some maps twice.
     public List<(string Map, int Spots)> MapsFor(string itemId) =>
-        _byMap.Where(m => MapNames.BaseName(m.Key) == m.Key)
-            .Select(m => (Map: m.Key, Spots: m.Value.Count(s => s.ItemIds.Contains(itemId))))
-            .Where(m => m.Spots > 0)
-            .OrderByDescending(m => m.Spots)
-            .ToList();
+        _mapsByItem.Value[itemId].OrderByDescending(m => m.Spots).ToList();
 }

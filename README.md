@@ -32,7 +32,8 @@ your quests and raids by itself, and shows you where you are on the map.
   your quests want.
 - **Items:** point at an item in Tarkov and press **Alt+Left Click** to see what it's
   worth and whether a quest or your hideout needs it.
-- **Keep list:** everything you shouldn't sell yet, and how many you have.
+- **Keep list:** everything you shouldn't sell yet, how many you have and
+  where to get the rest.
 - **Keys, ammo and hideout:** what each key opens, which rounds go through which
   armour, and which upgrades you can build now.
 - **Gear:** compare weapons, armour, helmets, headsets, bags, medicine and more, and

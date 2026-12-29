@@ -4,8 +4,9 @@ namespace TarkovHelper.App;
 
 public class KeepListRow
 {
-    public KeepListRow(KeepListEntry entry, Stash stash)
+    public KeepListRow(KeepListEntry entry, Stash stash, IEnumerable<string> howToGet)
     {
+        HowToGet = string.Join("\n", howToGet);
         Entry = entry;
         Have = stash.CountFor(entry);
     }
@@ -26,6 +27,6 @@ public class KeepListRow
     public string FoundInRaid => Entry.FoundInRaidCount == 0 ? string.Empty
         : Entry.FoundInRaidCount == Entry.Count ? "All"
         : $"{Entry.FoundInRaidCount} of them";
-    public string Quests => string.Join(", ", Entry.Quests);
-    public string Hideout => string.Join(", ", Entry.Hideout);
+    public string NeededFor => string.Join(", ", Entry.Quests.Concat(Entry.Hideout));
+    public string HowToGet { get; }
 }

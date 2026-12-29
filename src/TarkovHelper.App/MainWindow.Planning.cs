@@ -49,6 +49,9 @@ public partial class MainWindow
     private List<KeepListEntry> _keepList = new();
     private Stash _stash = new();
 
+    // Item ID -> what it's needed for soon, without what the player has enough of.
+    private Dictionary<string, string> _wantedItems = new();
+
     // Item ID -> what to say about it in a list.
     private Dictionary<string, string> _keepNotes = new();
 
@@ -91,6 +94,7 @@ public partial class MainWindow
                 wanted.TryAdd(item.Id!, string.Join(", ", entry.Quests.Concat(entry.Hideout)));
             }
         }
+        _wantedItems = wanted;
         _map.SetWantedItems(wanted);
     }
 
@@ -106,10 +110,11 @@ public partial class MainWindow
         var shown = KeepListSoonCheckBox.IsChecked == true
             ? KeepList.Build(_allTasks, _allStations, _character, onlySoon: true)
             : _keepList;
+        var howToGet = new HowToGet(_items, _trades, _allStations, _looseLoot, _character, _allTasks);
         var query = KeepListSearchBox.Text.Trim();
         var rows = shown
             .Where(e => query.Length == 0 || e.Items.Any(i => i.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
-            .Select(e => new KeepListRow(e, _stash))
+            .Select(e => new KeepListRow(e, _stash, howToGet.Describe(e)))
             .Where(r => KeepListMissingCheckBox.IsChecked != true || !r.HasEnough)
             .ToList();
 
@@ -251,6 +256,17 @@ public partial class MainWindow
             .OrderBy(l => l.KeyName)
             .Select(l => (l.KeyName, (Action)(() => ShowItem(l.KeyId)))));
         AddNeeds("Items to bring", plan.ItemsToBring);
+
+        const int mostFinds = 10;
+        var finds = (_looseLoot?.ItemsOn(map) ?? new())
+            .Where(i => _wantedItems.ContainsKey(i.Key) && _itemNames.ContainsKey(i.Key))
+            .OrderByDescending(i => i.Value).ToList();
+        AddLinks(RaidPlanNeedsPanel, "You need these, and they can lie around here", finds.Take(mostFinds)
+            .Select(i => ($"{_itemNames[i.Key]} ({i.Value} {(i.Value == 1 ? "spot" : "spots")})", (Action)(() => ShowSpotsOn(map, i.Key)))));
+        if (finds.Count > mostFinds)
+        {
+            AddText(RaidPlanNeedsPanel, $"And {finds.Count - mostFinds} more, see the Loot tab of the map.", "DimBrush");
+        }
 
         AddLinks(RaidPlanNeedsPanel, "Bosses", (_mapDetails.GetValueOrDefault(map)?.Bosses ?? new())
             .Where(b => !b.IsTriggered)

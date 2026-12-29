@@ -81,6 +81,7 @@ public partial class MainWindow
             {
                 _trades = trades;
                 ShowSelectedItem();
+                RefreshPage();
             }
         }
         catch (Exception ex)
@@ -103,6 +104,7 @@ public partial class MainWindow
             _looseLoot = await _lootRepository.LoadLooseAsync(forceRefresh);
             _map.SetLooseLoot(_looseLoot);
             ShowSelectedItem();
+            RefreshPage();
         }
         catch (Exception ex)
         {
