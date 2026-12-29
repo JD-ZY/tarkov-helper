@@ -606,8 +606,15 @@ public partial class JsonTarkovDevClient
                 continue;
             }
 
+            var scavs = (dto.Spawns ?? new List<JsonSpawnDto>())
+                .Where(s => s.Position is not null && s.Sides?.Contains("scav") == true && s.Categories?.Contains("bot") == true)
+                .ToLookup(s => s.Categories!.Contains("sniper") || s.ZoneName?.Contains("snipe", StringComparison.OrdinalIgnoreCase) == true, s => s.Position!);
+
             result[dto.NormalizedName] = new MapDetails
             {
+                ScavSpawns = ToPoints(scavs[false].ToList()),
+                SniperScavs = ToPoints(scavs[true].ToList()),
+                AccessItems = dto.AccessKeys ?? new List<string>(),
                 Hazards = (dto.Hazards ?? new List<JsonHazardDto>())
                     .Where(h => h.HazardType is not null && h.Outline is { Count: >= 3 })
                     .Select(h => new HazardZone { Type = h.HazardType!, Outline = ToPoints(h.Outline) })
@@ -1533,6 +1540,9 @@ public partial class JsonTarkovDevClient
         [JsonPropertyName("spawns")]
         public List<JsonSpawnDto>? Spawns { get; set; }
 
+        [JsonPropertyName("accessKeys")]
+        public List<string>? AccessKeys { get; set; }
+
         [JsonPropertyName("transits")]
         public List<JsonPlaceDto>? Transits { get; set; }
 
@@ -1617,6 +1627,10 @@ public partial class JsonTarkovDevClient
         // "player" is for real players; the rest is for bots.
         [JsonPropertyName("categories")]
         public List<string>? Categories { get; set; }
+
+        // Few of the places for sniper Scavs have a category that says so.
+        [JsonPropertyName("zoneName")]
+        public string? ZoneName { get; set; }
     }
 
     private class JsonArtilleryDto

@@ -33,7 +33,9 @@ public partial class MapView
         AddLayer("My quests", MapScene.QuestColor, null, d.ShowQuests, v => d.ShowQuests = v);
         AddLayer("My notes", MapScene.PinColor, "Right-click the map and give the pin a name to keep it", d.ShowNotes, v => d.ShowNotes = v);
         AddLayer("Boss areas", MapScene.BossColor, null, d.ShowBosses, v => d.ShowBosses = v);
-        AddLayer("Mines and snipers", MapScene.MineColor, "Red for mines and traps, orange for snipers", d.ShowDangers, v => d.ShowDangers = v);
+        AddLayer("Sniper Scavs", MapScene.ScavColor, "Scavs that stay up high and shoot from far away", d.ShowSniperScavs, v => d.ShowSniperScavs = v);
+        AddLayer("Other Scavs", MapScene.ScavColor, "Every spot Scavs can appear in, for when you have to find some", d.ShowScavs, v => d.ShowScavs = v);
+        AddLayer("Mines and border snipers", MapScene.MineColor, "Red for mines and traps, orange for where snipers guard the edge of the map", d.ShowDangers, v => d.ShowDangers = v);
         AddLayer("Mortar strikes", MapScene.MortarColor, "The areas shells can land in this season", d.ShowMortars, v => d.ShowMortars = v, _mortarsCheckBox);
         AddLayer("PMC spawns", MapScene.SpawnColor, "Where PMCs can start. Comes on by itself for the first 5 minutes of a raid.", false, _ => UpdateSpawns(), _spawnsCheckBox);
         AddLayer("Locked doors", MapScene.PlainColor, "Point at one to see which key it needs", d.ShowLocks, v => d.ShowLocks = v, _locksCheckBox);
@@ -156,6 +158,15 @@ public partial class MapView
         if (_spawnsCheckBox.IsChecked == true)
         {
             markers.AddRange(OtherSpawns().Select(s => Marker(MarkerKind.Spawn, s, "PMC spawn", MapScene.SpawnColor)));
+        }
+
+        if (_display.ShowScavs)
+        {
+            markers.AddRange(details.ScavSpawns.Select(s => Marker(MarkerKind.Scav, s, "Scavs", MapScene.ScavColor, "Can appear here")));
+        }
+        if (_display.ShowSniperScavs)
+        {
+            markers.AddRange(details.SniperScavs.Select(s => Marker(MarkerKind.SniperScav, s, "Sniper Scav", MapScene.ScavColor, "Can be up here, watching for players")));
         }
 
         if (_display.ShowLocks)

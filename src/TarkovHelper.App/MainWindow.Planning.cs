@@ -226,6 +226,17 @@ public partial class MainWindow
             AddQuestPlan(quest, "Any map: ");
         }
 
+        if (_mapDetails.GetValueOrDefault(map) is { } details)
+        {
+            if (details.Players.Length > 0)
+            {
+                AddText(RaidPlanNeedsPanel, $"{MapNames.Display(map)} has {details.Players} PMCs in a raid.", "DimBrush");
+            }
+            AddLinks(RaidPlanNeedsPanel, "Gets you in", details.AccessItems
+                .Where(_itemNames.ContainsKey)
+                .Select(i => (_itemNames[i], (Action)(() => ShowItem(i)))));
+        }
+
         AddSection(RaidPlanNeedsPanel, "Keys to bring", plan.Keys.Select(k => k.Label).DefaultIfEmpty("None"));
         AddSection(RaidPlanNeedsPanel, "Items to bring", plan.ItemsToBring.Select(i => i.Label).DefaultIfEmpty("None"));
 

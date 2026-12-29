@@ -117,6 +117,14 @@ public class MapDetails
     public List<MapPoint> PmcSpawns { get; set; } = new();
     public string Players { get; set; } = string.Empty;
 
+    // Where ordinary Scavs can turn up, and the ones that stay up high and
+    // shoot from far away.
+    public List<MapPoint> ScavSpawns { get; set; } = new();
+    public List<MapPoint> SniperScavs { get; set; } = new();
+
+    // Item IDs that let a player onto the map at all, like The Lab's keycard.
+    public List<string> AccessItems { get; set; } = new();
+
     // Ways to walk to another map.
     public List<MapPlace> Transits { get; set; } = new();
     public List<LockedDoor> Locks { get; set; } = new();

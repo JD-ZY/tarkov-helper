@@ -10,7 +10,7 @@ namespace TarkovHelper.Core;
 // Bosses differ per mode, so each has its own file.
 public class MapDetailsRepository
 {
-    private const int CacheSchemaVersion = 7;
+    private const int CacheSchemaVersion = 8;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;

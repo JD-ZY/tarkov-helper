@@ -9,6 +9,7 @@ namespace TarkovHelper.App;
 public enum MarkerKind
 {
     // In the order they're drawn, so the last ones end up on top.
+    Scav,
     OtherLoot,
     BestLoot,
     Gun,
@@ -17,6 +18,7 @@ public enum MarkerKind
     Padlock,
     BtrStop,
     Spawn,
+    SniperScav,
     Item,
     Note,
     Transit,
@@ -280,14 +282,15 @@ public sealed class MapScene
         MarkerKind.Gun => "\uE7C9",
         MarkerKind.BtrStop => "\uE806",
         MarkerKind.Spawn => "\uE77B",
+        MarkerKind.SniperScav => "\uF272",
         MarkerKind.Note => "\uE70B",
         _ => string.Empty,
     };
 
     private static void DrawMarker(SKCanvas canvas, SKPoint place, MapMarker marker, bool isOnOtherFloor, bool isSmall)
     {
-        // Extracts matter whichever floor is showing.
-        var alpha = isOnOtherFloor && marker.Kind != MarkerKind.Extract ? (byte)110 : (byte)255;
+        // These matter whichever floor is showing.
+        var alpha = isOnOtherFloor && marker.Kind is not (MarkerKind.Extract or MarkerKind.SniperScav) ? (byte)110 : (byte)255;
         using var fill = new SKPaint { Color = marker.Color.WithAlpha(alpha), IsAntialias = true };
         using var edge = new SKPaint { Color = SKColors.Black.WithAlpha(alpha), IsAntialias = true, IsStroke = true, StrokeWidth = 1.2f };
 
@@ -421,7 +424,7 @@ public sealed class MapScene
         using var font = new SKFont(TextFace, size);
         foreach (var marker in visible.OrderByDescending(m => m.IsHighlighted).ThenByDescending(m => m.Kind))
         {
-            if (marker.Kind is MarkerKind.OtherLoot or MarkerKind.BestLoot or MarkerKind.Spawn or MarkerKind.Item or MarkerKind.Padlock || (marker.Kind < MarkerKind.Note && (!isClose || isSmall)))
+            if (marker.Kind is MarkerKind.Scav or MarkerKind.OtherLoot or MarkerKind.BestLoot or MarkerKind.Spawn or MarkerKind.Item or MarkerKind.Padlock || (marker.Kind < MarkerKind.Note && (!isClose || isSmall)))
             {
                 continue;
             }

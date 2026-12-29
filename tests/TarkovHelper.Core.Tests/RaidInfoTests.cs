@@ -151,6 +151,25 @@ public class RaidInfoTests
     }
 
     [Fact]
+    public void ScavSpawns_AreToldApartFromSniperScavsAndPlayers()
+    {
+        const string json = """
+            { "data": { "maps": { "a": { "normalizedName": "the-lab", "accessKeys": ["keycard"], "spawns": [
+                { "position": { "x": 1 }, "sides": ["scav"], "categories": ["player", "bot"], "zoneName": "ZoneDormitory" },
+                { "position": { "x": 2 }, "sides": ["scav"], "categories": ["bot"], "zoneName": "ZoneSnipeTower" },
+                { "position": { "x": 3 }, "sides": ["scav"], "categories": ["bot", "sniper"] },
+                { "position": { "x": 4 }, "sides": ["scav"], "categories": ["player", "botpmc"] },
+                { "position": { "x": 5 }, "sides": ["pmc"], "categories": ["player"] },
+                { "position": { "x": 6 }, "sides": ["scav"], "categories": ["boss"] } ] } } } }
+            """;
+        var map = JsonTarkovDevClient.ParseMapDetails(JsonSerializer.Deserialize<JsonElement>(json), new Dictionary<string, string>())["the-lab"];
+
+        Assert.Equal(1, Assert.Single(map.ScavSpawns).X);
+        Assert.Equal(new[] { 2f, 3f }, map.SniperScavs.Select(s => s.X));
+        Assert.Equal("keycard", Assert.Single(map.AccessItems));
+    }
+
+    [Fact]
     public void MapDetails_HasHazardsWithAnOutline()
     {
         var hazard = Assert.Single(Reserve().Hazards);

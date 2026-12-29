@@ -65,6 +65,8 @@ public class DisplaySettings
     public bool ShowQuests { get; set; } = true;
     public bool ShowDangers { get; set; } = true;
     public bool ShowBosses { get; set; } = true;
+    public bool ShowSniperScavs { get; set; } = true;
+    public bool ShowScavs { get; set; }
     public bool ShowLocks { get; set; }
     public bool ShowPadlocks { get; set; }
     public bool ShowMortars { get; set; } = true;
