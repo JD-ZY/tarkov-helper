@@ -13,8 +13,14 @@ public class PlayerCharacter
     // "BEAR", "USEC", or null if not entered.
     public string? Faction { get; set; }
 
-    // Highest trader loyalty level reached, 1-4.
+    // Loyalty level with each trader, by name.
+    public Dictionary<string, int> TraderLevels { get; set; } = new();
+
+    // One level for all of them, from before they were set one by one. Still
+    // counts for any that haven't been.
     public int TraderLevel { get; set; } = 1;
+
+    public int LevelWith(string traderName) => TraderLevels.GetValueOrDefault(traderName, TraderLevel);
 }
 
 public class PlayerCharacterRepository

@@ -62,7 +62,7 @@ public partial class MainWindow
         var rows = _allAmmoRows
             .Where(r => (query.Length == 0 || r.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || r.Caliber.Contains(query, StringComparison.OrdinalIgnoreCase)) &&
                 (caliber is null or AnyCaliber || r.Caliber == caliber) &&
-                (!buyableOnly || AmmoGuide.CanBuy(r.AmmoData, _character.TraderLevel, completedQuests)))
+                (!buyableOnly || AmmoGuide.CanBuy(r.AmmoData, _character, completedQuests)))
             .ToList();
 
         // Keeps the order the player clicked a column into.

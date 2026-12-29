@@ -75,7 +75,7 @@ public static class QuestAvailability
         QuestTask task, IReadOnlyDictionary<string, QuestTask> tasksById, PlayerCharacter character) =>
         !task.IsActive &&
         IsAvailable(task, tasksById) &&
-        task.TraderRequirements.All(r => r.Level <= character.TraderLevel) &&
+        task.TraderRequirements.All(r => r.Level <= character.LevelWith(r.TraderName)) &&
         (character.Level is not { } level || (task.MinPlayerLevel ?? 0) <= level) &&
         IsForFaction(task, character);
 

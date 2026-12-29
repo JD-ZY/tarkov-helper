@@ -252,7 +252,7 @@ public partial class MainWindow
     private string DescribeBestAmmo(string caliber)
     {
         var completedQuests = _allTasks.Where(t => t.IsComplete).Select(t => t.Name).ToHashSet();
-        var best = AmmoGuide.BestToBuy(_allAmmoRows.Select(r => r.AmmoData), caliber, _character.TraderLevel, completedQuests);
+        var best = AmmoGuide.BestToBuy(_allAmmoRows.Select(r => r.AmmoData), caliber, _character, completedQuests);
         return best is null
             ? $"Traders don't sell you any yet. See all {Calibers.NameOf(caliber)} rounds"
             : $"Best you can buy: {best.ShortName}, penetration {best.PenetrationPower}. {AmmoGuide.Describe(best.PenetrationPower)}.";

@@ -25,7 +25,6 @@ public partial class MainWindow
         _isShowingCharacter = true;
         PlayerLevelBox.Text = _character.Level?.ToString() ?? string.Empty;
         FactionComboBox.SelectedIndex = _character.Faction switch { "BEAR" => 1, "USEC" => 2, _ => 0 };
-        TraderLevelComboBox.SelectedIndex = Math.Clamp(_character.TraderLevel, 1, 4) - 1;
         _isShowingCharacter = false;
     }
 
@@ -39,7 +38,6 @@ public partial class MainWindow
 
         _character.Level = int.TryParse(PlayerLevelBox.Text, out var level) && level > 0 ? level : null;
         _character.Faction = FactionComboBox.SelectedIndex switch { 1 => "BEAR", 2 => "USEC", _ => null };
-        _character.TraderLevel = TraderLevelComboBox.SelectedIndex + 1;
         _characterRepository.Save(_character, _currentGameMode);
         OnProgressChanged();
     }

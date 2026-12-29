@@ -26,6 +26,7 @@ public partial class MainWindow : AppWindow
     private readonly ItemRepository _itemRepository;
     private readonly GoonReportRepository _goonReports;
     private readonly SeasonRepository _seasonRepository;
+    private readonly TraderRepository _traderRepository;
     private readonly TradeRepository _tradeRepository;
     private readonly ItemPictureRepository _itemPictures;
     private readonly PlayerCharacterRepository _characterRepository;
@@ -73,6 +74,7 @@ public partial class MainWindow : AppWindow
         _itemRepository = new ItemRepository(client, appDataFolder);
         _goonReports = new GoonReportRepository(client, appDataFolder);
         _seasonRepository = new SeasonRepository(client, appDataFolder);
+        _traderRepository = new TraderRepository(client, appDataFolder);
         _tradeRepository = new TradeRepository(client, appDataFolder);
         _characterRepository = new PlayerCharacterRepository(appDataFolder);
         _itemPictures = new ItemPictureRepository(appDataFolder, Path.Combine(IconsPath, "images"));
@@ -145,6 +147,7 @@ public partial class MainWindow : AppWindow
             : nav == KeysNav ? KeysPage
             : nav == AmmoNav ? AmmoPage
             : nav == HideoutNav ? HideoutPage
+            : nav == TradersNav ? TradersPage
             : nav == SeasonNav ? SeasonPage
             : nav == SettingsNav ? SettingsPage
             : QuestsPage;
@@ -203,6 +206,10 @@ public partial class MainWindow : AppWindow
         {
             RefreshHideout();
         }
+        else if (Pages.SelectedItem == TradersPage)
+        {
+            RefreshTraders();
+        }
         else if (Pages.SelectedItem == SeasonPage)
         {
             RefreshSeason();
@@ -223,6 +230,7 @@ public partial class MainWindow : AppWindow
             LoadLooseLootAsync(forceRefresh),
             LoadGoonReportAsync(forceRefresh),
             LoadSeasonAsync(forceRefresh),
+            LoadTradersAsync(forceRefresh),
             LoadAmmoAsync(forceRefresh));
     }
 

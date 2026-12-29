@@ -20,6 +20,21 @@ public class SeasonTests
         });
 
     [Fact]
+    public void Traders_WithoutLevelsToGainAreLeftOut()
+    {
+        var traders = JsonTarkovDevClient.ParseTraders(
+            JsonSerializer.Deserialize<JsonElement>("""
+                {"data":{"p":{"imageLink":"https://assets.tarkov.dev/p.webp","levels":[{"level":2,"requiredPlayerLevel":6,"requiredReputation":0.7,"requiredCommerce":0},{"level":1}]},
+                         "f":{"levels":[{"level":0},{"level":1}]},"none":{}}}
+                """),
+            new Dictionary<string, string> { ["p"] = "Prapor" });
+
+        var prapor = Assert.Single(traders);
+        Assert.Equal("Prapor", prapor.Name);
+        Assert.Equal((2, 6, 0.7), (prapor.Levels[1].Level, prapor.Levels[1].PlayerLevel, prapor.Levels[1].Standing));
+    }
+
+    [Fact]
     public void Season_HasItsRulesAndPerks()
     {
         var season = Load();

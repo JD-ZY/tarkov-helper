@@ -44,11 +44,11 @@ public static class AmmoGuide
     }
 
     // The round that gets through the most, of those a player can buy.
-    public static Ammo? BestToBuy(IEnumerable<Ammo> ammo, string caliber, int traderLevel, IReadOnlySet<string> completedQuestNames) =>
-        ammo.Where(a => a.Caliber == caliber && CanBuy(a, traderLevel, completedQuestNames)).MaxBy(a => a.PenetrationPower);
+    public static Ammo? BestToBuy(IEnumerable<Ammo> ammo, string caliber, PlayerCharacter character, IReadOnlySet<string> completedQuestNames) =>
+        ammo.Where(a => a.Caliber == caliber && CanBuy(a, character, completedQuestNames)).MaxBy(a => a.PenetrationPower);
 
     // Traders only; the flea market has its own unlock and prices.
-    public static bool CanBuy(Ammo ammo, int traderLevel, IReadOnlySet<string> completedQuestNames) =>
-        ammo.TraderOffers.Any(o => o.LoyaltyLevel <= traderLevel &&
+    public static bool CanBuy(Ammo ammo, PlayerCharacter character, IReadOnlySet<string> completedQuestNames) =>
+        ammo.TraderOffers.Any(o => o.LoyaltyLevel <= character.LevelWith(o.TraderName) &&
             (o.RequiredQuestName is null || completedQuestNames.Contains(o.RequiredQuestName)));
 }

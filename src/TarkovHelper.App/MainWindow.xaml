@@ -78,6 +78,7 @@
                     <RadioButton x:Name="KeysNav" Content="Keys" Tag="&#xE8D7;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                     <RadioButton x:Name="AmmoNav" Content="Ammo" Tag="&#xF272;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                     <RadioButton x:Name="HideoutNav" Content="Hideout" Tag="&#xE80F;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                    <RadioButton x:Name="TradersNav" Content="Traders" Tag="&#xE716;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
                     <RadioButton x:Name="SeasonNav" Content="Season" Tag="&#xE787;" Style="{StaticResource NavButton}" Checked="OnNavChecked" Visibility="Collapsed" />
                 </StackPanel>
 
@@ -107,14 +108,7 @@
                             <ComboBoxItem Content="BEAR" />
                             <ComboBoxItem Content="USEC" />
                         </ComboBox>
-                        <TextBlock Grid.Row="3" Text="Trader level" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
-                        <ComboBox Grid.Row="3" Grid.Column="1" x:Name="TraderLevelComboBox" SelectedIndex="0" SelectionChanged="OnCharacterChanged" AutomationProperties.Name="Trader level"
-                                  ToolTip="Your highest trader loyalty level. Used for which quests you can start and which ammo you can buy.">
-                            <ComboBoxItem Content="1" />
-                            <ComboBoxItem Content="2" />
-                            <ComboBoxItem Content="3" />
-                            <ComboBoxItem Content="4" />
-                        </ComboBox>
+                        <Button Grid.Row="3" Grid.ColumnSpan="2" Content="Set my trader levels" Style="{StaticResource LinkButton}" Margin="0,2,0,0" Click="OnSetTraderLevelsClick" />
                     </Grid>
                 </Border>
                 <Border />
@@ -549,6 +543,62 @@
                                                 <TextBlock Text="{Binding NextOther}" Style="{StaticResource OptionalText}" Foreground="{StaticResource DimBrush}" Margin="0,6,0,0" />
                                                 <TextBlock Text="{Binding NextGives}" Style="{StaticResource OptionalText}" Foreground="{StaticResource GoodBrush}" Margin="0,6,0,0" />
                                             </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- Traders -->
+                <TabItem x:Name="TradersPage">
+                    <DockPanel Margin="24,18,12,16">
+                        <TextBlock DockPanel.Dock="Top" Text="Traders" Style="{StaticResource PageTitle}" />
+                        <TextBlock DockPanel.Dock="Top" x:Name="TradersHintText" Text="Loading the traders..." Style="{StaticResource PageHint}" />
+                        <ScrollViewer>
+                            <ItemsControl x:Name="TraderList" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Card}" Width="484" Margin="0,0,12,12">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Width="84" Height="84" Background="{StaticResource WindowBrush}" CornerRadius="3" Margin="0,0,16,0" VerticalAlignment="Top">
+                                                    <Image local:WebPicture.Link="{Binding Picture}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <Button Content="&#xE738;" Style="{StaticResource IconButton}" Width="28" Height="28" FontSize="11" Click="OnTraderDownClick" ToolTip="One level down" />
+                                                            <TextBlock Text="{Binding Level}" Width="30" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16" />
+                                                            <Button Content="&#xE710;" Style="{StaticResource IconButton}" Width="28" Height="28" FontSize="11" Click="OnTraderUpClick" ToolTip="One level up" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding NextLevel}" TextWrapping="Wrap" Margin="0,4,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsLevelTooLow}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                                                                        <Setter Property="ToolTip" Value="Your own level is too low for it" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Gives}" Style="{StaticResource OptionalText}" Foreground="{StaticResource GoodBrush}" Margin="0,4,0,0" />
+                                                    <ProgressBar Value="{Binding QuestsDone, Mode=OneWay}" Maximum="{Binding QuestsTotal, Mode=OneWay}" Margin="0,10,0,4" />
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right" Content="Show quests" Style="{StaticResource LinkButton}" Click="OnTraderQuestsClick" />
+                                                        <TextBlock Text="{Binding Quests}" Foreground="{StaticResource DimBrush}" />
+                                                    </DockPanel>
+                                                </StackPanel>
+                                            </DockPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

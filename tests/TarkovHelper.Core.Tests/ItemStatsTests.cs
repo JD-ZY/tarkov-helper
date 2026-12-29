@@ -106,7 +106,7 @@ public class ItemStatsTests
         };
 
         var ammo = new[] { Round("weak", 20, 1), Round("better", 30, 2), Round("best", 50, 4) };
-        Assert.Equal("better", AmmoGuide.BestToBuy(ammo, "a", 2, new HashSet<string>())?.Id);
-        Assert.Null(AmmoGuide.BestToBuy(ammo, "b", 4, new HashSet<string>()));
+        Assert.Equal("better", AmmoGuide.BestToBuy(ammo, "a", new PlayerCharacter { TraderLevel = 2 }, new HashSet<string>())?.Id);
+        Assert.Null(AmmoGuide.BestToBuy(ammo, "b", new PlayerCharacter { TraderLevel = 4 }, new HashSet<string>()));
     }
 }

@@ -258,11 +258,17 @@ public class PlanningTests : IDisposable
         var behindQuest = MakeAmmo(1, new AmmoTraderOffer { TraderName = "Prapor", LoyaltyLevel = 1, PriceRub = 1, RequiredQuestName = "q" });
         var none = new HashSet<string>();
 
-        Assert.False(AmmoGuide.CanBuy(level2, 1, none));
-        Assert.True(AmmoGuide.CanBuy(level2, 2, none));
-        Assert.False(AmmoGuide.CanBuy(behindQuest, 4, none));
-        Assert.True(AmmoGuide.CanBuy(behindQuest, 1, new HashSet<string> { "q" }));
-        Assert.False(AmmoGuide.CanBuy(MakeAmmo(1), 4, none));
+        Assert.False(AmmoGuide.CanBuy(level2, Level(1), none));
+        Assert.True(AmmoGuide.CanBuy(level2, Level(2), none));
+        Assert.False(AmmoGuide.CanBuy(behindQuest, Level(4), none));
+        Assert.True(AmmoGuide.CanBuy(behindQuest, Level(1), new HashSet<string> { "q" }));
+        Assert.False(AmmoGuide.CanBuy(MakeAmmo(1), Level(4), none));
+
+        // A level set for the trader itself goes before the one for all of them.
+        var trader = level2.TraderOffers[0].TraderName;
+        Assert.False(AmmoGuide.CanBuy(level2, new PlayerCharacter { TraderLevel = 4, TraderLevels = { [trader] = 1 } }, none));
+
+        static PlayerCharacter Level(int level) => new() { TraderLevel = level };
     }
 
     [Fact]
