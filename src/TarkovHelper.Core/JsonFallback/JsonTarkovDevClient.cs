@@ -467,7 +467,7 @@ public class JsonTarkovDevClient
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/maps_en", ct);
         var itemNames = await FetchItemNamesAsync(gameMode, ct);
 
-        return ParseExtracts(mapsJson, translations, itemNames);
+        return ParseExtracts(mapsJson, translations, itemNames, isSeason: mode == GameMode.PvpSeason);
     }
 
     // Raid length, hazards and bosses, keyed by map normalizedName.
@@ -477,12 +477,61 @@ public class JsonTarkovDevClient
         var mapsJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/maps", ct);
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/maps_en", ct);
 
-        return ParseMapDetails(mapsJson, translations, await FetchItemNamesAsync(gameMode, ct));
+        return ParseMapDetails(
+            mapsJson, translations, await FetchItemNamesAsync(gameMode, ct), ParseArmorClasses(await FetchJsonAsync($"{BaseUrl}/{gameMode}/items", ct)));
+    }
+
+    // Item ID -> armour class, for armour, plates, rigs, helmets and masks.
+    internal static Dictionary<string, int> ParseArmorClasses(JsonElement itemsRoot)
+    {
+        var classes = new Dictionary<string, int>();
+        if (itemsRoot.TryGetProperty("data", out var data) && data.TryGetProperty("items", out var items))
+        {
+            foreach (var item in items.EnumerateObject())
+            {
+                if (item.Value.TryGetProperty("properties", out var properties) && properties.ValueKind == JsonValueKind.Object &&
+                    properties.TryGetProperty("class", out var armorClass) && armorClass.ValueKind == JsonValueKind.Number &&
+                    armorClass.TryGetInt32(out var value) && value > 0)
+                {
+                    classes[item.Name] = value;
+                }
+            }
+        }
+        return classes;
+    }
+
+    // Where players reported the Goons, by MapNames.BaseName.
+    public async Task<List<GoonReport>> GetGoonReportsAsync(GameMode mode, CancellationToken ct = default) =>
+        ParseGoonReports(await FetchJsonAsync($"{BaseUrl}/{PathFor(mode)}/maps", ct));
+
+    internal static List<GoonReport> ParseGoonReports(JsonElement mapsRoot)
+    {
+        var reports = new List<GoonReport>();
+        if (!mapsRoot.TryGetProperty("data", out var data) || !data.TryGetProperty("maps", out var maps) || !data.TryGetProperty("goonReports", out var list))
+        {
+            return reports;
+        }
+
+        foreach (var report in list.Deserialize<List<JsonGoonReportDto>>(JsonOptions) ?? new List<JsonGoonReportDto>())
+        {
+            if (report.Map is not null && maps.TryGetProperty(report.Map, out var map) &&
+                map.TryGetProperty("normalizedName", out var name) && name.GetString() is { } normalizedName &&
+                long.TryParse(report.Timestamp.ToString(), out var milliseconds))
+            {
+                reports.Add(new GoonReport
+                {
+                    Map = MapNames.BaseName(normalizedName),
+                    SeenAt = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime,
+                });
+            }
+        }
+        return reports;
     }
 
     // Internal (not private) so tests can feed captured JSON fixtures directly.
     internal static Dictionary<string, MapDetails> ParseMapDetails(
-        JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string>? itemNames = null)
+        JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string>? itemNames = null,
+        IReadOnlyDictionary<string, int>? armorClasses = null)
     {
         var result = new Dictionary<string, MapDetails>();
 
@@ -509,6 +558,10 @@ public class JsonTarkovDevClient
                 ? $"Transit to {MapNames.Display(MapNames.BaseName(to))}"
                 : "Transit";
 
+        var mobs = dataElement.TryGetProperty("mobs", out var mobsElement)
+            ? mobsElement.Deserialize<Dictionary<string, JsonMobDto>>(JsonOptions) ?? new Dictionary<string, JsonMobDto>()
+            : new Dictionary<string, JsonMobDto>();
+
         foreach (var mapProperty in mapsElement.EnumerateObject())
         {
             var dto = mapProperty.Value.Deserialize<JsonMapDto>(JsonOptions);
@@ -523,7 +576,7 @@ public class JsonTarkovDevClient
                     .Where(h => h.HazardType is not null && h.Outline is { Count: >= 3 })
                     .Select(h => new HazardZone { Type = h.HazardType!, Outline = ToPoints(h.Outline) })
                     .ToList(),
-                Bosses = BuildBosses(dto, translations),
+                Bosses = BuildBosses(dto, translations, mobs, armorClasses ?? new Dictionary<string, int>()),
                 Players = dto.Players ?? string.Empty,
                 PmcSpawns = PmcSpawns.Group(ToPoints((dto.Spawns ?? new List<JsonSpawnDto>())
                     .Where(s => s.Position is not null && s.Categories?.Contains("player") == true &&
@@ -575,12 +628,15 @@ public class JsonTarkovDevClient
     private static string BossName(string mob, IReadOnlyDictionary<string, string> translations) =>
         mob.StartsWith("untar", StringComparison.Ordinal)
             ? "UNTAR soldiers"
-            : string.Join(' ', translations.GetValueOrDefault(mob, mob).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            : string.Join(' ', translations.GetValueOrDefault(mob, mob).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                .Replace("Black Div.", "Black Division", StringComparison.Ordinal);
 
     // Groups like raiders and rogues have an entry per squad; they become one
     // entry with the best chance of any squad, since adding them up would
     // claim more than the data says.
-    private static List<BossSpawn> BuildBosses(JsonMapDto map, IReadOnlyDictionary<string, string> translations)
+    private static List<BossSpawn> BuildBosses(
+        JsonMapDto map, IReadOnlyDictionary<string, string> translations,
+        IReadOnlyDictionary<string, JsonMobDto> mobs, IReadOnlyDictionary<string, int> armorClasses)
     {
         bool IsTriggered(JsonBossDto b) => b.SpawnTrigger is not null || b.SpawnTime >= map.RaidDuration * 60;
 
@@ -592,6 +648,7 @@ public class JsonTarkovDevClient
                 // Leave out the triggered ones if there are any that come by themselves.
                 var isTriggered = group.All(IsTriggered);
                 var spawns = group.Where(b => isTriggered || !IsTriggered(b)).ToList();
+                var kinds = spawns.Select(b => mobs.GetValueOrDefault(b.Mob!)).OfType<JsonMobDto>().Distinct().ToList();
                 return new BossSpawn
                 {
                     Name = group.Key,
@@ -610,10 +667,54 @@ public class JsonTarkovDevClient
                         .GroupBy(l => l.Zone)
                         .Select(zone => zone.MaxBy(l => l.Chance)!)
                         .ToList(),
+                    Health = kinds.Select(k => k.HealthOf(null)).DefaultIfEmpty().Max(),
+                    HeadHealth = kinds.Select(k => k.HealthOf("Head")).DefaultIfEmpty().Max(),
+                    ChestHealth = kinds.Select(k => k.HealthOf("Chest")).DefaultIfEmpty().Max(),
+                    BodyArmor = ArmorClassesOf(kinds, armorClasses, "Front_plate", "ArmorVest", "TacticalVest"),
+                    HeadArmor = ArmorClassesOf(kinds, armorClasses, "Headwear", "FaceCover"),
+                    Guards = BuildGuards(spawns, translations),
+                    PictureLink = kinds.Select(k => k.Picture).FirstOrDefault(p => p is not null),
                 };
             })
             .OrderByDescending(b => b.Chance)
             .ThenBy(b => b.Name, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    // The data has about 15 sets of gear for each. A class that's in fewer
+    // than one in ten is left out: it says little about the next one.
+    private static List<int> ArmorClassesOf(List<JsonMobDto> kinds, IReadOnlyDictionary<string, int> armorClasses, params string[] slots)
+    {
+        var seen = kinds.SelectMany(k => k.Equipment ?? new List<JsonMobItemDto>())
+            .Where(e => e.Item is not null && slots.Contains(e.Attributes?.Slot) && armorClasses.ContainsKey(e.Item))
+            .ToList();
+
+        // What a vest does depends on the plate in it.
+        if (seen.Exists(e => e.Attributes!.Slot == "Front_plate"))
+        {
+            seen.RemoveAll(e => e.Attributes!.Slot != "Front_plate");
+        }
+        return seen.GroupBy(e => armorClasses[e.Item!]).Where(g => g.Count() * 10 >= seen.Count).Select(g => g.Key).Order().ToList();
+    }
+
+    private static List<BossGuards> BuildGuards(List<JsonBossDto> spawns, IReadOnlyDictionary<string, string> translations)
+    {
+        // "Glukhar Guard (Scout)" and "Glukhar Guard (Assault)" together.
+        string Name(string mob) => BossName(mob, translations).Split(" (")[0];
+
+        var perSpawn = spawns.Select(s => (s.Escorts ?? new List<JsonEscortDto>())
+                .Where(e => e.Mob is not null && e.Amount is { Count: > 0 })
+                .GroupBy(e => Name(e.Mob!))
+                .ToDictionary(g => g.Key, g => (Min: g.Sum(e => e.Amount!.Min(a => a.Count)), Max: g.Sum(e => e.Amount!.Max(a => a.Count)))))
+            .ToList();
+        return perSpawn.SelectMany(s => s.Keys).Distinct()
+            .Select(name => new BossGuards
+            {
+                Name = name,
+                Min = perSpawn.Min(s => s.GetValueOrDefault(name).Min),
+                Max = perSpawn.Max(s => s.GetValueOrDefault(name).Max),
+            })
+            .Where(g => g.Max > 0)
             .ToList();
     }
 
@@ -724,7 +825,8 @@ public class JsonTarkovDevClient
 
     // Internal (not private) so tests can feed captured JSON fixtures directly.
     internal static Dictionary<string, List<MapExtract>> ParseExtracts(
-        JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string>? itemNames = null)
+        JsonElement mapsRoot, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, string>? itemNames = null,
+        bool isSeason = false)
     {
         var result = new Dictionary<string, List<MapExtract>>();
 
@@ -736,21 +838,22 @@ public class JsonTarkovDevClient
 
         string Translate(string key) => translations.TryGetValue(key, out var text) ? text : key;
 
-        foreach (var mapProperty in mapsElement.EnumerateObject())
+        var maps = mapsElement.EnumerateObject()
+            .Select(m => m.Value.Deserialize<JsonMapDto>(JsonOptions))
+            .Where(m => m?.NormalizedName is not null)
+            .Select(m => m!)
+            .ToList();
+        foreach (var dto in maps)
         {
-            var dto = mapProperty.Value.Deserialize<JsonMapDto>(JsonOptions);
-            if (dto?.NormalizedName is null)
-            {
-                continue;
-            }
-
-            var extracts = (dto.Extracts ?? new List<JsonExtractDto>())
-                .Where(e => e.Position is not null)
+            var all = (dto.Extracts ?? new List<JsonExtractDto>()).Where(e => e.Position is not null).ToList();
+            var extracts = all
+                .Where(e => !IsOtherModesCar(e, all) && !IsFromAnotherMap(e, dto, maps))
                 .Select(e => new MapExtract
                 {
                     Id = e.Id ?? string.Empty,
                     Name = e.Name is not null ? Translate(e.Name) : string.Empty,
                     Faction = e.Faction ?? "shared",
+                    IsHeldByUn = isSeason && e.Name is not null && Translate(e.Name).StartsWith("UN ", StringComparison.Ordinal),
                     PaidWith = KeepList.CurrencyName(e.TransferItem?.Item),
                     RequiredItemName = e.TransferItem?.Item is { } itemId && !KeepList.IsCurrency(itemId)
                         ? itemNames?.GetValueOrDefault(itemId) ?? "a special item"
@@ -761,11 +864,28 @@ public class JsonTarkovDevClient
                 })
                 .ToList();
 
-            result[dto.NormalizedName] = extracts;
+            result[dto.NormalizedName!] = extracts;
         }
 
         return result;
     }
+
+    // Every car is listed twice in every mode: as usual, and as the UN's
+    // ("..._UN"), which is PvP Season's. Only the one that's used has a price.
+    private static bool IsOtherModesCar(JsonExtractDto extract, List<JsonExtractDto> all)
+    {
+        const string un = "_UN";
+        var twin = extract.Name is not { } name ? null
+            : name.EndsWith(un, StringComparison.Ordinal) ? name[..^un.Length]
+            : name + un;
+        return extract.TransferItem is null && all.Exists(e => e.Name == twin && e.TransferItem is not null);
+    }
+
+    // Ground Zero's list has a few of Woods' and Streets', far outside the map.
+    private static bool IsFromAnotherMap(JsonExtractDto extract, JsonMapDto map, List<JsonMapDto> maps) =>
+        MapNames.BaseName(map.NormalizedName!) == "ground-zero" &&
+        maps.Exists(m => MapNames.BaseName(m.NormalizedName!) != "ground-zero" && (m.Extracts ?? new List<JsonExtractDto>()).Exists(e =>
+            e.Name == extract.Name && e.Position is { } p && Math.Abs(p.X - extract.Position!.X) + Math.Abs(p.Z - extract.Position.Z) < 30));
 
     // Internal (not private) so tests can feed captured JSON fixtures directly.
     internal static List<QuestTask> ParseTasks(
@@ -1426,6 +1546,74 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("spawnLocations")]
         public List<JsonBossLocationDto>? SpawnLocations { get; set; }
+
+        [JsonPropertyName("escorts")]
+        public List<JsonEscortDto>? Escorts { get; set; }
+    }
+
+    private class JsonEscortDto
+    {
+        [JsonPropertyName("mob")]
+        public string? Mob { get; set; }
+
+        // How many there can be.
+        [JsonPropertyName("amount")]
+        public List<JsonEscortAmountDto>? Amount { get; set; }
+    }
+
+    private class JsonEscortAmountDto
+    {
+        [JsonPropertyName("count")]
+        public int Count { get; set; }
+    }
+
+    private class JsonMobDto
+    {
+        [JsonPropertyName("imagePortraitLink")]
+        public string? Picture { get; set; }
+
+        [JsonPropertyName("health")]
+        public List<JsonMobHealthDto>? Health { get; set; }
+
+        [JsonPropertyName("equipment")]
+        public List<JsonMobItemDto>? Equipment { get; set; }
+
+        // Null for the whole body.
+        public int HealthOf(string? part) => (int)(Health ?? new List<JsonMobHealthDto>()).Where(h => part is null || h.Id == part).Sum(h => h.Max);
+    }
+
+    private class JsonMobHealthDto
+    {
+        [JsonPropertyName("id")]
+        public string? Id { get; set; }
+
+        [JsonPropertyName("max")]
+        public double Max { get; set; }
+    }
+
+    private class JsonMobItemDto
+    {
+        [JsonPropertyName("item")]
+        public string? Item { get; set; }
+
+        [JsonPropertyName("attributes")]
+        public JsonMobItemAttributesDto? Attributes { get; set; }
+    }
+
+    private class JsonMobItemAttributesDto
+    {
+        [JsonPropertyName("slot")]
+        public string? Slot { get; set; }
+    }
+
+    private class JsonGoonReportDto
+    {
+        [JsonPropertyName("map")]
+        public string? Map { get; set; }
+
+        // Milliseconds since 1970, as text.
+        [JsonPropertyName("timestamp")]
+        public JsonElement Timestamp { get; set; }
     }
 
     private class JsonBossLocationDto

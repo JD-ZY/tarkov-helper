@@ -9,7 +9,7 @@ namespace TarkovHelper.Core;
 // extracts cost euros, for one.
 public class ExtractRepository
 {
-    private const int CacheSchemaVersion = 3;
+    private const int CacheSchemaVersion = 4;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;

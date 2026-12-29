@@ -188,6 +188,10 @@ public partial class MainWindow
             .Where(b => !b.IsTriggered)
             .OrderByDescending(b => b.Chance)
             .Select(b => $"{b.Name}: {Math.Round(b.Chance * 100)}%"));
+        if (_goonReport is { } goons)
+        {
+            AddText(RaidPlanNeedsPanel, GoonReportRepository.Describe(goons, DateTime.UtcNow), goons.Map == map ? "WarnBrush" : "DimBrush");
+        }
 
         if (_currentGameMode == GameMode.PvpSeason)
         {

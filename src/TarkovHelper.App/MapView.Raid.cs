@@ -12,7 +12,7 @@ namespace TarkovHelper.App;
 // which bosses and spawns the map has.
 public partial class MapView
 {
-    private sealed record BossRow(string Name, double Percent, string Chance, string Note);
+    private sealed record BossRow(string Name, double Percent, string Chance, string Stats, string Note, string? Picture);
 
     // Where someone started stops mattering once they've had time to move.
     private static readonly TimeSpan SpawnsMatterFor = TimeSpan.FromMinutes(5);
@@ -31,6 +31,7 @@ public partial class MapView
     // Every place the player has been seen this raid.
     private readonly List<PlayerPosition> _trail = new();
     private bool _areSpawnsShownForRaid;
+    private GoonReport? _goonReport;
 
     private MapExtract? _highlightedExtract;
     private List<ExtractRow> _currentExtracts = new();
@@ -263,9 +264,53 @@ public partial class MapView
         {
             notes.Add($"From {boss.FromMinutes} min in");
         }
-        notes.Add(boss.Locations.Count == 0 ? "Can be anywhere" : "Purple areas on the map");
-        return new BossRow(boss.Name, boss.Chance * 100, FormatPercent(boss.Chance), string.Join(". ", notes));
+        if (boss.Locations.Count == 0)
+        {
+            notes.Add("Can be anywhere");
+        }
+
+        var stats = new List<string>();
+        if (boss.Health > 0)
+        {
+            stats.Add($"Health {boss.Health}: head {boss.HeadHealth}, chest {boss.ChestHealth}");
+            stats.Add(boss.BodyArmor.Count == 0 && boss.HeadArmor.Count == 0 ? "No armour"
+                : $"Armour: body {DescribeClasses(boss.BodyArmor)}, head {DescribeClasses(boss.HeadArmor)}");
+        }
+        var company = new List<string>();
+        foreach (var guards in boss.Guards)
+        {
+            var isOwnKind = guards.Name == boss.Name;
+            var extra = isOwnKind ? 1 : 0;
+            var count = guards.Min == guards.Max ? $"{guards.Max + extra}" : $"{guards.Min + extra} to {guards.Max + extra}";
+            if (isOwnKind)
+            {
+                stats.Add($"In groups of {count}");
+            }
+            else
+            {
+                company.Add($"{count}x {guards.Name}");
+            }
+        }
+        if (company.Count > 0)
+        {
+            stats.Add($"With {string.Join(", ", company)}");
+        }
+        return new BossRow(
+            boss.Name, boss.Chance * 100, FormatPercent(boss.Chance), string.Join("\n", stats), string.Join(". ", notes), boss.PictureLink);
     }
+
+    private static string DescribeClasses(List<int> classes) =>
+        classes.Count switch { 0 => "none", 1 => $"class {classes[0]}", _ => $"class {classes[0]} to {classes[^1]}" };
+
+    // Null if nobody has reported them lately.
+    public void SetGoonReport(GoonReport? report)
+    {
+        _goonReport = report;
+        GoonPanel.Visibility = report is null ? Visibility.Collapsed : Visibility.Visible;
+        GoonText.Text = report is null ? string.Empty : $"{GoonReportRepository.Describe(report, DateTime.UtcNow)}. They move between maps.";
+    }
+
+    private void OnGoonMapClick(object sender, RoutedEventArgs e) => PickMap(_goonReport!.Map);
 
     private static string FormatPercent(double chance) => $"{Math.Round(chance * 100)}%";
 

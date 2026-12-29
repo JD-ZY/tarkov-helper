@@ -14,6 +14,9 @@ public class MapExtract
     public string? RequiredItemName { get; set; }
     public string? PaidWith { get; set; }
 
+    // PvP Season: the UN's soldiers hold it, and don't let their enemies leave.
+    public bool IsHeldByUn { get; set; }
+
     public float X { get; set; }
     public float Y { get; set; }
     public float Z { get; set; }

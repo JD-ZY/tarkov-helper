@@ -24,6 +24,7 @@ public partial class MainWindow : AppWindow
     private readonly MapDetailsRepository _mapDetailsRepository;
     private readonly LootRepository _lootRepository;
     private readonly ItemRepository _itemRepository;
+    private readonly GoonReportRepository _goonReports;
     private readonly TradeRepository _tradeRepository;
     private readonly ItemPictureRepository _itemPictures;
     private readonly PlayerCharacterRepository _characterRepository;
@@ -40,6 +41,7 @@ public partial class MainWindow : AppWindow
     // The same map, but telling night Factory and the like apart.
     private string? _currentMapVariantName;
     private CurrentRaid? _currentRaid;
+    private GoonReport? _goonReport;
 
     // The game mode, and so the character, being shown: whichever the logs
     // say was played last.
@@ -68,10 +70,12 @@ public partial class MainWindow : AppWindow
         _mapDetailsRepository = new MapDetailsRepository(client, appDataFolder);
         _lootRepository = new LootRepository(client, appDataFolder);
         _itemRepository = new ItemRepository(client, appDataFolder);
+        _goonReports = new GoonReportRepository(client, appDataFolder);
         _tradeRepository = new TradeRepository(client, appDataFolder);
         _characterRepository = new PlayerCharacterRepository(appDataFolder);
         _itemPictures = new ItemPictureRepository(appDataFolder, Path.Combine(IconsPath, "images"));
         ItemIcons.DownloadedFolder = _itemPictures.Folder;
+        WebPicture.Pictures = new PictureRepository(appDataFolder);
 
         InitializeComponent();
         GoTo(_settings.Display.MainWindow);
@@ -210,6 +214,7 @@ public partial class MainWindow : AppWindow
             LoadExtractsAsync(forceRefresh),
             LoadTradesAsync(forceRefresh),
             LoadLooseLootAsync(forceRefresh),
+            LoadGoonReportAsync(forceRefresh),
             LoadAmmoAsync(forceRefresh));
     }
 
@@ -262,6 +267,26 @@ public partial class MainWindow : AppWindow
         {
             // The raid plan is still useful without extracts, and says so.
             AppLog.Write("Loading extracts", ex);
+        }
+    }
+
+    // Again after each raid, which is when the player picks their next map.
+    private async Task LoadGoonReportAsync(bool forceRefresh)
+    {
+        try
+        {
+            var mode = _currentGameMode;
+            var reports = await _goonReports.LoadAsync(mode, forceRefresh);
+            if (mode == _currentGameMode)
+            {
+                _goonReport = GoonReportRepository.Latest(reports, DateTime.UtcNow);
+                _map.SetGoonReport(_goonReport);
+                RefreshPage();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Loading where the Goons are", ex);
         }
     }
 
@@ -340,6 +365,7 @@ public partial class MainWindow : AppWindow
         _logWatcher.RaidExited += (_, _) => Dispatcher.Invoke(() =>
         {
             RaidStatusText.Text = "Not in a raid";
+            _ = LoadGoonReportAsync(forceRefresh: false);
             _currentRaid = null;
             _map.SetRaid(_currentMapVariantName, _currentRaid);
             ForgetRaidExtracts();

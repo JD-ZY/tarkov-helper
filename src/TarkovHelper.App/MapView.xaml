@@ -1,6 +1,7 @@
 <UserControl x:Class="TarkovHelper.App.MapView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:TarkovHelper.App"
              xmlns:skia="clr-namespace:SkiaSharp.Views.WPF;assembly=SkiaSharp.Views.WPF"
              FontFamily="{StaticResource BodyFont}" FontSize="13" Foreground="{StaticResource TextBrush}" Focusable="True"
              TextElement.Foreground="{StaticResource TextBrush}">
@@ -141,19 +142,32 @@
                 <TabItem Header="Bosses">
                     <ScrollViewer>
                         <StackPanel Margin="0,0,8,0">
+                            <Border x:Name="GoonPanel" Background="{StaticResource ControlBrush}" BorderBrush="{StaticResource WarnBrush}" BorderThickness="3,0,0,0"
+                                    CornerRadius="3" Padding="10,8" Margin="0,0,0,14" Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock x:Name="GoonText" TextWrapping="Wrap" />
+                                    <Button Content="Show that map" Style="{StaticResource LinkButton}" Margin="0,4,0,0" Click="OnGoonMapClick" />
+                                </StackPanel>
+                            </Border>
                             <TextBlock x:Name="BossHeaderText" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
                             <ItemsControl x:Name="BossList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,10">
+                                            <DockPanel>
+                                            <Border Width="52" Height="52" Background="{StaticResource WindowBrush}" CornerRadius="3" Margin="0,2,12,0" VerticalAlignment="Top">
+                                                <Image local:WebPicture.Link="{Binding Picture}" Stretch="UniformToFill" />
+                                            </Border>
                                             <StackPanel>
                                                 <DockPanel>
                                                     <TextBlock Text="{Binding Chance}" DockPanel.Dock="Right" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                 </DockPanel>
                                                 <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Margin="0,6,0,4" />
-                                                <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Foreground="{StaticResource DimBrush}" />
+                                                <TextBlock Text="{Binding Stats}" Style="{StaticResource OptionalText}" />
+                                                <TextBlock Text="{Binding Note}" Style="{StaticResource OptionalText}" Foreground="{StaticResource DimBrush}" />
                                             </StackPanel>
+                                            </DockPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

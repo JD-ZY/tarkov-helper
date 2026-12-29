@@ -54,9 +54,14 @@ public sealed class ItemIcons : IValueConverter
         {
             path = Path.Combine(DownloadedFolder, name);
         }
+        return File.Exists(path) ? Read(path) : null;
+    }
+
+    public static BitmapSource? Read(string path)
+    {
         try
         {
-            using var bitmap = File.Exists(path) ? SKBitmap.Decode(path) : null;
+            using var bitmap = SKBitmap.Decode(path);
             var icon = bitmap?.ToWriteableBitmap();
             icon?.Freeze();
             return icon;

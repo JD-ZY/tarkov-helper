@@ -38,6 +38,7 @@ public class ExtractRow
     public string Note => string.Join(". ", new[]
     {
         Extract.PaidWith is { } money ? $"Costs {money}: check the price in game" : Extract.RequiredItemName is { } item ? $"Needs {item}" : null,
+        Extract.IsHeldByUn ? "Held by the UN: shut if they've turned on you" : null,
         IsUncertain ? "May be closed" : null,
     }.OfType<string>());
 

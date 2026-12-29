@@ -83,6 +83,26 @@ public class BossSpawn
 
     // Empty if it can be anywhere.
     public List<BossLocation> Locations { get; set; } = new();
+
+    // 0 if it isn't known.
+    public int Health { get; set; }
+    public int HeadHealth { get; set; }
+    public int ChestHealth { get; set; }
+
+    // The armour classes it's been seen wearing, lowest first.
+    public List<int> BodyArmor { get; set; } = new();
+    public List<int> HeadArmor { get; set; } = new();
+
+    // Who comes along. Its own name if it's one of a group.
+    public List<BossGuards> Guards { get; set; } = new();
+    public string? PictureLink { get; set; }
+}
+
+public class BossGuards
+{
+    public string Name { get; set; } = string.Empty;
+    public int Min { get; set; }
+    public int Max { get; set; }
 }
 
 public class MapDetails
