@@ -47,6 +47,23 @@ public class QuestAvailabilityTests
     }
 
     [Fact]
+    public void QuestsBefore_GoesAllTheWayBack_WithoutTheOnesAlreadyDone()
+    {
+        var done = MakeTask("done", isComplete: true);
+        var first = MakeTask("first", isComplete: false, "done");
+        var left = MakeTask("left", isComplete: false, "first");
+        var right = MakeTask("right", isComplete: false, "first", "not-in-the-data");
+        var last = MakeTask("last", isComplete: false, "left", "right");
+
+        // Going round in a circle mustn't hang.
+        first.TaskRequirements.Add(new TaskStatusRequirement { Task = new TaskRef { Id = "last" }, Status = new List<string> { "complete" } });
+
+        var before = QuestAvailability.QuestsBefore(last, QuestAvailability.IndexById(new[] { done, first, left, right, last }));
+
+        Assert.Equal(new[] { "first", "left", "right" }, before.Select(t => t.Id).Order());
+    }
+
+    [Fact]
     public void CanStart_ChecksTraderLevel()
     {
         var task = MakeTask("t1", isComplete: false);

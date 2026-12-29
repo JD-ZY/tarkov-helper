@@ -18,7 +18,9 @@ public partial class MainWindow
     {
         var missingCount = _repository.CountActiveIdsMissingFrom(_allTasks, _allTasksMode);
         var activeCount = _allTasks.Count(t => t.IsActive && !t.IsComplete);
+        var forKappa = _allTasks.Where(t => t.KappaRequired == true).ToList();
         StatusText.Text = $"{activeCount} active and {_allTasks.Count(t => t.IsComplete)} finished in {ModeName(_allTasksMode)}" +
+            (forKappa.Count > 0 ? $", {forKappa.Count(t => t.IsComplete)} of {forKappa.Count} for Kappa" : string.Empty) +
             (missingCount > 0 ? $". {missingCount} more you've accepted aren't in tarkov.dev's data." : string.Empty);
     }
 
@@ -197,6 +199,10 @@ public partial class MainWindow
                     p.Task!.Name + (p.Requirement.Status.Contains("active") ? " (accepting it is enough)"
                         : p.Requirement.Status is ["failed"] ? " (this one has to fail)" : string.Empty),
                     (Action)(() => ShowQuest(p.Task)))));
+            if (QuestAvailability.QuestsBefore(task, _tasksById).Count is var before and > 1)
+            {
+                AddText(QuestDetailsBody, $"{before} quests in all, counting the ones before those", "DimBrush");
+            }
             AddSection(QuestDetailsBody, "Also needed to start it", task.TraderRequirements
                 .Select(r => $"{r.TraderName} at loyalty level {r.Level}")
                 .Concat(task.HoursUntilOpen > 0 ? new[] { $"A wait of {task.HoursUntilOpen} hours after the quest before it" } : Array.Empty<string>())

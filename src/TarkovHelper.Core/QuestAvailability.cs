@@ -42,6 +42,26 @@ public static class QuestAvailability
         return prereq.IsComplete && (requirement.Status.Count == 0 || requirement.Status.Contains("complete"));
     }
 
+    // Every quest still to do before this one can start, directly or further
+    // back. Ones that only have to be accepted count too.
+    public static List<QuestTask> QuestsBefore(QuestTask task, IReadOnlyDictionary<string, QuestTask> tasksById)
+    {
+        var found = new HashSet<QuestTask>();
+        var toCheck = new Queue<QuestTask>(new[] { task });
+        while (toCheck.TryDequeue(out var next))
+        {
+            foreach (var requirement in next.TaskRequirements.Where(r => r.Status is not ["failed"]))
+            {
+                if (requirement.Task.Id is { } id && tasksById.TryGetValue(id, out var before) && !IsMet(requirement, before) &&
+                    before != task && found.Add(before))
+                {
+                    toCheck.Enqueue(before);
+                }
+            }
+        }
+        return found.ToList();
+    }
+
     // "What can I do next?": not started yet, and every requirement is met.
     //
     // Quests with a hidden requirement are left out. There are over 150, most
