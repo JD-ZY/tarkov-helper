@@ -110,7 +110,7 @@ public partial class MainWindow
         var shown = KeepListSoonCheckBox.IsChecked == true
             ? KeepList.Build(_allTasks, _allStations, _character, onlySoon: true)
             : _keepList;
-        var howToGet = new HowToGet(_items, _trades, _allStations, _looseLoot, _character, _allTasks);
+        var howToGet = new HowToGet(_items, _trades, _allStations, _looseLoot, _character, _allTasks, _mapDetails.Values.SelectMany(m => m.Bosses));
         var query = KeepListSearchBox.Text.Trim();
         var rows = shown
             .Where(e => query.Length == 0 || e.Items.Any(i => i.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))

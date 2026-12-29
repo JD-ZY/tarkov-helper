@@ -219,6 +219,8 @@ game's code or memory.
   ones). An extract's height is the middle of its area, which can be 50 m high, so
   don't say how far up those are.
 - `BossSpawn.MobIds` ties a boss to the quests that want it killed.
+- A boss's `items` have a chance each, its `equipment` is only about 15 sample outfits
+  in one long list. So the app says who usually wears something, never how often.
 
 ## The briefing while a map loads
 

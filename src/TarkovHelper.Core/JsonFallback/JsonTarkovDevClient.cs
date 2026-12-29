@@ -762,6 +762,7 @@ public partial class JsonTarkovDevClient
                         .Where(i => i.Id is not null && i.Attributes?.Prevalence >= 1)
                         .GroupBy(i => i.Id!)
                         .ToDictionary(g => g.Key, g => g.Max(i => i.Attributes!.Prevalence)),
+                    Gear = GearOf(spawns, translations, mobs),
                 };
             })
             .OrderByDescending(b => b.Chance)
@@ -783,6 +784,35 @@ public partial class JsonTarkovDevClient
             seen.RemoveAll(e => e.Attributes!.Slot != "Front_plate");
         }
         return seen.GroupBy(e => armorClasses[e.Item!]).Where(g => g.Count() * 10 >= seen.Count).Select(g => g.Key).Order().ToList();
+    }
+
+    private static readonly string[] WornSlots =
+    {
+        "Headwear", "FaceCover", "Eyewear", "Earpiece", "ArmorVest", "TacticalVest", "Backpack",
+        "FirstPrimaryWeapon", "SecondPrimaryWeapon", "Holster", "Scabbard",
+    };
+
+    // Only what's in at least a third of the sets: there are too few of them
+    // to give a real chance.
+    private static Dictionary<string, string> GearOf(
+        List<JsonBossDto> spawns, IReadOnlyDictionary<string, string> translations, IReadOnlyDictionary<string, JsonMobDto> mobs)
+    {
+        var gear = new Dictionary<string, string>();
+        foreach (var mob in spawns.Select(b => b.Mob!).Concat(spawns.SelectMany(b => b.Escorts ?? new()).Select(e => e.Mob).OfType<string>()).Distinct())
+        {
+            var worn = (mobs.GetValueOrDefault(mob)?.Equipment ?? new List<JsonMobItemDto>())
+                .Where(e => e.Item is not null && WornSlots.Contains(e.Attributes?.Slot))
+                .ToList();
+
+            // The sets follow each other without anything in between, but each
+            // has a slot only once.
+            var sets = worn.GroupBy(e => e.Attributes!.Slot).Select(g => g.Count()).DefaultIfEmpty().Max();
+            foreach (var item in worn.GroupBy(e => e.Item!).Where(g => g.Count() * 3 >= sets))
+            {
+                gear.TryAdd(item.Key, BossName(mob, translations).Split(" (")[0]);
+            }
+        }
+        return gear;
     }
 
     private static List<BossGuards> BuildGuards(List<JsonBossDto> spawns, IReadOnlyDictionary<string, string> translations)

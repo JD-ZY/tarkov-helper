@@ -47,6 +47,26 @@ public class HowToGetTests
         Assert.Equal(new[] { "Craft: Workbench", "Find on Woods or Customs" }, Create(workbench: 2, skier: 2).Describe(entry));
     }
 
+    [Fact]
+    public void Describe_NothingEasier_NamesTheBossesWhoHaveIt()
+    {
+        var bosses = new[]
+        {
+            new BossSpawn { Name = "Shturman", Loot = { ["key"] = 100, ["bolts"] = 100, ["rare"] = 3 } },
+            new BossSpawn { Name = "Knight", Gear = { ["rig"] = "Birdeye" } },
+            new BossSpawn { Name = "Late one", IsTriggered = true, Loot = { ["key"] = 100 } },
+        };
+        var how = new HowToGet(new Dictionary<string, ItemDetails>(), Array.Empty<ItemTrade>(), Array.Empty<HideoutStation>(),
+            new LooseLoot(new() { ["customs"] = new() { new() { ItemIds = { "bolts" } } } }), new PlayerCharacter(), Array.Empty<QuestTask>(), bosses);
+
+        List<string> For(string id) => how.Describe(new KeepListEntry { Items = new() { new Item { Id = id, Name = id } }, Count = 1, FoundInRaidCount = 1 });
+
+        Assert.Equal(new[] { "Often on Shturman" }, For("key"));
+        Assert.Equal(new[] { "Often on Birdeye" }, For("rig"));
+        Assert.Equal(new[] { "Find on Customs" }, For("bolts"));
+        Assert.Empty(For("rare"));
+    }
+
     [Theory]
     [InlineData(20, "Flea market, about 500₽")]
     [InlineData(10, "Later from Skier, level 4 after Chumming")]

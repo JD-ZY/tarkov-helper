@@ -117,6 +117,9 @@ public class BossSpawn
 
     // What it often has on it: item ID -> chance in percent.
     public Dictionary<string, double> Loot { get; set; } = new();
+
+    // What it or its guards usually wear or shoot with: item ID -> who does.
+    public Dictionary<string, string> Gear { get; set; } = new();
 }
 
 public class BossGuards

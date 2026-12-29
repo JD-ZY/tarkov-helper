@@ -7,6 +7,10 @@ namespace TarkovHelper.Core;
 public class HowToGet
 {
     private const int MostMaps = 2;
+    private const int MostBosses = 2;
+
+    // Percent. Below this, killing a boss for it isn't worth suggesting.
+    private const int GoodChance = 20;
 
     private readonly IReadOnlyDictionary<string, ItemDetails> _items;
     private readonly ILookup<string?, ItemTrade> _trades;
@@ -14,10 +18,12 @@ public class HowToGet
     private readonly LooseLoot? _loot;
     private readonly PlayerCharacter _character;
     private readonly HashSet<string> _completedQuests;
+    private readonly List<BossSpawn> _bosses;
 
     public HowToGet(
         IReadOnlyDictionary<string, ItemDetails> items, IEnumerable<ItemTrade> trades, IEnumerable<HideoutStation> stations,
-        LooseLoot? loot, PlayerCharacter character, IEnumerable<QuestTask> tasks)
+        LooseLoot? loot, PlayerCharacter character, IEnumerable<QuestTask> tasks,
+        IEnumerable<BossSpawn>? bosses = null)
     {
         _items = items;
         _trades = trades.ToLookup(t => (string?)t.Gives.ItemId);
@@ -25,11 +31,13 @@ public class HowToGet
         _loot = loot;
         _character = character;
         _completedQuests = tasks.Where(t => t.IsComplete).Select(t => t.Name).ToHashSet();
+        _bosses = (bosses ?? Array.Empty<BossSpawn>()).Where(b => !b.IsTriggered).ToList();
     }
 
     public List<string> Describe(KeepListEntry entry)
     {
         var lines = new List<string>();
+        var isOpenNow = true;
         var ids = entry.Items.Select(i => i.Id).OfType<string>().ToList();
 
         var items = ids.Select(id => _items.GetValueOrDefault(id)).OfType<ItemDetails>().ToList();
@@ -51,6 +59,7 @@ public class HowToGet
         }
         else if (canBuy && items.SelectMany(i => i.BuyOffers).OrderBy(o => o.RequiredQuestName is not null).ThenBy(o => o.LoyaltyLevel).FirstOrDefault() is { } later)
         {
+            isOpenNow = false;
             lines.Add($"Later from {later.TraderName}, level {later.LoyaltyLevel}" + (later.RequiredQuestName is { } quest ? $" after {quest}" : string.Empty));
         }
 
@@ -69,8 +78,26 @@ public class HowToGet
         {
             lines.Add($"Find on {string.Join(" or ", maps.Take(MostMaps).Select(m => MapNames.Display(m.Map)))}");
         }
+
+        // Only if there's no easier way.
+        if ((lines.Count == 0 || (lines.Count == 1 && !isOpenNow)) && WhoHas(ids) is { Count: > 0 } bosses)
+        {
+            lines.Add($"Often on {string.Join(" or ", bosses.Take(MostBosses))}");
+        }
         return lines;
     }
+
+    private List<string> WhoHas(List<string> ids) => _bosses
+        .SelectMany(b => ids.SelectMany(id => new[]
+        {
+            (Name: b.Name, Chance: b.Loot.GetValueOrDefault(id)),
+            (Name: b.Gear.GetValueOrDefault(id) ?? string.Empty, Chance: b.Gear.ContainsKey(id) ? 100 : 0),
+        }))
+        .Where(x => x.Chance >= GoodChance)
+        .OrderByDescending(x => x.Chance)
+        .Select(x => x.Name)
+        .Distinct()
+        .ToList();
 
     private IEnumerable<AmmoTraderOffer> OpenOffers(ItemDetails item) =>
         item.BuyOffers.Where(o => AmmoGuide.IsOpen(o, _character, _completedQuests));

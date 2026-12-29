@@ -287,6 +287,14 @@ public partial class MainWindow
             .OrderByDescending(g => g.Max(x => x.Chance))
             .Select(g => $"{g.Key}, {g.Max(x => x.Chance):0}% ({string.Join(", ", g.Select(x => x.Map).Distinct().Order())})"));
 
+        AddSection(ItemDetailsBody, "Often worn or used by", _mapDetails
+            .SelectMany(m => m.Value.Bosses
+                .Where(b => b.Gear.ContainsKey(item.Id))
+                .Select(b => (Name: b.Gear[item.Id], Map: MapNames.Display(MapNames.BaseName(m.Key)))))
+            .GroupBy(x => x.Name)
+            .OrderBy(g => g.Key)
+            .Select(g => $"{g.Key} ({string.Join(", ", g.Select(x => x.Map).Distinct().Order())})"));
+
         AddTrades("How to get it", _trades.Where(t => t.Gives.ItemId == item.Id));
         AddTrades("What it's used for", _trades.Where(t => t.Needs.Exists(n => n.ItemId == item.Id)));
 
