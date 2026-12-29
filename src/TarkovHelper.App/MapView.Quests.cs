@@ -14,9 +14,18 @@ public partial class MapView
     // The player ticked a step.
     public event EventHandler<(QuestTask Task, TaskObjective Objective)>? StepDone;
 
+    // By map, for the list of maps.
+    private Dictionary<string, int> _questCounts = new();
+
     public void SetQuests(IReadOnlyCollection<QuestTask> quests)
     {
         _quests = quests;
+        var counts = RaidPlanner.CountQuestsByMap(quests);
+        if (counts.Count != _questCounts.Count || counts.Except(_questCounts).Any())
+        {
+            _questCounts = counts;
+            PopulateMapSelector();
+        }
         UpdateQuests();
         UpdateMarkers();
     }

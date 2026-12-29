@@ -41,12 +41,14 @@ public class GoonReportRepository
     public static GoonReport? Latest(IEnumerable<GoonReport> reports, DateTime nowUtc) =>
         reports.Where(r => nowUtc - r.SeenAt < WorthShowingFor).MaxBy(r => r.SeenAt);
 
-    public static string Describe(GoonReport report, DateTime nowUtc)
+    public static string Describe(GoonReport report, DateTime nowUtc) =>
+        $"The Goons were last reported on {Maps.MapNames.Display(report.Map)}, {Ago(report, nowUtc)}";
+
+    public static string Ago(GoonReport report, DateTime nowUtc)
     {
         var age = nowUtc - report.SeenAt;
-        var ago = age.TotalMinutes < 60 ? $"{Math.Max(1, (int)age.TotalMinutes)} min ago"
+        return age.TotalMinutes < 60 ? $"{Math.Max(1, (int)age.TotalMinutes)} min ago"
             : (int)age.TotalHours == 1 ? "an hour ago"
             : $"{(int)age.TotalHours} hours ago";
-        return $"The Goons were last reported on {Maps.MapNames.Display(report.Map)}, {ago}";
     }
 }

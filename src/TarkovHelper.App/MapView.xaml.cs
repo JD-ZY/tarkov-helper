@@ -176,7 +176,8 @@ public partial class MapView : UserControl
         options.AddRange(_calibrations.Keys
             .Union((_extractsByMap ?? new()).Where(m => m.Value.Count > 0).Select(m => MapNames.BaseName(m.Key)))
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-            .Select(name => new MapOption(MapNames.Display(name), name)));
+            .Select(name => new MapOption(
+                MapNames.Display(name) + _questCounts.GetValueOrDefault(name) switch { 0 => "", 1 => " (1 quest)", var n => $" ({n} quests)" }, name)));
 
         MapSelector.SelectionChanged -= OnMapSelectorChanged;
         MapSelector.ItemsSource = options;

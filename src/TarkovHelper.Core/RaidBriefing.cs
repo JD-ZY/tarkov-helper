@@ -13,7 +13,7 @@ public record RaidBriefing(string Title, string ToBring, List<BriefingLine> Line
     private const int MaxBosses = 4;
 
     // Null if there's nothing worth saying.
-    public static RaidBriefing? Build(IEnumerable<QuestTask> tasks, string mapVariantName, MapDetails? details)
+    public static RaidBriefing? Build(IEnumerable<QuestTask> tasks, string mapVariantName, MapDetails? details, GoonReport? goons = null)
     {
         var map = MapNames.BaseName(mapVariantName);
         var plan = RaidPlanner.Build(tasks, map);
@@ -40,6 +40,11 @@ public record RaidBriefing(string Title, string ToBring, List<BriefingLine> Line
         if (bosses.Count > 0)
         {
             lines.Add(new BriefingLine("Bosses", string.Join(", ", bosses)));
+        }
+
+        if (goons is not null && goons.Map == map)
+        {
+            lines.Add(new BriefingLine("The Goons", $"reported here {GoonReportRepository.Ago(goons, DateTime.UtcNow)}"));
         }
 
         if (lines.Count == 0)

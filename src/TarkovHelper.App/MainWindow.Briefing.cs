@@ -30,7 +30,7 @@ public partial class MainWindow
 
         // Quests from another mode would be wrong, so none until they've loaded.
         var tasks = _isLoaded && _allTasksMode == _currentGameMode ? _allTasks : new();
-        _briefing = RaidBriefing.Build(tasks, map, _mapDetails.GetValueOrDefault(map));
+        _briefing = RaidBriefing.Build(tasks, map, _mapDetails.GetValueOrDefault(map), _goonReport);
         if (_briefing is not null)
         {
             _briefingSecondsLeft = BriefingSeconds;

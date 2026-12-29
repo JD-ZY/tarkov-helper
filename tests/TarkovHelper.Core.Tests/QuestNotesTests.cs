@@ -51,7 +51,7 @@ public class QuestNotesTests
         var task = Parse("""
             {"id":"q1","restartable":true,"kappaRequired":true,"availableDelaySecondsMin":36000,"taskImageLink":"https://assets.tarkov.dev/q1.webp",
              "failConditions":[{"type":"taskStatus","task":"q2","status":["complete"]},{"type":"extract"},
-                {"type":"shoot","shotType":"hit","targetNames":["bossBoar","bossKollontay"]},
+                {"type":"shoot","shotType":"hit","targetNames":["bossBoar","bossKolontay"]},
                 {"type":"shoot","shotType":"kill","targetNames":["somebodyNew"]},{"type":"new"}]}
             """);
 

@@ -89,7 +89,7 @@ public partial class JsonTarkovDevClient
             "followerBirdEye" => "Birdeye",
             "ExUsec" => "a Rogue",
             "bossBoar" => "Kaban",
-            "bossKollontay" => "Kolontay",
+            "bossKolontay" => "Kollontay",
             "bossSanitar" => "Sanitar",
             _ => null,
         }).ToList();

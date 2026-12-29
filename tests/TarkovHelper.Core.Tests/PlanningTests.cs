@@ -209,6 +209,10 @@ public class PlanningTests : IDisposable
             new[] { new BriefingLine("here", "Mark the van with a marker (+1 more)"), new BriefingLine("Bosses", "Tagilla 20%, Cultists 2%") },
             briefing.Lines);
 
+        var goons = new GoonReport { Map = "factory", SeenAt = DateTime.UtcNow.AddMinutes(-20.5) };
+        Assert.Equal(new BriefingLine("The Goons", "reported here 20 min ago"), RaidBriefing.Build(new[] { quest }, "night-factory", details, goons)!.Lines[^1]);
+        Assert.Null(RaidBriefing.Build(new[] { quest }, "woods", null, goons));
+
         // Nothing to do there and no bosses.
         Assert.Null(RaidBriefing.Build(new[] { quest }, "woods", null));
     }
