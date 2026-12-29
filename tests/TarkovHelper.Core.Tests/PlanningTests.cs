@@ -245,7 +245,7 @@ public class PlanningTests : IDisposable
     [InlineData(40, 4, ArmorResult.GoesThrough)]
     [InlineData(75, 6, ArmorResult.GoesThrough)]
     public void Ammo_IsRatedAgainstEachArmorClass(int penetration, int armorClass, ArmorResult expected) =>
-        Assert.Equal(expected, AmmoGuide.Rate(MakeAmmo(penetration), armorClass));
+        Assert.Equal(expected, AmmoGuide.Rate(penetration, armorClass));
 
     [Fact]
     public void Ammo_CanBuy_ChecksTraderLevelAndQuest()

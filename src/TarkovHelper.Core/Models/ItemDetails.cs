@@ -42,6 +42,13 @@ public class ItemDetails
     // How the flea price has moved over the last two days, in percent.
     public double? PriceChangePercent { get; init; }
 
+    // What it does, ready to show (see ItemStats).
+    public List<string> Stats { get; init; } = new();
+
+    // What a weapon fires, by tarkov.dev's name for it.
+    public string? Caliber { get; init; }
+    public double WeightKg { get; init; }
+
     public int Width { get; init; } = 1;
     public int Height { get; init; } = 1;
     public int Slots => Math.Max(1, Width * Height);

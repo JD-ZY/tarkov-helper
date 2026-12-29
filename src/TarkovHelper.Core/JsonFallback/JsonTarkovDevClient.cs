@@ -140,8 +140,21 @@ public class JsonTarkovDevClient
                 : euroInRub > 0 && dto.Avg24hPrice is { } euros ? (int)Math.Round(euros * euroInRub)
                 : null;
 
+            // A complete weapon only has what its parts change.
+            var weapon = PropertyOf(dto.Properties, "baseItem") is { } baseId && itemsElement.TryGetProperty(baseId, out var baseItem) &&
+                baseItem.TryGetProperty("properties", out var baseProperties) ? baseProperties : dto.Properties;
+            var caliber = PropertyOf(weapon, "propertiesType") == "ItemPropertiesWeapon" ? PropertyOf(weapon, "caliber") : null;
+            var stats = ItemStats.Describe(dto.Properties);
+            if (caliber is not null && PropertyOf(dto.Properties, "caliber") is null)
+            {
+                stats.Insert(0, ItemStats.Describe(weapon)[0]);
+            }
+
             result[dto.Id] = new ItemDetails
             {
+                Stats = stats,
+                Caliber = caliber,
+                WeightKg = dto.Weight,
                 Id = dto.Id,
                 Name = name,
                 ShortName = dto.ShortName is not null ? translations.GetValueOrDefault(dto.ShortName, string.Empty) : string.Empty,
@@ -164,6 +177,11 @@ public class JsonTarkovDevClient
 
         return result;
     }
+
+    private static string? PropertyOf(JsonElement properties, string name) =>
+        properties.ValueKind == JsonValueKind.Object && properties.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     // Ammo has no dedicated endpoint on json.tarkov.dev (unlike GraphQL's
     // separate `ammo` query) - verified directly against a live fetch of
@@ -1800,6 +1818,13 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("basePrice")]
         public double BasePrice { get; set; }
+
+        [JsonPropertyName("weight")]
+        public double Weight { get; set; }
+
+        // Different for every kind of item.
+        [JsonPropertyName("properties")]
+        public JsonElement Properties { get; set; }
 
         [JsonPropertyName("width")]
         public int Width { get; set; }

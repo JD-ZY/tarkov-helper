@@ -192,7 +192,7 @@ public partial class MainWindow
 
         ItemDetailsIcon.Source = ItemIcons.Find(item.Id);
         ItemDetailsName.Text = item.Name;
-        ItemDetailsSummary.Text = $"{item.ShortName}  ·  {item.Width}x{item.Height}";
+        ItemDetailsSummary.Text = $"{item.ShortName}  ·  {item.Width}x{item.Height}" + (item.WeightKg > 0 ? $"  ·  {item.WeightKg:0.###} kg" : string.Empty);
 
         var (verdict, isKeep) = JudgeItem(item.Id);
         ItemVerdictText.Text = verdict;
@@ -200,6 +200,11 @@ public partial class MainWindow
         ItemValueText.Text = ItemValue.Describe(item, _character.Level, HasFleaFeeDiscount);
 
         ItemDetailsBody.Children.Clear();
+        AddSection(ItemDetailsBody, "What it does", item.Stats);
+        if (item.Caliber is { } caliber && _allAmmoRows.Count > 0)
+        {
+            AddLinks(ItemDetailsBody, "Ammo for it", new[] { (DescribeBestAmmo(caliber), (Action)(() => ShowAmmoFor(caliber))) });
+        }
         AddSection(ItemDetailsBody, "Prices", DescribePrices(item));
 
         var quests = _allTasks
@@ -234,6 +239,23 @@ public partial class MainWindow
         {
             AddLinks(ItemDetailsBody, "More", new[] { ("Wiki page", (Action)(() => OpenWebPage(wiki))) });
         }
+    }
+
+    private string DescribeBestAmmo(string caliber)
+    {
+        var completedQuests = _allTasks.Where(t => t.IsComplete).Select(t => t.Name).ToHashSet();
+        var best = AmmoGuide.BestToBuy(_allAmmoRows.Select(r => r.AmmoData), caliber, _character.TraderLevel, completedQuests);
+        return best is null
+            ? $"Traders don't sell you any yet. See all {Calibers.NameOf(caliber)} rounds"
+            : $"Best you can buy: {best.ShortName}, penetration {best.PenetrationPower}. {AmmoGuide.Describe(best.PenetrationPower)}.";
+    }
+
+    private void ShowAmmoFor(string caliber)
+    {
+        AmmoSearchBox.Text = string.Empty;
+        AmmoBuyableCheckBox.IsChecked = false;
+        AmmoCaliberComboBox.SelectedItem = Calibers.NameOf(caliber);
+        AmmoNav.IsChecked = true;
     }
 
     private void ShowSpotsOn(string map, string itemId)
@@ -346,7 +368,10 @@ public partial class MainWindow
             if (_settings.Display.ShowCardInGame)
             {
                 var (verdict, isKeep) = JudgeItem(item.Id);
-                ShowCard(item.Name, verdict, ItemValue.Describe(item, _character.Level, HasFleaFeeDiscount), item.Id, isKeep);
+                ShowCard(
+                    item.Name, verdict,
+                    string.Join("\n", item.Stats.Take(2).Prepend(ItemValue.Describe(item, _character.Level, HasFleaFeeDiscount)).Where(l => l.Length > 0)),
+                    item.Id, isKeep);
                 return;
             }
         }
