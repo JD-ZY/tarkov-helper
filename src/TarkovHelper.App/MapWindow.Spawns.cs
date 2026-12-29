@@ -41,7 +41,7 @@ public partial class MapWindow
 
     // In PvE the other PMCs are bots, which don't use these.
     private bool AreSpawnsFresh =>
-        _raidClock is { IsScav: false } clock && _mapDetailsMode != GameMode.Pve && DateTime.Now - clock.StartedAt < SpawnsMatterFor;
+        _currentRaid is { IsScav: false } raid && _mapDetailsMode != GameMode.Pve && DateTime.Now - raid.StartedAt < SpawnsMatterFor;
 
     private void OnShowSpawnsClick(object sender, RoutedEventArgs e) => UpdateSpawns();
 

@@ -43,7 +43,6 @@ public class BossSpawn
 
 public class MapDetails
 {
-    public int RaidMinutes { get; set; }
     public List<HazardZone> Hazards { get; set; } = new();
     public List<BossSpawn> Bosses { get; set; } = new();
 

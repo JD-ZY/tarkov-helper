@@ -8,13 +8,14 @@ using TarkovHelper.Core.Position;
 
 namespace TarkovHelper.App;
 
-// The raid timer, and the dangers on the map: mines, snipers and bosses.
+// The raid being played, and the dangers on the map: mines, snipers and bosses.
 public partial class MapWindow
 {
     private static readonly SKColor MineColor = new(0xff, 0x30, 0x30);
     private static readonly SKColor SniperColor = new(0xff, 0xa0, 0x20);
     private static readonly SKColor BossColor = new(0xd0, 0x80, 0xff);
 
+    // Hides the PMC spawns again a few minutes into the raid.
     private readonly DispatcherTimer _raidTimer = new() { Interval = TimeSpan.FromSeconds(5) };
 
     private Dictionary<string, MapDetails>? _mapDetails;
@@ -23,7 +24,7 @@ public partial class MapWindow
     // The map being played, by its variant name ("night-factory"), or null if
     // the game hasn't loaded one since this app started.
     private string? _raidMapName;
-    private RaidClock? _raidClock;
+    private CurrentRaid? _currentRaid;
 
     private void SetUpRaidInfo()
     {
@@ -31,11 +32,7 @@ public partial class MapWindow
         SniperKeyRun.Foreground = ExtractRow.ToBrush(SniperColor);
         BossKeyRun.Foreground = ExtractRow.ToBrush(BossColor);
 
-        _raidTimer.Tick += (_, _) =>
-        {
-            ShowRaidTime();
-            ShowSpawnsForRaid(AreSpawnsFresh);
-        };
+        _raidTimer.Tick += (_, _) => ShowSpawnsForRaid(AreSpawnsFresh);
         Closed += (_, _) => _raidTimer.Stop();
     }
 
@@ -58,25 +55,23 @@ public partial class MapWindow
         {
             _mapDetails = details;
             UpdateDangers();
-            ShowRaidTime();
             UpdateSpawns();
             UpdateQuests();
         }
     }
 
-    // clock is null outside a raid.
-    public void SetRaid(string? mapVariantName, RaidClock? clock)
+    // raid is null outside a raid.
+    public void SetRaid(string? mapVariantName, CurrentRaid? raid)
     {
         // Show what this player can use: a Scav can't take PMC extracts.
-        if (clock is not null && clock != _raidClock)
+        if (raid is not null && raid != _currentRaid)
         {
-            ExtractFactionComboBox.SelectedIndex = clock.IsScav ? 2 : 1;
+            ExtractFactionComboBox.SelectedIndex = raid.IsScav ? 2 : 1;
         }
 
         _raidMapName = mapVariantName;
-        _raidClock = clock;
-        _raidTimer.IsEnabled = clock is not null;
-        ShowRaidTime();
+        _currentRaid = raid;
+        _raidTimer.IsEnabled = raid is not null;
         ShowSpawnsForRaid(AreSpawnsFresh);
         UpdateCurrentExtracts();
     }
@@ -93,16 +88,6 @@ public partial class MapWindow
     private PlayerPosition? PositionOnShownMap => IsShowingAnotherMap ? null : _lastPosition;
 
     private bool IsShowingAnotherMap => _raidMapName is not null && MapNames.BaseName(_raidMapName) != _currentMapName;
-
-    private void ShowRaidTime()
-    {
-        var minutes = _raidMapName is not null ? _mapDetails?.GetValueOrDefault(_raidMapName)?.RaidMinutes ?? 0 : 0;
-        RaidTimeText.Text = _raidClock is not null && minutes > 0 ? _raidClock.Describe(minutes, DateTime.Now) : string.Empty;
-        RaidTimeText.Visibility = RaidTimeText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RaidTimeText.Foreground = _raidClock?.TimeLeft(minutes, DateTime.Now) < TimeSpan.FromMinutes(10)
-            ? System.Windows.Media.Brushes.Orange
-            : System.Windows.Media.Brushes.White;
-    }
 
     // Which map's details go with the one on screen: the raid's own variant if
     // that's what is shown.

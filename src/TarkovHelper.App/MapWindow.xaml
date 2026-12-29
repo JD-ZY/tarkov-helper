@@ -37,9 +37,6 @@
             <skia:SKElement x:Name="MapCanvas" PaintSurface="OnPaintSurface" SizeChanged="OnSizeChanged" />
 
             <DockPanel Grid.Column="1" Margin="0,0,10,10" TextElement.Foreground="LightGray">
-                <TextBlock x:Name="RaidTimeText" DockPanel.Dock="Top" FontSize="15" FontWeight="Bold" Foreground="White"
-                           TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"
-                           ToolTip="Counted from when the raid started. The clock in game is exact." />
                 <TextBlock x:Name="SpawnText" DockPanel.Dock="Top" Foreground="#4da6ff" TextWrapping="Wrap"
                            Margin="0,0,0,8" Visibility="Collapsed" />
                 <TabControl Background="Transparent" BorderThickness="0" Padding="0,8,0,0">

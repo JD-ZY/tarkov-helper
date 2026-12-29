@@ -425,7 +425,6 @@ public class JsonTarkovDevClient
 
             result[dto.NormalizedName] = new MapDetails
             {
-                RaidMinutes = dto.RaidDuration,
                 Hazards = (dto.Hazards ?? new List<JsonHazardDto>())
                     .Where(h => h.HazardType is not null && h.Outline is { Count: >= 3 })
                     .Select(h => new HazardZone { Type = h.HazardType!, Outline = ToPoints(h.Outline) })

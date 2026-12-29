@@ -32,14 +32,6 @@ public class RaidInfoTests
     }
 
     [Theory]
-    [InlineData(0, false, "About 35 min left")]
-    [InlineData(20.5, false, "About 15 min left")]
-    [InlineData(20.5, true, "At most 15 min left (Scavs join late)")]
-    [InlineData(36, false, "Raid time should be up")]
-    public void RaidClock_CountsDownFromTheStart(double minutesIn, bool isScav, string expected) =>
-        Assert.Equal(expected, new RaidClock(Start, isScav).Describe(35, Start.AddMinutes(minutesIn)));
-
-    [Theory]
     [InlineData("factory4_night", "night-factory")]
     [InlineData("Sandbox_high", "ground-zero-21")]
     [InlineData("laboratory_dark", "the-lab-dark")]
@@ -102,9 +94,8 @@ public class RaidInfoTests
         new Dictionary<string, string> { ["bossGluhar"] = "Glukhar", ["PmcBot"] = "Raider", ["bossWedge"] = "The\nWedge" })["reserve"];
 
     [Fact]
-    public void MapDetails_HasRaidLengthAndHazardsWithAnOutline()
+    public void MapDetails_HasHazardsWithAnOutline()
     {
-        Assert.Equal(40, Reserve().RaidMinutes);
         var hazard = Assert.Single(Reserve().Hazards);
         Assert.Equal("minefield", hazard.Type);
         Assert.Equal(6, hazard.Outline[2].Z);

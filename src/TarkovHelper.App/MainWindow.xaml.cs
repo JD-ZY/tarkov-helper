@@ -39,7 +39,7 @@ public partial class MainWindow : Window
 
     // The same map, but telling night Factory and the like apart.
     private string? _currentMapVariantName;
-    private RaidClock? _raidClock;
+    private CurrentRaid? _currentRaid;
 
     // Tracks which mode's quest data is currently loaded, driven live by
     // GameLogWatcher.GameModeChanged (parsed from application.log's
@@ -755,7 +755,7 @@ public partial class MainWindow : Window
         {
             _mapWindow = new MapWindow(_appDataFolder, _extractRepository, _mapDetailsRepository);
             _mapWindow.SetGameMode(_currentGameMode);
-            _mapWindow.SetRaid(_currentMapVariantName, _raidClock);
+            _mapWindow.SetRaid(_currentMapVariantName, _currentRaid);
             _mapWindow.SetRaidExtracts(_raidExtractsMap, _raidExtracts);
             _mapWindow.Closed += (_, _) => _mapWindow = null;
             _mapWindow.MapSelectionChanged += OnMapWindowSelectionChanged;
@@ -918,10 +918,10 @@ public partial class MainWindow : Window
             RaidStatusText.Text = $"Map: {mapName} ({(e.IsOnline ? "online" : "offline")})";
             _currentMapNormalizedName = normalizedName;
             _currentMapVariantName = e.MapNameId is not null ? MapNameResolver.ToVariantName(e.MapNameId) : null;
-            _raidClock = null;
+            _currentRaid = null;
             ForgetRaidExtracts();
             _mapWindow?.ForgetPosition();
-            _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
+            _mapWindow?.SetRaid(_currentMapVariantName, _currentRaid);
             if (normalizedName is not null)
             {
                 _ = _mapWindow?.SetCurrentMapAsync(normalizedName);
@@ -946,8 +946,8 @@ public partial class MainWindow : Window
 
         _logWatcher.RaidStarted += (_, e) => Dispatcher.Invoke(() =>
         {
-            _raidClock = new RaidClock(DateTime.Now, e.IsScav);
-            _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
+            _currentRaid = new CurrentRaid(DateTime.Now, e.IsScav);
+            _mapWindow?.SetRaid(_currentMapVariantName, _currentRaid);
             RaidStatusText.Text = "In raid";
             _isInRaid = true;
         });
@@ -955,8 +955,8 @@ public partial class MainWindow : Window
         _logWatcher.RaidExited += (_, _) => Dispatcher.Invoke(() =>
         {
             RaidStatusText.Text = "Raid ended";
-            _raidClock = null;
-            _mapWindow?.SetRaid(_currentMapVariantName, _raidClock);
+            _currentRaid = null;
+            _mapWindow?.SetRaid(_currentMapVariantName, _currentRaid);
             ForgetRaidExtracts();
             OnRaidEnded();
         });
