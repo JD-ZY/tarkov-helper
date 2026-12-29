@@ -36,8 +36,11 @@ public class ItemDetails
     // conversion step here) - null if no trader buys this item at all.
     public TraderOffer? BestTraderOffer { get; init; }
 
-    // Cheapest trader that sells it, if any does for money.
-    public AmmoTraderOffer? CheapestToBuy { get; init; }
+    // Every trader that sells it for money.
+    public List<AmmoTraderOffer> BuyOffers { get; init; } = new();
+
+    // For what the player wears or shoots with.
+    public Gear? Gear { get; init; }
 
     // How the flea price has moved over the last two days, in percent.
     public double? PriceChangePercent { get; init; }

@@ -49,6 +49,9 @@ public static class AmmoGuide
 
     // Traders only; the flea market has its own unlock and prices.
     public static bool CanBuy(Ammo ammo, PlayerCharacter character, IReadOnlySet<string> completedQuestNames) =>
-        ammo.TraderOffers.Any(o => o.LoyaltyLevel <= character.LevelWith(o.TraderName) &&
-            (o.RequiredQuestName is null || completedQuestNames.Contains(o.RequiredQuestName)));
+        ammo.TraderOffers.Exists(o => IsOpen(o, character, completedQuestNames));
+
+    public static bool IsOpen(AmmoTraderOffer offer, PlayerCharacter character, IReadOnlySet<string> completedQuestNames) =>
+        offer.LoyaltyLevel <= character.LevelWith(offer.TraderName) &&
+        (offer.RequiredQuestName is null || completedQuestNames.Contains(offer.RequiredQuestName));
 }

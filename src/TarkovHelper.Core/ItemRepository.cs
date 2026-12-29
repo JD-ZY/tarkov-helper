@@ -8,7 +8,7 @@ namespace TarkovHelper.Core;
 // market and traders.
 public class ItemRepository
 {
-    private const int CacheSchemaVersion = 2;
+    private const int CacheSchemaVersion = 3;
 
     // Prices move faster than anything else tarkov.dev has.
     private static readonly TimeSpan MaxPriceAge = TimeSpan.FromHours(3);

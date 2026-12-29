@@ -105,7 +105,12 @@ public partial class JsonTarkovDevClient
             ? fleaElement.Deserialize<JsonFleaMarketDto>(JsonOptions)
             : null;
 
-        // PvP Season's flea market only takes euros, and its prices are in them.
+        var categories = !dataElement.TryGetProperty("itemCategories", out var categoriesElement)
+            ? new Dictionary<string, string>()
+            : categoriesElement.EnumerateObject().ToDictionary(c => c.Name, c => PropertyOf(c.Value, "normalizedName") ?? string.Empty);
+
+        // PvP Season's flea market only takes euros, and avg24hPrice is in them.
+        // Not low24hPrice though: that's the normal market's, in roubles.
         var isInEuros = fleaMarket?.AllowedCurrencies is ["EUR"];
         var euroInRub = isInEuros && itemsElement.TryGetProperty(KeepList.EuroId, out var euroElement)
             ? euroElement.Deserialize<JsonItemDto>(JsonOptions)?.BasePrice ?? 0
@@ -166,7 +171,8 @@ public partial class JsonTarkovDevClient
                 FleaPriceEuros = isInEuros ? dto.Avg24hPrice : null,
                 PriceChangePercent = dto.ChangeLast48hPercent,
                 BestTraderOffer = bestOffer,
-                CheapestToBuy = BuildBuyOffers(dto.BuyFromTrader, traderNames, taskNames).MinBy(o => o.PriceRub),
+                BuyOffers = BuildBuyOffers(dto.BuyFromTrader, traderNames, taskNames),
+                Gear = Gear.Read(itemProperty.Value, itemsElement, categories),
                 Width = Math.Max(1, dto.Width),
                 Height = Math.Max(1, dto.Height),
                 StackSize = Math.Max(1, dto.StackMaxSize),
@@ -177,6 +183,7 @@ public partial class JsonTarkovDevClient
             };
         }
 
+        Gear.FindHeadsets(result.Where(r => r.Value.Gear is not null).ToDictionary(r => r.Key, r => r.Value.Gear!), itemsElement);
         return result;
     }
 

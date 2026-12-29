@@ -205,6 +205,10 @@ public partial class MainWindow
         {
             AddLinks(ItemDetailsBody, "Ammo for it", new[] { (DescribeBestAmmo(caliber), (Action)(() => ShowAmmoFor(caliber))) });
         }
+        if (item.Gear?.CompleteId is { } completeId && _items.TryGetValue(completeId, out var complete))
+        {
+            AddLinks(ItemDetailsBody, "With all its parts", new[] { ($"{complete.Name}, {complete.Width}x{complete.Height}, {complete.WeightKg:0.##} kg", (Action)(() => ShowItem(completeId))) });
+        }
         AddSection(ItemDetailsBody, "Prices", DescribePrices(item));
 
         var quests = _allTasks
@@ -295,7 +299,7 @@ public partial class MainWindow
         {
             yield return $"Sells to {offer.TraderName} for {offer.PriceRub:N0}₽";
         }
-        if (item.CheapestToBuy is { } buy)
+        foreach (var buy in item.BuyOffers.OrderBy(o => o.PriceRub))
         {
             yield return $"Buy from {buy.TraderName} (level {buy.LoyaltyLevel}) for {buy.PriceRub:N0}₽" +
                 (buy.RequiredQuestName is { } quest ? $", after finishing {quest}" : string.Empty);

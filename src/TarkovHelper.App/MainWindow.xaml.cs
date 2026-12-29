@@ -84,6 +84,8 @@ public partial class MainWindow : AppWindow
         InitializeComponent();
         GoTo(_settings.Display.MainWindow);
         _map = CreateMap();
+        GearKindComboBox.ItemsSource = GearKinds.Select(k => k.Name).ToList();
+        GearKindComboBox.SelectedIndex = 0;
         ShowSettings();
 
         Loaded += async (_, _) => await StartAsync(watchInput);
@@ -147,6 +149,7 @@ public partial class MainWindow : AppWindow
             : nav == KeysNav ? KeysPage
             : nav == AmmoNav ? AmmoPage
             : nav == HideoutNav ? HideoutPage
+            : nav == GearNav ? GearPage
             : nav == TradersNav ? TradersPage
             : nav == SeasonNav ? SeasonPage
             : nav == SettingsNav ? SettingsPage
@@ -205,6 +208,10 @@ public partial class MainWindow : AppWindow
         else if (Pages.SelectedItem == HideoutPage)
         {
             RefreshHideout();
+        }
+        else if (Pages.SelectedItem == GearPage)
+        {
+            RefreshGear();
         }
         else if (Pages.SelectedItem == TradersPage)
         {

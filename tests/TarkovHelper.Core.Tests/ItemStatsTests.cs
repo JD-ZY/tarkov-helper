@@ -52,6 +52,63 @@ public class ItemStatsTests
     }
 
     [Fact]
+    public void Gear_ReadsWhatToCompareItBy()
+    {
+        var items = JsonDocument.Parse("""
+            {
+                "m4": { "weight": 0.75, "categories": ["ar", "weapon"], "properties": { "propertiesType": "ItemPropertiesWeapon", "caliber": "Caliber556x45NATO", "fireRate": 800,
+                        "fireModes": ["single", "fullauto"], "ergonomics": 48, "recoilVertical": 119, "defaultPreset": "m4-complete" } },
+                "m4-complete": { "weight": 2.849, "properties": { "propertiesType": "ItemPropertiesPreset", "ergonomics": 47, "recoilVertical": 56, "recoilHorizontal": 159 } },
+                "flare": { "properties": { "propertiesType": "ItemPropertiesWeapon", "caliber": "Caliber26x75" } },
+                "armor": { "weight": 10.8, "properties": { "propertiesType": "ItemPropertiesArmor", "class": 6, "durability": 510, "speedPenalty": -0.09, "turnPenalty": -0.055,
+                        "armorSlots": [ { "nameId": "Front_plate" }, { "nameId": "Soft_armor_front" }, { "nameId": "soft_armor_right" }, { "nameId": "Collar" } ] } },
+                "rig": { "properties": { "propertiesType": "ItemPropertiesChestRig", "class": null, "capacity": 20 } },
+                "plate": { "types": ["armorPlate"], "properties": { "propertiesType": "ItemPropertiesArmorAttachment", "class": 6, "zones": ["Armor Zone Plate_Granit_SAPI_chest", "Armor Zone Plate_Granit_SAPI_back"] } },
+                "visor": { "types": ["wearable"], "properties": { "propertiesType": "ItemPropertiesArmorAttachment", "class": 2 } },
+                "headset": { "properties": { "propertiesType": "ItemPropertiesHeadphone", "distanceModifier": 1.135, "distortion": 0.08 } }
+            }
+            """).RootElement;
+
+        var weapon = Read("m4")!;
+        Assert.Equal((GearKind.Weapon, "Carbine", true, "m4-complete", 2.849), (weapon.Kind, weapon.WeaponType, weapon.IsAutomatic, weapon.CompleteId, weapon.WeightKg));
+        Assert.Equal((47, 56, 159), (weapon.Ergonomics, weapon.RecoilUp, weapon.RecoilSideways));
+
+        var armor = Read("armor")!;
+        Assert.Equal((GearKind.BodyArmor, 6, 510, -9, -5.5), (armor.Kind, armor.ArmorClass, armor.Durability, armor.Speed, armor.Turning));
+        Assert.Equal(new[] { "front", "sides", "neck" }, armor.Covers);
+
+        Assert.Equal((GearKind.Rig, 20), (Read("rig")!.Kind, Read("rig")!.Capacity));
+        Assert.Equal(new[] { "front", "back" }, Read("plate")!.Covers);
+        Assert.Equal((13.5, 8), (Read("headset")!.Hearing, Read("headset")!.Distortion));
+        Assert.Null(Read("flare"));
+        Assert.Null(Read("visor"));
+
+        Gear? Read(string id) => Gear.Read(items.GetProperty(id), items, new Dictionary<string, string> { ["ar"] = "assault-carbine" });
+    }
+
+    [Fact]
+    public void Headsets_ConflictWithAHelmetFromEitherSide()
+    {
+        var items = JsonDocument.Parse("""
+            {
+                "altyn": { "blocksHeadphones": false, "conflictingItems": ["sordin"] },
+                "fast": { "conflictingItems": [] },
+                "hardhat": { "blocksHeadphones": true },
+                "pasgt": { "conflictingItems": ["sordin"] },
+                "sordin": { "conflictingItems": [] },
+                "comtac": { "conflictingItems": ["altyn"] },
+                "plugs": { "conflictingItems": [] }
+            }
+            """).RootElement;
+        var gear = items.EnumerateObject().ToDictionary(
+            i => i.Name, i => new Gear { Kind = i.Name is "sordin" or "comtac" or "plugs" ? GearKind.Headset : GearKind.Helmet });
+
+        Gear.FindHeadsets(gear, items);
+
+        Assert.Equal(new[] { "Earplugs", "Any", "None", "Most" }, new[] { "altyn", "fast", "hardhat", "pasgt" }.Select(h => gear[h].Headsets));
+    }
+
+    [Fact]
     public void Stims_GroupWhatHappensAtTheSameTime() =>
         Assert.Equal(
             new[] { "Treats pain, contusion", "For 5 min: +1 health a second, +20 Stress Resistance", "After 4.5 min, for 30 s: shaking hands, tunnel vision" },
