@@ -1,4 +1,5 @@
 using SkiaSharp;
+using TarkovHelper.Core;
 using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
 using TarkovHelper.Core.Position;
@@ -17,6 +18,7 @@ public enum MarkerKind
     BtrStop,
     Spawn,
     Item,
+    Note,
     Transit,
     Extract,
     Quest,
@@ -41,6 +43,7 @@ public sealed class MapMarker
     // The item this is about, e.g. the key to a door.
     public string? ItemId { get; init; }
     public MapExtract? Extract { get; init; }
+    public MapNote? Note { get; init; }
 }
 
 public sealed record HazardShape(SKPath Outline, SKColor Color, bool IsDashed = false);
@@ -183,7 +186,8 @@ public sealed class MapScene
             .FirstOrDefault();
     }
 
-    public bool IsOnOtherFloor(MapMarker marker) => marker.Floor != Floor;
+    // Notes don't know which floor they're about.
+    public bool IsOnOtherFloor(MapMarker marker) => marker.Floor != Floor && marker.Kind != MarkerKind.Note;
 
     private static SKRect ToScreen(SKRect area, MapViewport view)
     {
@@ -276,6 +280,7 @@ public sealed class MapScene
         MarkerKind.Gun => "\uE7C9",
         MarkerKind.BtrStop => "\uE806",
         MarkerKind.Spawn => "\uE77B",
+        MarkerKind.Note => "\uE70B",
         _ => string.Empty,
     };
 
@@ -400,7 +405,7 @@ public sealed class MapScene
     private void DrawLabels(SKCanvas canvas, MapViewport view, List<MapMarker> visible, bool isSmall)
     {
         var taken = visible
-            .Where(m => m.Kind >= MarkerKind.Transit)
+            .Where(m => m.Kind >= MarkerKind.Note)
             .Select(m => view.ToScreen(m.Place))
             .Select(p => SKRect.Create(p.X - 8, p.Y - 8, 16, 16))
             .ToList();
@@ -416,7 +421,7 @@ public sealed class MapScene
         using var font = new SKFont(TextFace, size);
         foreach (var marker in visible.OrderByDescending(m => m.IsHighlighted).ThenByDescending(m => m.Kind))
         {
-            if (marker.Kind is MarkerKind.OtherLoot or MarkerKind.BestLoot or MarkerKind.Spawn or MarkerKind.Item or MarkerKind.Padlock || (marker.Kind < MarkerKind.Transit && (!isClose || isSmall)))
+            if (marker.Kind is MarkerKind.OtherLoot or MarkerKind.BestLoot or MarkerKind.Spawn or MarkerKind.Item or MarkerKind.Padlock || (marker.Kind < MarkerKind.Note && (!isClose || isSmall)))
             {
                 continue;
             }

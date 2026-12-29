@@ -19,26 +19,31 @@
             <TextBlock x:Name="MapStatusText" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
                        MaxWidth="420" FontSize="16" Foreground="{StaticResource DimBrush}" IsHitTestVisible="False" />
 
-            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
-                <StackPanel Orientation="Horizontal">
+            <!-- The right margin is for the buttons in the other corner. -->
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,12,90,12">
+                <WrapPanel>
                     <ComboBox x:Name="MapSelector" Width="230" Height="34" DisplayMemberPath="Label" SelectionChanged="OnMapSelectorChanged"
-                              AutomationProperties.Name="Map" ToolTip="Which map to show" />
-                    <Border x:Name="ShownItemPanel" Style="{StaticResource Card}" Padding="10,0,4,0" Height="34" Margin="8,0,0,0" Visibility="Collapsed">
+                              AutomationProperties.Name="Map" ToolTip="Which map to show" Margin="0,0,8,6" />
+                    <Border x:Name="ShownItemPanel" Style="{StaticResource Card}" Padding="10,0,4,0" Height="34" Margin="0,0,8,6" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="ShownItemText" VerticalAlignment="Center" Foreground="#B8F03C" MaxWidth="360" TextTrimming="CharacterEllipsis" />
                             <Button Content="&#xE711;" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="10" Margin="8,0,0,0"
                                     Background="Transparent" BorderThickness="0" ToolTip="Stop showing this item" Click="OnHideItemClick" />
                         </StackPanel>
                     </Border>
-                    <Border x:Name="PinPanel" Style="{StaticResource Card}" Padding="10,0,4,0" Height="34" Margin="8,0,0,0" Visibility="Collapsed">
+                    <Border x:Name="PinPanel" Style="{StaticResource Card}" Padding="10,0,4,0" Height="34" Margin="0,0,8,6" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="PinText" VerticalAlignment="Center" Foreground="#FF7AC8" />
+                            <TextBox x:Name="NoteBox" Width="170" Height="26" Padding="6,2" MaxLength="60" Margin="12,0,0,0" Tag="Name it to keep it" TextChanged="OnNoteChanged"
+                                     KeyDown="OnNoteKeyDown" AutomationProperties.Name="Note" />
+                            <Button x:Name="SaveNoteButton" Content="Save" Height="26" Padding="10,0" Margin="6,0,0,0" Click="OnSaveNoteClick" />
+                            <Button x:Name="DeleteNoteButton" Content="Delete" Height="26" Padding="10,0" Margin="6,0,0,0" Click="OnDeleteNoteClick" />
                             <Button Content="&#xE711;" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="10" Margin="8,0,0,0"
                                     Background="Transparent" BorderThickness="0" ToolTip="Remove the pin" Click="OnRemovePinClick" />
                         </StackPanel>
                     </Border>
-                </StackPanel>
-                <ProgressBar x:Name="MapProgress" IsIndeterminate="False" Margin="0,6,0,0" Visibility="Collapsed" />
+                </WrapPanel>
+                <ProgressBar x:Name="MapProgress" IsIndeterminate="False" Margin="0" Visibility="Collapsed" />
             </StackPanel>
 
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" Orientation="Horizontal">
@@ -184,7 +189,7 @@
                             <TextBlock Text="Tips" Style="{StaticResource SectionTitle}" Margin="0,18,0,6" />
                             <TextBlock TextWrapping="Wrap" Foreground="{StaticResource DimBrush}">
                                 Scroll to zoom and drag to move. Point at a marker to see what it is.<LineBreak /><LineBreak />
-                                Right-click to put down a pin and see how far away it is.<LineBreak /><LineBreak />
+                                Right-click to put down a pin and see how far away it is. Give it a name to keep it.<LineBreak /><LineBreak />
                                 Take a screenshot in game to update where you are.
                             </TextBlock>
                         </StackPanel>

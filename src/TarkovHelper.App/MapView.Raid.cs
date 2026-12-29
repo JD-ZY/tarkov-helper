@@ -111,7 +111,7 @@ public partial class MapView
     {
         _lastPosition = null;
         _trail.Clear();
-        Scene.Pin = null;
+        SetPin(null);
         UpdateTrail();
         UpdateCurrentExtracts();
     }

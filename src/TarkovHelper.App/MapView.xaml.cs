@@ -233,7 +233,7 @@ public partial class MapView : UserControl
         _currentMapName = normalizedName;
         _floor = null;
         _zoomedView = null;
-        Scene.Pin = null;
+        SetPin(null);
         ClearPicture();
         UpdateFloors();
         SyncMapSelector();

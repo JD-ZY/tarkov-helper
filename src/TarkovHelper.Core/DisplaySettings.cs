@@ -19,6 +19,16 @@ public enum OverlayPlace
     Right,
 }
 
+// A spot the player named on a map.
+public class MapNote
+{
+    // A MapNames.BaseName.
+    public string Map { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+    public float X { get; set; }
+    public float Z { get; set; }
+}
+
 public enum MapInFront
 {
     // Only when there's one screen: with two, the map is already visible.
@@ -43,7 +53,10 @@ public class DisplaySettings
     // Which of PvP Season's perks the player picked on the season page.
     public List<string> SeasonPerks { get; set; } = new();
 
+    public List<MapNote> MapNotes { get; set; } = new();
+
     // What the map shows.
+    public bool ShowNotes { get; set; } = true;
     public bool ShowExtracts { get; set; } = true;
     public bool ShowTransits { get; set; } = true;
     public bool ShowQuests { get; set; } = true;

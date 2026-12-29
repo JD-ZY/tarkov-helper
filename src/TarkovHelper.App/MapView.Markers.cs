@@ -15,6 +15,8 @@ public partial class MapView
     // So that a single spot still gets a circle that can be seen.
     private const float MinBossAreaMetres = 20;
 
+    private MapNote? _pinnedNote;
+
     // Not saved: a raid turns it on and off by itself.
     private readonly CheckBox _spawnsCheckBox = new();
     private readonly CheckBox _locksCheckBox = new();
@@ -29,6 +31,7 @@ public partial class MapView
         AddLayer("Extracts", MapScene.PmcColor, null, d.ShowExtracts, v => d.ShowExtracts = v);
         AddLayer("Transits to other maps", MapScene.SharedColor, null, d.ShowTransits, v => d.ShowTransits = v);
         AddLayer("My quests", MapScene.QuestColor, null, d.ShowQuests, v => d.ShowQuests = v);
+        AddLayer("My notes", MapScene.PinColor, "Right-click the map and give the pin a name to keep it", d.ShowNotes, v => d.ShowNotes = v);
         AddLayer("Boss areas", MapScene.BossColor, null, d.ShowBosses, v => d.ShowBosses = v);
         AddLayer("Mines and snipers", MapScene.MineColor, "Red for mines and traps, orange for snipers", d.ShowDangers, v => d.ShowDangers = v);
         AddLayer("Mortar strikes", MapScene.MortarColor, "The areas shells can land in this season", d.ShowMortars, v => d.ShowMortars = v, _mortarsCheckBox);
@@ -132,6 +135,20 @@ public partial class MapView
             markers.AddRange(ObjectiveMarkerFactory.BuildForMap(_quests, _currentMapName).Select(m => Marker(
                 MarkerKind.Quest, new MapPoint { X = m.X, Y = m.Y, Z = m.Z }, m.QuestName, MapScene.QuestColor,
                 string.Join("\n", m.Keys.Select(k => $"Needs {RaidPlanner.ChoiceName(k)}").Prepend(m.ObjectiveDescription)))));
+        }
+
+        if (_display.ShowNotes)
+        {
+            markers.AddRange(_display.MapNotes.Where(n => n.Map == _currentMapName).Select(n => new MapMarker
+            {
+                Kind = MarkerKind.Note,
+                World = new MapPoint { X = n.X, Z = n.Z },
+                Place = Scene.ToMap(n.X, n.Z),
+                Name = n.Text,
+                Details = "Your note. Click to change or delete it.",
+                Color = MapScene.PinColor,
+                Note = n,
+            }));
         }
 
         markers.AddRange(LootMarkers());
@@ -271,7 +288,7 @@ public partial class MapView
             return;
         }
 
-        MapCanvas.Cursor = marker.ItemId is not null || marker.Extract is not null ? Cursors.Hand : Cursors.Arrow;
+        MapCanvas.Cursor = marker.ItemId is not null || marker.Extract is not null || marker.Note is not null ? Cursors.Hand : Cursors.Arrow;
         var lines = new List<string>();
         if (marker.Details is { Length: > 0 } details)
         {
@@ -311,6 +328,10 @@ public partial class MapView
         {
             ItemRequested?.Invoke(this, itemId);
         }
+        else if (marker.Note is { } note)
+        {
+            SetPin(new MapPoint { X = note.X, Z = note.Z }, note);
+        }
         else if (marker.Extract is { } extract)
         {
             ExtractList.SelectedItem = extract == _highlightedExtract ? null : _currentExtracts.Find(r => r.Extract == extract);
@@ -328,16 +349,63 @@ public partial class MapView
 
         var mouse = ToSkia(e.GetPosition(MapCanvas));
         var isOnPin = Scene.Pin is { } pin && SKPoint.Distance(View.ToScreen(Scene.ToMap(pin.X, pin.Z)) + new SKPoint(0, -14), mouse) < 16;
-        Scene.Pin = isOnPin ? null : Scene.ToWorld(View.ToMap(mouse));
+        SetPin(isOnPin ? null : Scene.ToWorld(View.ToMap(mouse)));
+    }
+
+    // note is the one the pin is on, if it's on one.
+    private void SetPin(MapPoint? place, MapNote? note = null)
+    {
+        Scene.Pin = place;
+        _pinnedNote = note;
+        NoteBox.Text = note?.Text ?? string.Empty;
+        SaveNoteButton.IsEnabled = false;
+        DeleteNoteButton.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
         UpdatePinText();
         Redraw();
     }
 
-    private void OnRemovePinClick(object sender, RoutedEventArgs e)
+    private void OnRemovePinClick(object sender, RoutedEventArgs e) => SetPin(null);
+
+    private void OnNoteChanged(object sender, TextChangedEventArgs e) =>
+        SaveNoteButton.IsEnabled = NoteBox.Text.Trim() is { Length: > 0 } text && text != _pinnedNote?.Text;
+
+    private void OnNoteKeyDown(object sender, KeyEventArgs e)
     {
-        Scene.Pin = null;
-        UpdatePinText();
-        Redraw();
+        if (e.Key == Key.Enter && SaveNoteButton.IsEnabled)
+        {
+            SaveNote();
+        }
+    }
+
+    private void OnSaveNoteClick(object sender, RoutedEventArgs e) => SaveNote();
+
+    private void SaveNote()
+    {
+        if (Scene.Pin is not { } pin || _currentMapName is not { } map)
+        {
+            return;
+        }
+
+        if (_pinnedNote is null)
+        {
+            _pinnedNote = new MapNote { Map = map, X = pin.X, Z = pin.Z };
+            _display.MapNotes.Add(_pinnedNote);
+        }
+        _pinnedNote.Text = NoteBox.Text.Trim();
+        _saveSettings();
+        SetPin(null);
+        UpdateMarkers();
+    }
+
+    private void OnDeleteNoteClick(object sender, RoutedEventArgs e)
+    {
+        if (_pinnedNote is not null)
+        {
+            _display.MapNotes.Remove(_pinnedNote);
+            _saveSettings();
+        }
+        SetPin(null);
+        UpdateMarkers();
     }
 
     private void UpdatePinText()
