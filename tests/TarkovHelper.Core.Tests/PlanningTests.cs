@@ -201,17 +201,16 @@ public class PlanningTests : IDisposable
             },
         };
 
-        var briefing = RaidBriefing.Build(new[] { quest }, "night-factory", details, GameMode.Regular)!;
+        var briefing = RaidBriefing.Build(new[] { quest }, "night-factory", details)!;
 
         Assert.Equal("Night Factory: 1 quest", briefing.Title);
         Assert.Equal("Bring: key a, 1x MS2000", briefing.ToBring);
         Assert.Equal(
             new[] { new BriefingLine("here", "Mark the van with a marker (+1 more)"), new BriefingLine("Bosses", "Tagilla 20%, Cultists 2%") },
             briefing.Lines);
-        Assert.Equal("Bosses (normal PvP chances)", RaidBriefing.Build(new[] { quest }, "night-factory", details, GameMode.PvpSeason)!.Lines[^1].Name);
 
         // Nothing to do there and no bosses.
-        Assert.Null(RaidBriefing.Build(new[] { quest }, "woods", null, GameMode.Regular));
+        Assert.Null(RaidBriefing.Build(new[] { quest }, "woods", null));
     }
 
     [Fact]
@@ -227,7 +226,7 @@ public class PlanningTests : IDisposable
             return quest;
         });
 
-        var briefing = RaidBriefing.Build(quests, "customs", null, GameMode.Regular)!;
+        var briefing = RaidBriefing.Build(quests, "customs", null)!;
 
         Assert.Equal("Bring: key 01, key 02, key 03, key 04, key 05, key 06, key 07, key 08, key 09, key 10 and 2 more", briefing.ToBring);
         Assert.Equal(6, briefing.Lines.Count);
@@ -320,6 +319,7 @@ public class PlanningTests : IDisposable
             {"data": {"maps": {"m": {"normalizedName": "customs", "extracts": [
               {"id": "1", "name": "car", "faction": "pmc", "position": {"x": 1, "z": 2}, "transferItem": {"item": "5449016a4bdc2d6f028b456f", "count": 20000}},
               {"id": "2", "name": "boat", "faction": "pmc", "position": {"x": 1, "z": 2}, "transferItem": {"item": "note", "count": 1}},
+              {"id": "4", "name": "UN car", "faction": "pmc", "position": {"x": 1, "z": 2}, "transferItem": {"item": "569668774bdc2da2298b4568", "count": 150}},
               {"id": "3", "name": "gate", "faction": "pmc", "position": {"x": 1, "z": 2}}]}}}}
             """);
 
@@ -327,7 +327,7 @@ public class PlanningTests : IDisposable
             root, new Dictionary<string, string>(), new Dictionary<string, string> { ["note"] = "Note" })["customs"];
 
         Assert.Equal(
-            new[] { ("car", true, null), ("boat", false, "Note"), ("gate", false, (string?)null) },
-            extracts.Select(e => (e.Name, e.IsPaid, e.RequiredItemName)));
+            new[] { ("car", "roubles", null), ("boat", null, "Note"), ("UN car", "euros", null), ("gate", (string?)null, (string?)null) },
+            extracts.Select(e => (e.Name, e.PaidWith, e.RequiredItemName)));
     }
 }

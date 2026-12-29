@@ -19,7 +19,7 @@ public class AmmoRepository
     private const int CacheSchemaVersion = 1;
 
     private readonly JsonTarkovDevClient _client;
-    private readonly string _cacheFilePath;
+    private readonly string _appDataFolder;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -33,15 +33,16 @@ public class AmmoRepository
     {
         _client = client;
         Directory.CreateDirectory(appDataFolder);
-        _cacheFilePath = Path.Combine(appDataFolder, "ammo-cache.json");
+        _appDataFolder = appDataFolder;
     }
 
-    public Task<List<Ammo>> LoadAmmoAsync(bool forceRefresh = false, CancellationToken ct = default) =>
+    // Per mode, because what traders sell differs.
+    public Task<List<Ammo>> LoadAmmoAsync(GameMode mode, bool forceRefresh = false, CancellationToken ct = default) =>
         JsonCache.LoadAsync(
-            _cacheFilePath,
+            Path.Combine(_appDataFolder, $"ammo-cache{ModeFiles.Suffix(mode)}.json"),
             forceRefresh,
             async token => JsonSerializer.Serialize(
-                new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Ammo = await _client.GetAmmoAsync(ct: token) },
+                new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Ammo = await _client.GetAmmoAsync(mode, token) },
                 JsonOptions),
             ParseCache,
             ct);

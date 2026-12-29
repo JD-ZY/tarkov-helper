@@ -5,14 +5,14 @@ using TarkovHelper.Core.Models;
 namespace TarkovHelper.Core;
 
 // Extracts per map (keyed by tarkov.dev's normalizedName), shared by the map
-// window and the raid plan. tarkov.dev has the same extracts for PvE and PvP,
-// and nothing separate for PvP Season, so there's only one set.
+// window and the raid plan. Each mode has its own file: PvP Season's UN car
+// extracts cost euros, for one.
 public class ExtractRepository
 {
-    private const int CacheSchemaVersion = 2;
+    private const int CacheSchemaVersion = 3;
 
     private readonly JsonTarkovDevClient _client;
-    private readonly string _cacheFilePath;
+    private readonly string _appDataFolder;
 
     private class CacheEnvelope
     {
@@ -24,15 +24,15 @@ public class ExtractRepository
     {
         _client = client;
         Directory.CreateDirectory(appDataFolder);
-        _cacheFilePath = Path.Combine(appDataFolder, "extracts-cache.json");
+        _appDataFolder = appDataFolder;
     }
 
-    public Task<Dictionary<string, List<MapExtract>>> LoadExtractsAsync(bool forceRefresh = false, CancellationToken ct = default) =>
+    public Task<Dictionary<string, List<MapExtract>>> LoadExtractsAsync(GameMode mode, bool forceRefresh = false, CancellationToken ct = default) =>
         JsonCache.LoadAsync(
-            _cacheFilePath,
+            Path.Combine(_appDataFolder, $"extracts-cache{ModeFiles.Suffix(mode)}.json"),
             forceRefresh,
             async token => JsonSerializer.Serialize(
-                new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Maps = await _client.GetExtractsByMapAsync(ct: token) }),
+                new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Maps = await _client.GetExtractsByMapAsync(mode, token) }),
             ParseCache,
             ct);
 

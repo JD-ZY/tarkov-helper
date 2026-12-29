@@ -7,7 +7,7 @@ namespace TarkovHelper.App;
 
 public class ExtractRow
 {
-    // tarkov.dev has one set of extracts, with nothing about the season's changes.
+    // tarkov.dev has the season's prices for them, but not which ones are open.
     public const string SeasonWarning =
         "PvP Season changes which extracts are open, and this data doesn't include that. " +
         "Check the list in game (double-tap O) before relying on one.";
@@ -37,7 +37,7 @@ public class ExtractRow
     // What it takes to use it, or empty.
     public string Note => string.Join(". ", new[]
     {
-        Extract.IsPaid ? "Costs money: check the price in game" : Extract.RequiredItemName is { } item ? $"Needs {item}" : null,
+        Extract.PaidWith is { } money ? $"Costs {money}: check the price in game" : Extract.RequiredItemName is { } item ? $"Needs {item}" : null,
         IsUncertain ? "May be closed" : null,
     }.OfType<string>());
 

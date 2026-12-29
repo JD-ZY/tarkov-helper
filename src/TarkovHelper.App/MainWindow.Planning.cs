@@ -180,8 +180,8 @@ public partial class MainWindow
 
         if (_currentGameMode == GameMode.PvpSeason)
         {
-            AddHeading(RaidPlanNeedsPanel, "This may be different in the season");
-            AddText(RaidPlanNeedsPanel, ExtractRow.SeasonWarning + " Boss chances are the normal PvP ones too.", "WarnBrush");
+            AddHeading(RaidPlanNeedsPanel, "Extracts may be different in the season");
+            AddText(RaidPlanNeedsPanel, ExtractRow.SeasonWarning, "WarnBrush");
         }
 
         var extracts = _extractsByMap.GetValueOrDefault(map) ?? new();

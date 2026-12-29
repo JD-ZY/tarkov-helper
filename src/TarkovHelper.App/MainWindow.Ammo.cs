@@ -17,7 +17,14 @@ public partial class MainWindow
         AmmoStatusText.Text = "Loading...";
         try
         {
-            _allAmmoRows = (await _ammoRepository.LoadAmmoAsync(forceRefresh))
+            var mode = _currentGameMode;
+            var ammo = await _ammoRepository.LoadAmmoAsync(mode, forceRefresh);
+            if (mode != _currentGameMode)
+            {
+                return;
+            }
+
+            _allAmmoRows = ammo
                 .Select(a => new AmmoRow(a))
                 .OrderBy(r => r.Caliber)
                 .ThenByDescending(r => r.PenetrationPower)

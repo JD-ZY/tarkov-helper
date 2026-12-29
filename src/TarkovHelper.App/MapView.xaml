@@ -128,8 +128,6 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock x:Name="SeasonChancesText" Text="These are normal PvP chances. The season's may differ."
-                                       Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

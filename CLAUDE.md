@@ -32,6 +32,8 @@ auto-update themselves (see "Self-update" below).
   (`MapDataRepository`). Its `svgBounds`, when present, is the area the SVG
   covers and differs from `bounds`; use `MapCalibration.ImageBounds` for
   marker placement.
+- Numbers can be missing (`null`) where they never were before. One like that kept
+  every PvE quest from loading, so `BlankNumberConverter` reads those as 0.
 - Fetched data is cached in `%LocalAppData%\TarkovHelper\*.json` through
   `JsonCache`: refetched after 24 hours, falling back to the old copy if that
   fails. A `CacheSchemaVersion` bump in a repository forces a refetch when a
@@ -68,9 +70,18 @@ folder, for trying things without touching the player's own progress.
 
 These are genuinely separate in-game characters with independent progress -
 not a filter on one dataset. `GameMode` has all three (`Regular`, `Pve`,
-`PvpSeason`). Both PvP modes share quest *data* (`tasks-cache.json`) but never
-*progress*. tarkov.dev used to have no season data; `json.tarkov.dev/pvp-season/`
-exists now (seen December 2026) but isn't used yet.
+`PvpSeason`). tarkov.dev has separate data for each (`regular`, `pve`,
+`pvp-season`), and each mode has its own cache files. Only the hideout and loot
+are shared, because those are the same everywhere (checked December 2026).
+
+The season's own rules:
+
+- Its flea market only takes euros, and `avg24hPrice` is in them. It's converted
+  with the euro's base price. Few items have a season price; the normal PvP one
+  is then shown, but always labelled as that (`NormalFleaPriceRub`).
+- The "UN" car extracts cost euros. Which extracts are open isn't in the data.
+- UNTAR soldiers (four `untar*` mobs) are one entry in the boss list. Some of
+  their areas have stray spots far from the rest (`BossLocation.Split`).
 
 - `GameLogWatcher` parses EFT's own `application.log` "Session mode: ..."
   line to detect which mode is currently live, and fires `GameModeChanged`.
@@ -111,7 +122,7 @@ tarkov.dev's data that are easy to get wrong:
 - About 170 quests have a requirement tarkov.dev can't describe
   (`otherRequirements` of type `globalVariable`). Never claim those are open.
 - Every Customs extract has `switch` set, so that field means nothing.
-- There's no data for PvP Season's extract changes; the UI warns about it.
+- tarkov.dev doesn't say which extracts PvP Season has open; the UI warns about it.
 - The logs only record whole quests, never individual objectives. See
   "Quest steps".
 
@@ -152,8 +163,6 @@ game's code or memory.
 - `MapDetails` is keyed by tarkov.dev's variant names (`night-factory`), unlike
   everything else, which uses `MapNames.BaseName`. Night Factory has its own
   bosses. Use `MapNameResolver.ToVariantName` for it.
-- Boss chances and flea prices differ in PvE, so both are loaded per mode.
-  PvP Season has no data of its own; the UI says so.
 - Some bosses only come when triggered (`spawnTrigger`, or a `spawnTime` past
   the end of the raid). Don't show those as ordinary chances.
 - A Scav raid has a different profile ID from the PMC's. PvE doesn't log it, so

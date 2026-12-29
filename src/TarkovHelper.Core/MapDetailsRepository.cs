@@ -7,7 +7,7 @@ namespace TarkovHelper.Core;
 // Raid length, danger zones and bosses per map. Keyed by tarkov.dev's own
 // normalizedName, variants included: night Factory has different bosses and a
 // different raid length from day Factory (see MapNameResolver.ToVariantName).
-// Boss chances differ in PvE, so that has its own file.
+// Bosses differ per mode, so each has its own file.
 public class MapDetailsRepository
 {
     private const int CacheSchemaVersion = 4;
@@ -30,7 +30,7 @@ public class MapDetailsRepository
 
     public Task<Dictionary<string, MapDetails>> LoadAsync(GameMode mode, bool forceRefresh = false, CancellationToken ct = default) =>
         JsonCache.LoadAsync(
-            Path.Combine(_appDataFolder, mode == GameMode.Pve ? "map-details-cache-pve.json" : "map-details-cache.json"),
+            Path.Combine(_appDataFolder, $"map-details-cache{ModeFiles.Suffix(mode)}.json"),
             forceRefresh,
             async token => JsonSerializer.Serialize(
                 new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Maps = await _client.GetMapDetailsAsync(mode, token) }),

@@ -32,7 +32,7 @@ your quests and raids by itself, and shows you where you are on the map.
 - **Keys, ammo and hideout:** what each key opens, which rounds go through which
   armour, and what your next upgrades need.
 
-PvP, PvP Season and PvE each have their own progress.
+PvP, PvP Season and PvE each have their own progress, quests, bosses and prices.
 
 | | |
 | --- | --- |

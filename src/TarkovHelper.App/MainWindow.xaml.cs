@@ -244,7 +244,14 @@ public partial class MainWindow : AppWindow
     {
         try
         {
-            _extractsByMap = await _extractRepository.LoadExtractsAsync(forceRefresh);
+            var mode = _currentGameMode;
+            var extracts = await _extractRepository.LoadExtractsAsync(mode, forceRefresh);
+            if (mode != _currentGameMode)
+            {
+                return;
+            }
+
+            _extractsByMap = extracts;
             RefreshRaidPlanMaps();
             RefreshPage();
         }
@@ -260,11 +267,7 @@ public partial class MainWindow : AppWindow
         ShowCharacter();
         ForgetQuestPopups();
         _map.SetGameMode(_currentGameMode);
-        await Task.WhenAll(
-            LoadTasksAsync(forceRefresh: false),
-            LoadHideoutAsync(forceRefresh: false),
-            LoadItemsAsync(forceRefresh: false),
-            LoadMapDetailsAsync(forceRefresh: false));
+        await LoadEverythingAsync(forceRefresh: false);
     }
 
     // Following the game

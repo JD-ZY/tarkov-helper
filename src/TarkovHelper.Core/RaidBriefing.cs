@@ -13,7 +13,7 @@ public record RaidBriefing(string Title, string ToBring, List<BriefingLine> Line
     private const int MaxBosses = 4;
 
     // Null if there's nothing worth saying.
-    public static RaidBriefing? Build(IEnumerable<QuestTask> tasks, string mapVariantName, MapDetails? details, GameMode mode)
+    public static RaidBriefing? Build(IEnumerable<QuestTask> tasks, string mapVariantName, MapDetails? details)
     {
         var map = MapNames.BaseName(mapVariantName);
         var plan = RaidPlanner.Build(tasks, map);
@@ -39,8 +39,7 @@ public record RaidBriefing(string Title, string ToBring, List<BriefingLine> Line
             .ToList();
         if (bosses.Count > 0)
         {
-            // There's no data for the season's own chances.
-            lines.Add(new BriefingLine(mode == GameMode.PvpSeason ? "Bosses (normal PvP chances)" : "Bosses", string.Join(", ", bosses)));
+            lines.Add(new BriefingLine("Bosses", string.Join(", ", bosses)));
         }
 
         if (lines.Count == 0)

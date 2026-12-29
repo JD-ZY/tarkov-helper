@@ -178,6 +178,7 @@ public class QuestStepTests : IDisposable
             """;
         File.WriteAllText(Path.Combine(_tempDir, "tasks-cache.json"), tasks);
         File.WriteAllText(Path.Combine(_tempDir, "tasks-cache-pve.json"), tasks);
+        File.WriteAllText(Path.Combine(_tempDir, "tasks-cache-season.json"), tasks);
         return new QuestRepository(new JsonTarkovDevClient(), _tempDir);
     }
 

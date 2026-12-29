@@ -24,6 +24,12 @@ public class ItemDetails
     // so callers must not treat null as "worth nothing."
     public int? FleaPriceRub { get; init; }
 
+    // The same price in euros, if that's what this mode's flea market takes.
+    public int? FleaPriceEuros { get; init; }
+
+    // PvP's flea price, for a PvP Season item that has none of its own yet.
+    public int? NormalFleaPriceRub { get; set; }
+
     // The single highest-paying trader offer, already converted to RUB
     // (sellToTrader entries can be priced in RUB or USD/EUR - tarkov.dev's
     // priceRUB field is the pre-converted value, avoiding a currency

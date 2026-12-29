@@ -12,6 +12,9 @@ namespace TarkovHelper.App;
 // mouse is over, and the player's pin.
 public partial class MapView
 {
+    // So that a single spot still gets a circle that can be seen.
+    private const float MinBossAreaMetres = 20;
+
     // Not saved: a raid turns it on and off by itself.
     private readonly CheckBox _spawnsCheckBox = new();
     private readonly CheckBox _locksCheckBox = new();
@@ -209,19 +212,28 @@ public partial class MapView
     }
 
     // One circle per area, around every spot a boss can appear in, naming all
-    // the bosses that use it.
+    // the bosses that use it. An area in several pieces gets a circle for each,
+    // without chances: nothing says how they're divided.
     private List<BossArea> BossAreas(MapDetails details) =>
         details.Bosses
             .SelectMany(b => b.Locations.Where(l => l.Positions.Count > 0).Select(l => (Boss: b, Location: l)))
             .GroupBy(x => x.Location.Zone)
+            .SelectMany(area =>
+            {
+                var pieces = BossLocation.Split(area.SelectMany(x => x.Location.Positions).ToList());
+                var names = area.OrderBy(x => x.Location.Chance)
+                    .Select(x => x.Boss.Name + (pieces.Count == 1 ? $" {FormatPercent(x.Location.Chance)}" : string.Empty))
+                    .ToList();
+                return pieces.Select(piece => (Spots: piece, Names: names));
+            })
             .Select(area =>
             {
-                var spots = area.SelectMany(x => x.Location.Positions).Select(p => Scene.ToMap(p.X, p.Z)).ToList();
+                var spots = area.Spots.Select(p => Scene.ToMap(p.X, p.Z)).ToList();
                 var center = new SKPoint((spots.Min(p => p.X) + spots.Max(p => p.X)) / 2, (spots.Min(p => p.Y) + spots.Max(p => p.Y)) / 2);
                 return new BossArea(
                     center,
-                    spots.Max(p => SKPoint.Distance(p, center)),
-                    area.OrderBy(x => x.Location.Chance).Select(x => $"{x.Boss.Name} {FormatPercent(x.Location.Chance)}").ToList());
+                    Math.Max(SKPoint.Distance(Scene.ToMap(0, 0), Scene.ToMap(MinBossAreaMetres, 0)), spots.Max(p => SKPoint.Distance(p, center))),
+                    area.Names);
             })
             .ToList();
 

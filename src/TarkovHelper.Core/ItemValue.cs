@@ -36,6 +36,14 @@ public static class ItemValue
     // Empty if nobody buys it. playerLevel is null if it hasn't been entered.
     public static string Describe(ItemDetails item, int? playerLevel, bool hasFeeDiscount)
     {
+        var value = DescribeSale(item, playerLevel, hasFeeDiscount);
+        return item.NormalFleaPriceRub is { } normal
+            ? $"{value} No season flea price is known yet. In normal PvP it's about {normal:N0}₽.".TrimStart()
+            : value;
+    }
+
+    private static string DescribeSale(ItemDetails item, int? playerLevel, bool hasFeeDiscount)
+    {
         var flea = FleaTakeHome(item, hasFeeDiscount);
         var trader = item.BestTraderOffer;
         if (flea is null && trader is null)

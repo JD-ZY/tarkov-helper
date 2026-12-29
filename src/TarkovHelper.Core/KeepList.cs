@@ -28,15 +28,19 @@ public class KeepListEntry
 // for isn't tracked, so an unfinished step counts in full.
 public static class KeepList
 {
+    public const string EuroId = "569668774bdc2da2298b4568";
+
     // Money is needed for the hideout, but it isn't loot to hang on to.
-    private static readonly HashSet<string> CurrencyIds = new()
+    private static readonly Dictionary<string, string> Currencies = new()
     {
-        "5449016a4bdc2d6f028b456f", // Roubles
-        "5696686a4bdc2da3298b456a", // Dollars
-        "569668774bdc2da2298b4568", // Euros
+        [EuroId] = "euros",
+        ["5449016a4bdc2d6f028b456f"] = "roubles",
+        ["5696686a4bdc2da3298b456a"] = "dollars",
     };
 
-    public static bool IsCurrency(string? itemId) => itemId is not null && CurrencyIds.Contains(itemId);
+    public static bool IsCurrency(string? itemId) => CurrencyName(itemId) is not null;
+
+    public static string? CurrencyName(string? itemId) => itemId is null ? null : Currencies.GetValueOrDefault(itemId);
 
     // onlySoon limits it to active quests, quests that can be started now,
     // and each hideout station's next level.

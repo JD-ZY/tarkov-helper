@@ -94,9 +94,8 @@ public partial class MapView : UserControl
 
     private async Task LoadDataAsync()
     {
-        // Side by side: extracts and loot can still be shown in a list or
-        // left out if they fail, and shouldn't hold up the map.
-        await Task.WhenAll(LoadCalibrationsAsync(), LoadExtractsAsync(), LoadLootAsync());
+        // Side by side: the map is still useful without loot.
+        await Task.WhenAll(LoadCalibrationsAsync(), LoadLootAsync());
     }
 
     private async Task LoadCalibrationsAsync()
@@ -121,11 +120,19 @@ public partial class MapView : UserControl
         }
     }
 
-    private async Task LoadExtractsAsync()
+    private async Task LoadExtractsAsync(GameMode mode)
     {
         try
         {
-            _extractsByMap = await _extractRepository.LoadExtractsAsync();
+            var extracts = await _extractRepository.LoadExtractsAsync(mode);
+
+            // The player may have switched mode while this was loading.
+            if (mode != _gameMode)
+            {
+                return;
+            }
+
+            _extractsByMap = extracts;
 
             // Maps without an image can still show their extracts.
             PopulateMapSelector();
@@ -155,7 +162,7 @@ public partial class MapView : UserControl
     public async Task ReloadAsync()
     {
         await LoadDataAsync();
-        await LoadMapDetailsAsync(_mapDetailsMode);
+        await Task.WhenAll(LoadExtractsAsync(_gameMode), LoadMapDetailsAsync(_gameMode));
     }
 
     private void PopulateMapSelector()

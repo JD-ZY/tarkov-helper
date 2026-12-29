@@ -21,7 +21,7 @@ public partial class MapView
     private readonly DispatcherTimer _raidTimer = new() { Interval = TimeSpan.FromSeconds(5) };
 
     private Dictionary<string, MapDetails>? _mapDetails;
-    private GameMode _mapDetailsMode;
+    private GameMode _gameMode;
 
     // The map being played, by its variant name ("night-factory"), or null if
     // the game hasn't loaded one since this app started.
@@ -47,8 +47,9 @@ public partial class MapView
 
     public void SetGameMode(GameMode mode)
     {
-        _mapDetailsMode = mode;
+        _gameMode = mode;
         UpdateCurrentExtracts();
+        _ = LoadExtractsAsync(mode);
         _ = LoadMapDetailsAsync(mode);
     }
 
@@ -66,7 +67,7 @@ public partial class MapView
         }
 
         // The player may have switched mode while this was loading.
-        if (mode == _mapDetailsMode)
+        if (mode == _gameMode)
         {
             _mapDetails = details;
             UpdateBosses();
@@ -175,7 +176,7 @@ public partial class MapView
         var isOwn = areOwnKnown && OwnExtractsCheckBox.IsChecked == true;
         OwnExtractsCheckBox.Visibility = areOwnKnown ? Visibility.Visible : Visibility.Collapsed;
         FactionPanel.Visibility = isOwn ? Visibility.Collapsed : Visibility.Visible;
-        SeasonWarningText.Visibility = _mapDetailsMode == GameMode.PvpSeason && !isOwn ? Visibility.Visible : Visibility.Collapsed;
+        SeasonWarningText.Visibility = _gameMode == GameMode.PvpSeason && !isOwn ? Visibility.Visible : Visibility.Collapsed;
 
         var position = PositionOnShownMap;
         var onMap = _currentMapName is not null ? _extractsByMap?.GetValueOrDefault(_currentMapName) : null;
@@ -248,9 +249,6 @@ public partial class MapView
             : details.Bosses.Count == 0 ? $"No bosses on {name}"
             : name;
         BossList.ItemsSource = details?.Bosses.OrderByDescending(b => b.Chance).Select(ToRow).ToList();
-        SeasonChancesText.Visibility = _mapDetailsMode == GameMode.PvpSeason && details?.Bosses.Count > 0
-            ? Visibility.Visible
-            : Visibility.Collapsed;
     }
 
     private static BossRow ToRow(BossSpawn boss)
@@ -287,7 +285,7 @@ public partial class MapView
 
     // In PvE the other PMCs are bots, which don't use these.
     private bool AreSpawnsFresh =>
-        _currentRaid is { IsScav: false } raid && _mapDetailsMode != GameMode.Pve && DateTime.Now - raid.StartedAt < SpawnsMatterFor;
+        _currentRaid is { IsScav: false } raid && _gameMode != GameMode.Pve && DateTime.Now - raid.StartedAt < SpawnsMatterFor;
 
     // Every spawn but the player's own, nearest first when their position is known.
     private List<MapPoint> OtherSpawns()

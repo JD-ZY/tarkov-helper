@@ -29,6 +29,10 @@ public class JsonTarkovDevClient
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
+        Converters =
+        {
+            new BlankNumberConverter<int>(), new BlankNumberConverter<float>(), new BlankNumberConverter<double>(), new BlankNumberConverter<bool>(),
+        },
     };
 
     // tarkov.dev's files shrink to about a tenth of their size when
@@ -52,17 +56,16 @@ public class JsonTarkovDevClient
         _canShare = httpClient is null;
     }
 
-    // gameMode is typed (unlike the other Get*Async methods below, which
-    // still take the raw "regular"/"pve" URL-path string) so QuestRepository
-    // doesn't need to know the endpoints use lowercase string path segments.
-    public Task<List<QuestTask>> GetTasksAsync(GameMode gameMode, CancellationToken ct = default) =>
-        GetTasksAsync(PathFor(gameMode), ct);
-
-    // tarkov.dev has nothing separate for PvP Season.
-    private static string PathFor(GameMode gameMode) => gameMode == GameMode.Pve ? "pve" : "regular";
-
-    public async Task<List<QuestTask>> GetTasksAsync(string gameMode = "regular", CancellationToken ct = default)
+    private static string PathFor(GameMode mode) => mode switch
     {
+        GameMode.Pve => "pve",
+        GameMode.PvpSeason => "pvp-season",
+        _ => "regular",
+    };
+
+    public async Task<List<QuestTask>> GetTasksAsync(GameMode mode, CancellationToken ct = default)
+    {
+        var gameMode = PathFor(mode);
         var tasksJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/tasks", ct);
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/tasks_en", ct);
         var traderNames = await FetchTraderNamesAsync(gameMode, ct);
@@ -72,23 +75,10 @@ public class JsonTarkovDevClient
         return ParseTasks(tasksJson, translations, traderNames, itemNames, mapNames);
     }
 
-    // Full item ID->name catalog (~5000+ entries) - used internally to
-    // resolve item names inside tasks/hideout, but also exposed directly
-    // for callers that need the whole universe of real item names (e.g.
-    // fuzzy-matching noisy OCR text against every known item, not just
-    // items that happen to appear in quest/hideout data).
-    public Task<Dictionary<string, string>> GetItemNamesAsync(string gameMode = "regular", CancellationToken ct = default) =>
-        FetchItemNamesAsync(gameMode, ct);
-
-    // Full item catalog with flea/trader price data, keyed by item ID - a
-    // separate fetch from GetItemNamesAsync since /items (the base data
-    // file) carries basePrice/avg24hPrice/sellToTrader directly, unlike
-    // /items_en which only carries translated display strings.
-    public Task<Dictionary<string, ItemDetails>> GetItemDetailsAsync(GameMode gameMode, CancellationToken ct = default) =>
-        GetItemDetailsAsync(PathFor(gameMode), ct);
-
-    public async Task<Dictionary<string, ItemDetails>> GetItemDetailsAsync(string gameMode = "regular", CancellationToken ct = default)
+    // Every item with its flea and trader prices, keyed by item ID.
+    public async Task<Dictionary<string, ItemDetails>> GetItemDetailsAsync(GameMode mode, CancellationToken ct = default)
     {
+        var gameMode = PathFor(mode);
         var itemsJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/items", ct);
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/items_en", ct);
         var traderNames = await FetchTraderNamesAsync(gameMode, ct);
@@ -112,6 +102,12 @@ public class JsonTarkovDevClient
         var fleaMarket = dataElement.TryGetProperty("fleaMarket", out var fleaElement)
             ? fleaElement.Deserialize<JsonFleaMarketDto>(JsonOptions)
             : null;
+
+        // PvP Season's flea market only takes euros, and its prices are in them.
+        var isInEuros = fleaMarket?.AllowedCurrencies is ["EUR"];
+        var euroInRub = isInEuros && itemsElement.TryGetProperty(KeepList.EuroId, out var euroElement)
+            ? euroElement.Deserialize<JsonItemDto>(JsonOptions)?.BasePrice ?? 0
+            : 0;
 
         foreach (var itemProperty in itemsElement.EnumerateObject())
         {
@@ -140,6 +136,10 @@ public class JsonTarkovDevClient
                 }
             }
 
+            var fleaPriceRub = !isInEuros ? dto.Avg24hPrice
+                : euroInRub > 0 && dto.Avg24hPrice is { } euros ? (int)Math.Round(euros * euroInRub)
+                : null;
+
             result[dto.Id] = new ItemDetails
             {
                 Id = dto.Id,
@@ -147,14 +147,15 @@ public class JsonTarkovDevClient
                 ShortName = dto.ShortName is not null ? translations.GetValueOrDefault(dto.ShortName, string.Empty) : string.Empty,
                 WikiLink = dto.WikiLink,
                 Types = dto.Types ?? new List<string>(),
-                FleaPriceRub = dto.Avg24hPrice,
+                FleaPriceRub = fleaPriceRub,
+                FleaPriceEuros = isInEuros ? dto.Avg24hPrice : null,
                 PriceChangePercent = dto.ChangeLast48hPercent,
                 BestTraderOffer = bestOffer,
                 CheapestToBuy = BuildBuyOffers(dto.BuyFromTrader, traderNames, taskNames).MinBy(o => o.PriceRub),
                 Width = Math.Max(1, dto.Width),
                 Height = Math.Max(1, dto.Height),
                 StackSize = Math.Max(1, dto.StackMaxSize),
-                FleaFeeRub = fleaMarket is not null && dto.Avg24hPrice is { } fleaPrice
+                FleaFeeRub = fleaMarket is not null && fleaPriceRub is { } fleaPrice
                     ? ItemValue.FleaFee(dto.BasePrice, fleaPrice, fleaMarket.SellOfferFeeRate, fleaMarket.SellRequirementFeeRate)
                     : 0,
                 MinFleaLevel = Math.Max(fleaMarket?.MinPlayerLevel ?? 0, dto.MinLevelForFlea ?? 0),
@@ -170,8 +171,9 @@ public class JsonTarkovDevClient
     // "properties" object, tagged propertiesType == "ItemPropertiesAmmo".
     // Filtering the full item catalog by that tag is the only way to get
     // "every ammo round" from this data source.
-    public async Task<List<Ammo>> GetAmmoAsync(string gameMode = "regular", CancellationToken ct = default)
+    public async Task<List<Ammo>> GetAmmoAsync(GameMode mode, CancellationToken ct = default)
     {
+        var gameMode = PathFor(mode);
         var itemsJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/items", ct);
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/items_en", ct);
         var traderNames = await FetchTraderNamesAsync(gameMode, ct);
@@ -243,8 +245,9 @@ public class JsonTarkovDevClient
             .ToList();
 
     // Every trader barter and hideout craft.
-    public async Task<List<ItemTrade>> GetItemTradesAsync(string gameMode = "regular", CancellationToken ct = default)
+    public async Task<List<ItemTrade>> GetItemTradesAsync(GameMode mode, CancellationToken ct = default)
     {
+        var gameMode = PathFor(mode);
         var barters = await FetchJsonAsync($"{BaseUrl}/{gameMode}/barters", ct);
         var crafts = await FetchJsonAsync($"{BaseUrl}/{gameMode}/crafts", ct);
         var hideout = await FetchJsonAsync($"{BaseUrl}/{gameMode}/hideout", ct);
@@ -457,9 +460,9 @@ public class JsonTarkovDevClient
     // Extracts live in the /maps endpoint (not maps.json's calibration
     // data, which has no extract info at all) - keyed by map normalizedName
     // so callers can look up "extracts for the current map" directly.
-    public async Task<Dictionary<string, List<MapExtract>>> GetExtractsByMapAsync(
-        string gameMode = "regular", CancellationToken ct = default)
+    public async Task<Dictionary<string, List<MapExtract>>> GetExtractsByMapAsync(GameMode mode, CancellationToken ct = default)
     {
+        var gameMode = PathFor(mode);
         var mapsJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/maps", ct);
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/maps_en", ct);
         var itemNames = await FetchItemNamesAsync(gameMode, ct);
@@ -467,14 +470,14 @@ public class JsonTarkovDevClient
         return ParseExtracts(mapsJson, translations, itemNames);
     }
 
-    // Raid length, hazards and bosses, keyed by map normalizedName. Boss
-    // chances differ between PvE and PvP.
-    public async Task<Dictionary<string, MapDetails>> GetMapDetailsAsync(GameMode gameMode, CancellationToken ct = default)
+    // Raid length, hazards and bosses, keyed by map normalizedName.
+    public async Task<Dictionary<string, MapDetails>> GetMapDetailsAsync(GameMode mode, CancellationToken ct = default)
     {
-        var mapsJson = await FetchJsonAsync($"{BaseUrl}/{PathFor(gameMode)}/maps", ct);
-        var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{PathFor(gameMode)}/maps_en", ct);
+        var gameMode = PathFor(mode);
+        var mapsJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/maps", ct);
+        var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/maps_en", ct);
 
-        return ParseMapDetails(mapsJson, translations, await FetchItemNamesAsync(PathFor(gameMode), ct));
+        return ParseMapDetails(mapsJson, translations, await FetchItemNamesAsync(gameMode, ct));
     }
 
     // Internal (not private) so tests can feed captured JSON fixtures directly.
@@ -567,6 +570,13 @@ public class JsonTarkovDevClient
         !mob.StartsWith("pmcUSEC", StringComparison.Ordinal) && !mob.StartsWith("pmcBEAR", StringComparison.Ordinal) &&
         !mob.StartsWith("follower", StringComparison.Ordinal) && mob != "gifter";
 
+    // PvP Season's soldiers come as four kinds that are always on the map
+    // together, which would crowd out the real bosses.
+    private static string BossName(string mob, IReadOnlyDictionary<string, string> translations) =>
+        mob.StartsWith("untar", StringComparison.Ordinal)
+            ? "UNTAR soldiers"
+            : string.Join(' ', translations.GetValueOrDefault(mob, mob).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
     // Groups like raiders and rogues have an entry per squad; they become one
     // entry with the best chance of any squad, since adding them up would
     // claim more than the data says.
@@ -576,8 +586,7 @@ public class JsonTarkovDevClient
 
         return (map.Bosses ?? new List<JsonBossDto>())
             .Where(b => b.Mob is not null && b.SpawnChance > 0 && IsBoss(b.Mob))
-            .GroupBy(b => string.Join(' ', translations.GetValueOrDefault(b.Mob!, b.Mob!)
-                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+            .GroupBy(b => BossName(b.Mob!, translations))
             .Select(group =>
             {
                 // Leave out the triggered ones if there are any that come by themselves.
@@ -723,7 +732,7 @@ public class JsonTarkovDevClient
                     Id = e.Id ?? string.Empty,
                     Name = e.Name is not null ? Translate(e.Name) : string.Empty,
                     Faction = e.Faction ?? "shared",
-                    IsPaid = KeepList.IsCurrency(e.TransferItem?.Item),
+                    PaidWith = KeepList.CurrencyName(e.TransferItem?.Item),
                     RequiredItemName = e.TransferItem?.Item is { } itemId && !KeepList.IsCurrency(itemId)
                         ? itemNames?.GetValueOrDefault(itemId) ?? "a special item"
                         : null,
@@ -1591,6 +1600,10 @@ public class JsonTarkovDevClient
 
     private class JsonFleaMarketDto
     {
+        // Empty means any.
+        [JsonPropertyName("allowedCurrencies")]
+        public List<string>? AllowedCurrencies { get; set; }
+
         [JsonPropertyName("minPlayerLevel")]
         public int MinPlayerLevel { get; set; }
 

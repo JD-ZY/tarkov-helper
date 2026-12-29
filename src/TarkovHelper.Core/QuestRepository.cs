@@ -74,11 +74,8 @@ public class QuestRepository
     // goes for permanent vs seasonal PvP. Regular keeps the original
     // unsuffixed filenames so existing installs don't lose
     // previously-tracked progress on upgrade.
-    //
-    // The task cache is the exception: tarkov.dev has one PvP data set, so
-    // both PvP modes share a file.
     private string CacheFilePath(GameMode mode) =>
-        Path.Combine(_appDataFolder, mode == GameMode.Pve ? "tasks-cache-pve.json" : "tasks-cache.json");
+        Path.Combine(_appDataFolder, $"tasks-cache{ModeFiles.Suffix(mode)}.json");
 
     private string ProgressFilePath(GameMode mode) =>
         Path.Combine(_appDataFolder, $"quest-progress{ModeFiles.Suffix(mode)}.json");

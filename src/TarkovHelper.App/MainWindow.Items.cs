@@ -17,12 +17,9 @@ public partial class MainWindow
 
     private async Task LoadItemsAsync(bool forceRefresh)
     {
-        // PvE has its own flea market, so its own prices; PvP Season has none
-        // of its own.
         var mode = _currentGameMode;
-        if (_items.Count > 0 && !forceRefresh && (_itemsMode == GameMode.Pve) == (mode == GameMode.Pve))
+        if (_items.Count > 0 && !forceRefresh && _itemsMode == mode)
         {
-            _itemsMode = mode;
             return;
         }
 
@@ -76,8 +73,13 @@ public partial class MainWindow
     {
         try
         {
-            _trades = await _tradeRepository.LoadAsync(forceRefresh);
-            ShowSelectedItem();
+            var mode = _currentGameMode;
+            var trades = await _tradeRepository.LoadAsync(mode, forceRefresh);
+            if (mode == _currentGameMode)
+            {
+                _trades = trades;
+                ShowSelectedItem();
+            }
         }
         catch (Exception ex)
         {
@@ -216,7 +218,11 @@ public partial class MainWindow
             var change = item.PriceChangePercent is { } percent && Math.Abs(percent) >= 1
                 ? $", {(percent > 0 ? "up" : "down")} {Math.Abs(percent):0}% in two days"
                 : string.Empty;
-            yield return $"Flea market: about {flea:N0}₽{change}";
+            yield return $"Flea market: about {(item.FleaPriceEuros is { } euros ? $"{euros:N0}€, worth {flea:N0}₽" : $"{flea:N0}₽")}{change}";
+        }
+        else if (item.NormalFleaPriceRub is { } normal)
+        {
+            yield return $"Flea market: no season price known yet. In normal PvP it's about {normal:N0}₽.";
         }
         else
         {
@@ -231,10 +237,6 @@ public partial class MainWindow
         {
             yield return $"Buy from {buy.TraderName} (level {buy.LoyaltyLevel}) for {buy.PriceRub:N0}₽" +
                 (buy.RequiredQuestName is { } quest ? $", after finishing {quest}" : string.Empty);
-        }
-        if (_currentGameMode == GameMode.PvpSeason)
-        {
-            yield return "These are normal PvP prices. The season's may differ.";
         }
     }
 

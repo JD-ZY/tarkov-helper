@@ -388,7 +388,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="Flea price" Binding="{Binding Price}" SortMemberPath="PriceRub" Width="110" MinWidth="90" />
+                                <DataGridTextColumn Header="Flea price" Binding="{Binding Price}" SortMemberPath="PriceRub" Width="130" MinWidth="90" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>

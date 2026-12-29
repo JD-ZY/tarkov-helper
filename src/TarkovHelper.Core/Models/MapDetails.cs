@@ -44,6 +44,28 @@ public class BossLocation
     // it's in the raid at all.
     public double Chance { get; set; }
     public List<MapPoint> Positions { get; set; } = new();
+
+    // Some of PvP Season's soldiers have stray spots hundreds of metres from
+    // the rest, and one circle around those would cover most of the map.
+    public static List<List<MapPoint>> Split(IReadOnlyCollection<MapPoint> spots)
+    {
+        const float sameAreaMetres = 100;
+        const float tooWideMetres = 300;
+        if (!spots.Any(a => spots.Any(b => PmcSpawns.Distance(a, b) > tooWideMetres)))
+        {
+            return new List<List<MapPoint>> { spots.ToList() };
+        }
+
+        var areas = new List<List<MapPoint>>();
+        foreach (var spot in spots)
+        {
+            // One spot can join two areas together.
+            var near = areas.FindAll(a => a.Exists(s => PmcSpawns.Distance(s, spot) <= sameAreaMetres));
+            areas.RemoveAll(near.Contains);
+            areas.Add(near.SelectMany(a => a).Append(spot).ToList());
+        }
+        return areas;
+    }
 }
 
 public class BossSpawn
