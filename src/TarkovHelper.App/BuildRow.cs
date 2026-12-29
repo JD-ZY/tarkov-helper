@@ -55,7 +55,8 @@ public sealed record PartSource(string Text, double PriceRub, bool IsLocked = fa
 // One part of a build.
 public sealed class BuildRow
 {
-    public BuildRow(BuildPart part, string name, PartSource? source, bool isWanted)
+    // source is null for what's on the weapon when it's bought.
+    public BuildRow(BuildPart part, string name, PartSource? source, bool isWanted = false, bool isTakenOff = false)
     {
         Id = part.Part.Id;
         Name = name;
@@ -64,7 +65,8 @@ public sealed class BuildRow
         Ergonomics = Change(part.Part.Ergonomics, string.Empty);
         IsOnWeapon = source is null;
         IsLocked = source?.IsLocked == true;
-        Source = source?.Text ?? "Comes with the weapon";
+        Source = source?.Text ?? (isTakenOff ? "Comes with the weapon: take it off" : "Comes with the weapon");
+        IsTakenOff = isTakenOff;
         IsWanted = isWanted;
     }
 
@@ -79,6 +81,7 @@ public sealed class BuildRow
     public bool IsOnWeapon { get; }
     public bool IsLocked { get; }
     public bool IsWanted { get; }
+    public bool IsTakenOff { get; }
 
     private static string Change(double value, string unit) =>
         value == 0 ? "-" : (value > 0 ? "+" : string.Empty) + value.ToString("0.#", CultureInfo.InvariantCulture) + unit;

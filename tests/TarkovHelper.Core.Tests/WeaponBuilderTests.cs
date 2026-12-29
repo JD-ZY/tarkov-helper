@@ -107,8 +107,18 @@ public class WeaponBuilderTests
         var limits = new BuildLimits { MinMagazine = 60, MinSightRange = 600, Categories = { WeaponBuilder.SilencerCategory } };
         var build = new WeaponBuilder(Parts()).BuildFor("rifle", limits, id => id == "short" ? 0 : 5000);
 
-        Assert.Equal(new[] { "short", "can", "mag60", "scope" }, Ids(build));
+        Assert.Equal(new[] { "short", "can", "light", "mag60", "scope" }, Ids(build));
         Assert.Empty(WeaponBuilder.Misses(build!, limits));
+    }
+
+    [Fact]
+    public void Quest_KeepsWhatIsOnTheWeapon_UnlessItIsInTheWay()
+    {
+        var parts = Parts();
+        parts["light"].Growth.Right = 1;
+
+        Assert.Contains("light", Ids(new WeaponBuilder(parts).BuildFor("rifle", new BuildLimits(), _ => 0)));
+        Assert.DoesNotContain("light", Ids(new WeaponBuilder(parts).BuildFor("rifle", new BuildLimits { MaxWidth = 4 }, _ => 0)));
     }
 
     [Fact]

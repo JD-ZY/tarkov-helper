@@ -25,6 +25,10 @@ public partial class MainWindow
     private GameMode? _weaponBuilderMode;
     private bool _isFillingBuilds;
 
+    // The parts still to get for a build, to show over the game.
+    private RaidBriefing? _shoppingList;
+    private RaidBriefing? _shownShoppingList;
+
     // Opens the page on a weapon, and on what a quest wants it to be like.
     private async void ShowBuildFor(string? weaponId, TaskObjective? quest = null)
     {
@@ -130,6 +134,7 @@ public partial class MainWindow
         BuildNumbers.Children.Clear();
         BuildGrid.ItemsSource = null;
         BuildStatusText.Text = string.Empty;
+        BuildExtras.Visibility = Visibility.Collapsed;
         if (_weaponBuilder is null || BuildWeaponComboBox.SelectedItem is not BuildWeapon weapon ||
             BuildGoalComboBox.SelectedItem is not BuildChoice choice || _weaponBuilder.Default(weapon.Id) is not { } sold)
         {
@@ -192,9 +197,29 @@ public partial class MainWindow
             .Select(p => new BuildRow(
                 p, _items.GetValueOrDefault(p.Part.Id)?.Name ?? p.Part.Id, own.Contains(p.Part.Id) ? null : SourceOf(p.Part.Id), limits?.Parts.Contains(p.Part.Id) == true))
             .ToList();
+        var takenOff = sold.Parts.Where(p => !build.Parts.Exists(b => b.Part.Id == p.Part.Id)).DistinctBy(p => p.Part.Id)
+            .Select(p => new BuildRow(p, _items.GetValueOrDefault(p.Part.Id)?.Name ?? p.Part.Id, null, isTakenOff: true)).ToList();
+        rows.AddRange(takenOff);
         var bought = build.Parts.Where(p => !own.Contains(p.Part.Id)).Select(p => SourceOf(p.Part.Id)).ToList();
         ShowNumber("Parts to get", $"{bought.Sum(s => s.PriceRub):N0}₽", $"{bought.Count} {(bought.Count == 1 ? "part" : "parts")}", null);
         BuildGrid.ItemsSource = rows;
+
+        BuildExtras.Visibility = Visibility.Visible;
+        var caliber = _items.GetValueOrDefault(weapon.Id)?.Caliber;
+        BuildAmmoButton.Tag = caliber;
+        BuildAmmoButton.Content = caliber is null || _allAmmoRows.Count == 0 ? string.Empty : $"Ammo: {DescribeBestAmmo(caliber)}";
+        var toGet = rows.Where(r => !r.IsOnWeapon).ToList();
+        _shownShoppingList = toGet.Count == 0 ? null : new RaidBriefing(
+            weapon.Name, limits is null ? "Parts to get" : $"Parts to get for {choice.Name.Replace(" (active)", string.Empty)}",
+            toGet.Select(r => new BriefingLine(r.Name, r.Source))
+                .Concat(takenOff.Count > 0 ? new[] { new BriefingLine("Take off", string.Join(", ", takenOff.Select(r => r.Name))) } : Array.Empty<BriefingLine>())
+                .ToList());
+        BuildOverGameCheckBox.IsEnabled = _shownShoppingList is not null;
+        BuildOverGameCheckBox.Content = $"Show the parts over Tarkov with {RaidCardHotkeyButton.Content}";
+        if (BuildOverGameCheckBox.IsChecked == true)
+        {
+            _shoppingList = _shownShoppingList;
+        }
 
         PartSource SourceOf(string id)
         {
@@ -218,6 +243,17 @@ public partial class MainWindow
         number.FontSize = 20;
         number.FontWeight = FontWeights.SemiBold;
         BuildNumbers.Children.Add(new Border { Child = panel, Style = (Style)FindResource("Card"), MinWidth = 112, Margin = new Thickness(0, 0, 8, 8) });
+    }
+
+    private void OnBuildOverGameClick(object sender, RoutedEventArgs e) =>
+        _shoppingList = BuildOverGameCheckBox.IsChecked == true ? _shownShoppingList : null;
+
+    private void OnBuildAmmoClick(object sender, RoutedEventArgs e)
+    {
+        if (BuildAmmoButton.Tag is string caliber)
+        {
+            ShowAmmoFor(caliber);
+        }
     }
 
     private void OnBuildDoubleClick(object sender, MouseButtonEventArgs e) => ShowItem(RowAt<BuildRow>(e.OriginalSource)?.Id);

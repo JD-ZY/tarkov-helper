@@ -11,6 +11,7 @@ public partial class MainWindow
 {
     // The quickest of 211 real raids started 32 seconds after its map began to load.
     private const int BriefingSeconds = 25;
+    private const int ShoppingListSeconds = 180;
 
     private readonly DispatcherTimer _briefingTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private OverlayCard? _briefingCard;
@@ -63,12 +64,19 @@ public partial class MainWindow
         }
     }
 
-    // Asked for with a key during a raid.
+    // Asked for with a key: the raid, or outside one the build the player is
+    // buying parts for.
     private void ToggleRaidCard()
     {
         if (_briefingCard is { IsVisible: true })
         {
             StopBriefing();
+            return;
+        }
+
+        if (!_isInRaid && _shoppingList is { } list)
+        {
+            ShowOnCard(list, ShoppingListSeconds);
             return;
         }
 
@@ -78,8 +86,13 @@ public partial class MainWindow
             return;
         }
 
+        ShowOnCard(card, BriefingSeconds);
+    }
+
+    private void ShowOnCard(RaidBriefing card, int seconds)
+    {
         _briefing = card;
-        _briefingSecondsLeft = BriefingSeconds;
+        _briefingSecondsLeft = seconds;
         _briefingTimer.Start();
         UpdateBriefing(WindowTools.FindGameInFront());
     }

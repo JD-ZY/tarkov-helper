@@ -676,6 +676,11 @@
                             </Border>
                             <WrapPanel x:Name="BuildNumbers" />
                         </DockPanel>
+                        <DockPanel DockPanel.Dock="Top" x:Name="BuildExtras" Margin="0,0,0,10" Visibility="Collapsed">
+                            <CheckBox x:Name="BuildOverGameCheckBox" DockPanel.Dock="Right" Click="OnBuildOverGameClick" Margin="16,0,0,0"
+                                      ToolTip="For while you're buying them. During a raid the same key shows what's left to do." />
+                            <Button x:Name="BuildAmmoButton" Style="{StaticResource LinkButton}" Click="OnBuildAmmoClick" HorizontalAlignment="Left" />
+                        </DockPanel>
                         <DataGrid x:Name="BuildGrid" MouseDoubleClick="OnBuildDoubleClick" CanUserSortColumns="False">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Width="60" MinWidth="60">
@@ -691,6 +696,10 @@
                                             <Setter Property="TextWrapping" Value="Wrap" />
                                             <Setter Property="Margin" Value="{Binding Indent}" />
                                             <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsTakenOff}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+                                                    <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsWanted}" Value="True">
                                                     <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                                                     <Setter Property="ToolTip" Value="The quest asks for this one" />

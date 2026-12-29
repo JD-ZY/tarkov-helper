@@ -117,8 +117,10 @@ public class WeaponBuilder
             return null;
         }
 
-        // The quest's own parts are needed wherever they come from.
-        double? Price(string id) => priceOf(id) ?? (limits.Parts.Contains(id) ? 0 : null);
+        // The quest's own parts are needed wherever they come from. What's on
+        // the weapon already stays on it, unless that's in the way.
+        const double keepingIsWorth = 1000;
+        double? Price(string id) => weapon.Weapon.DefaultParts.Contains(id) ? -keepingIsWorth : priceOf(id) ?? (limits.Parts.Contains(id) ? 0 : null);
         var wanted = Wanted(weapon, limits);
 
         // Only looks at the price to begin with, then minds whatever is over
