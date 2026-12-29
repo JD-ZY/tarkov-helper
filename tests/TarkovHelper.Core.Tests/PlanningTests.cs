@@ -277,6 +277,21 @@ public class PlanningTests : IDisposable
         Assert.Equal("Also", briefing.Lines[^1].Name);
     }
 
+    [Fact]
+    public void AmmoGoesThrough_ListsTheHardestHittingRoundOfEachCaliber()
+    {
+        static Ammo Round(string id, string caliber, int penetration, int damage, int level = 1) => new()
+        {
+            Id = id, Name = id, ShortName = id, Caliber = caliber, PenetrationPower = penetration, Damage = damage,
+            ArmorDamage = 1, FragmentationChance = 0, RicochetChance = 0, InitialSpeed = 1, Tracer = false,
+            TraderOffers = { new AmmoTraderOffer { TraderName = "Prapor", LoyaltyLevel = level, PriceRub = 1 } },
+        };
+        var ammo = new[] { Round("weak", "9", 20, 90), Round("a", "9", 42, 40), Round("b", "9", 40, 50), Round("c", "5", 45, 60), Round("late", "5", 45, 80, level: 3) };
+
+        Assert.Equal(new[] { "c", "b" }, AmmoGuide.GoesThrough(ammo, 4, new PlayerCharacter(), new HashSet<string>()).Select(a => a.Id));
+    }
+
+
     private static Ammo MakeAmmo(int penetration, params AmmoTraderOffer[] offers) => new()
     {
         Id = "a", Name = "a", ShortName = "a", Caliber = "c", Damage = 1, ArmorDamage = 1, PenetrationPower = penetration,

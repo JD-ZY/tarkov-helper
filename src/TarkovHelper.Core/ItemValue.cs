@@ -56,7 +56,8 @@ public static class ItemValue
             return $"{PerSlot(item, trader.PriceRub)}. Best sold to {trader.TraderName}.";
         }
 
-        if (playerLevel >= item.MinFleaLevel)
+        // The season's flea market is open from level 1.
+        if ((playerLevel ?? 1) >= item.MinFleaLevel)
         {
             return $"{PerSlot(item, flea!.Value)}. Best sold on the flea: about {flea:N0}₽ after the fee.";
         }

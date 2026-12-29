@@ -47,6 +47,10 @@ public class ItemValueTests
         Assert.Contains("if you're level 40 or higher", ItemValue.Describe(Item(100_000, 30_000, level: 40), null, false));
 
     [Fact]
+    public void UnknownLevel_DoesntMatterWhenTheFleaIsOpenToEveryone() =>
+        Assert.DoesNotContain("level", ItemValue.Describe(Item(100_000, 30_000, level: 1), null, false));
+
+    [Fact]
     public void Stackables_CountAFullStack() =>
         Assert.StartsWith(Plain("Worth 6,000₽ per slot for a full stack of 60."), Plain(ItemValue.Describe(Item(null, 100, stack: 60), 20, false)));
 

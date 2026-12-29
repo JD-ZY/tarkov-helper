@@ -236,6 +236,17 @@ public partial class MainWindow
         {
             AddLinks(ItemDetailsBody, "Ammo for it", new[] { (DescribeBestAmmo(caliber), (Action)(() => ShowAmmoFor(caliber))) });
         }
+        if (item.Gear?.ArmorClass > 0 && _allAmmoRows.Count > 0)
+        {
+            var finished = _allTasks.Where(t => t.IsComplete).Select(t => t.Name).ToHashSet();
+            var rounds = AmmoGuide.GoesThrough(_allAmmoRows.Select(r => r.AmmoData), item.Gear.ArmorClass, _character, finished);
+            if (rounds.Count == 0)
+            {
+                AddSection(ItemDetailsBody, "Goes through it", new[] { "Nothing traders sell you yet" });
+            }
+            AddLinks(ItemDetailsBody, "Goes through it, and you can buy it", rounds.Take(6)
+                .Select(a => ($"{Calibers.NameOf(a.Caliber)} {a.ShortName}, damage {a.Damage}", (Action)(() => ShowAmmoFor(a.Caliber)))));
+        }
         if (item.Gear?.CompleteId is { } completeId && _items.TryGetValue(completeId, out var complete))
         {
             AddLinks(ItemDetailsBody, "With all its parts", new[] { ($"{complete.Name}, {complete.Width}x{complete.Height}, {complete.WeightKg:0.##} kg", (Action)(() => ShowItem(completeId))) });

@@ -47,6 +47,15 @@ public static class AmmoGuide
     public static Ammo? BestToBuy(IEnumerable<Ammo> ammo, string caliber, PlayerCharacter character, IReadOnlySet<string> completedQuestNames) =>
         ammo.Where(a => a.Caliber == caliber && CanBuy(a, character, completedQuestNames)).MaxBy(a => a.PenetrationPower);
 
+    // For each calibre, the round a player can buy that goes through this
+    // armour and does the most damage after.
+    public static List<Ammo> GoesThrough(IEnumerable<Ammo> ammo, int armorClass, PlayerCharacter character, IReadOnlySet<string> completedQuestNames) =>
+        ammo.Where(a => Rate(a.PenetrationPower, armorClass) == ArmorResult.GoesThrough && CanBuy(a, character, completedQuestNames))
+            .GroupBy(a => a.Caliber)
+            .Select(g => g.MaxBy(a => a.Damage)!)
+            .OrderByDescending(a => a.Damage)
+            .ToList();
+
     // Traders only; the flea market has its own unlock and prices.
     public static bool CanBuy(Ammo ammo, PlayerCharacter character, IReadOnlySet<string> completedQuestNames) =>
         ammo.TraderOffers.Exists(o => IsOpen(o, character, completedQuestNames));

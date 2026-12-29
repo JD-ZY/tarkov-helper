@@ -157,7 +157,8 @@ tarkov.dev's data that are easy to get wrong:
 - `WeaponBuilder` finds the best parts for a weapon, or ones within a Gunsmith
   quest's limits (`BuildLimits`). Its sums match tarkov.dev's 395 presets: recoil
   percentages add up, and a quest's recoil limit is for up and sideways together.
-  Outside a raid, Insert shows the parts to get (`_shoppingList`). It solved all 30 build quests, but none was tried in the game.
+  It solved all 30 build quests, but none was tried in the game. Outside a raid,
+  Insert shows the parts to get (`_shoppingList`).
 - A part's root `recoilModifier` is in percent, the one in `properties` a fraction.
 
 ## Quest steps
