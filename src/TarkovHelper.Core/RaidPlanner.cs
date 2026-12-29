@@ -4,14 +4,20 @@ namespace TarkovHelper.Core;
 
 public record RaidPlanQuest(string Name, string TraderName, List<string> Objectives);
 
+// Something to bring, and the quests it's for.
+public record RaidPlanNeed(string Name, List<string> Quests)
+{
+    public string Label => $"{Name} ({string.Join(", ", Quests)})";
+}
+
 public class RaidPlan
 {
     public List<RaidPlanQuest> Quests { get; } = new();
 
     // Active quests with something to do in a raid that isn't tied to a map.
     public List<RaidPlanQuest> AnyMapQuests { get; } = new();
-    public List<string> Keys { get; } = new();
-    public List<string> ItemsToBring { get; } = new();
+    public List<RaidPlanNeed> Keys { get; } = new();
+    public List<RaidPlanNeed> ItemsToBring { get; } = new();
 }
 
 // "I'm about to play this map - what can I get done, and what do I need?"
@@ -80,8 +86,8 @@ public static class RaidPlanner
             }
         }
 
-        plan.Keys.AddRange(keys.Select(k => $"{k.Key} ({string.Join(", ", k.Value)})"));
-        plan.ItemsToBring.AddRange(items.Select(i => $"{i.Value.Count}x {i.Key} ({string.Join(", ", i.Value.Quests.Distinct())})"));
+        plan.Keys.AddRange(keys.Select(k => new RaidPlanNeed(k.Key, k.Value)));
+        plan.ItemsToBring.AddRange(items.Select(i => new RaidPlanNeed($"{i.Value.Count}x {i.Key}", i.Value.Quests.Distinct().ToList())));
         return plan;
     }
 

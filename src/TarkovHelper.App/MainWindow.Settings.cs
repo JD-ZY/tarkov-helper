@@ -26,6 +26,7 @@ public partial class MainWindow
         QuestPopupsCheckBox.IsChecked = _settings.ReadQuestPopups;
         ExtractListCheckBox.IsChecked = _settings.ReadExtractList;
         CardCheckBox.IsChecked = display.ShowCardInGame;
+        BriefingCheckBox.IsChecked = display.ShowBriefing;
         BringMapComboBox.SelectedIndex = (int)display.BringMapToFront;
         OverlayCheckBox.IsChecked = display.IsOverlayOn;
         OverlaySizeSlider.Value = display.OverlaySize;
@@ -53,6 +54,7 @@ public partial class MainWindow
 
         var display = _settings.Display;
         display.ShowCardInGame = CardCheckBox.IsChecked == true;
+        display.ShowBriefing = BriefingCheckBox.IsChecked == true;
         display.BringMapToFront = (MapInFront)BringMapComboBox.SelectedIndex;
         display.IsOverlayOn = OverlayCheckBox.IsChecked == true;
         display.OverlaySize = OverlaySizeSlider.Value;

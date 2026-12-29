@@ -38,6 +38,7 @@ public class MapNameResolverTests
     [Theory]
     [InlineData("end-of-the-line", "End of the Line")]
     [InlineData("the-lab", "The Lab")]
+    [InlineData("ground-zero-21", "Ground Zero 21+")]
     [InlineData("streets-of-tarkov", "Streets of Tarkov")]
     public void DisplayName_ReadsNaturally(string normalizedName, string expected) =>
         Assert.Equal(expected, MapNames.Display(normalizedName));

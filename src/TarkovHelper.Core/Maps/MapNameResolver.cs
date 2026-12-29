@@ -37,8 +37,7 @@ public static class MapNameResolver
         ["Icebreaker"] = "icebreaker",
         ["Terminal"] = "terminal",
         ["End_of_line"] = "end-of-the-line",
-        // Scene names. Some offline raids log no Location, and then
-        // GameLogWatcher only has the scene to go by.
+        // Scene names, for a scene file that isn't in ScenePathToNameId.
         ["factory_day"] = "factory",
         ["woods"] = "woods",
         ["shoreline"] = "shoreline",
@@ -57,6 +56,33 @@ public static class MapNameResolver
         ["laboratory_dark"] = "the-lab-dark",
         ["Sandbox_high"] = "ground-zero-21",
     };
+
+    // The file the game loads for each map, from tarkov.dev's scenePath. It's
+    // the first thing the log says about a raid, and for PvE and offline raids
+    // the only thing.
+    private static readonly Dictionary<string, string> ScenePathToNameId = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["maps/factory_day_preset.bundle"] = "factory4_day",
+        ["maps/factory_night_preset.bundle"] = "factory4_night",
+        ["maps/customs_preset.bundle"] = "bigmap",
+        ["maps/woods_preset.bundle"] = "Woods",
+        ["maps/lighthouse_preset.bundle"] = "Lighthouse",
+        ["maps/shoreline_preset.bundle"] = "Shoreline",
+        ["maps/rezerv_base_preset.bundle"] = "RezervBase",
+        ["maps/shopping_mall.bundle"] = "Interchange",
+        ["maps/city_preset.bundle"] = "TarkovStreets",
+        ["maps/laboratory_preset.bundle"] = "laboratory",
+        ["maps/laboratory_dark_preset.bundle"] = "laboratory_dark",
+        ["maps/sandbox_preset.bundle"] = "Sandbox",
+        ["maps/sandbox_high_preset.bundle"] = "Sandbox_high",
+        ["maps/sandbox_start_preset.bundle"] = "Sandbox_start",
+        ["maps/labyrinth_preset.bundle"] = "Labyrinth",
+        ["maps/icebreaker.bundle"] = "Icebreaker",
+        ["maps/terminal_preset.bundle"] = "Terminal",
+        ["maps/end_of_line_preset.bundle"] = "End_of_line",
+    };
+
+    public static string? FromScenePath(string scenePath) => ScenePathToNameId.GetValueOrDefault(scenePath);
 
     public static string? ToVariantName(string nameId) => NameIdToVariantName.GetValueOrDefault(nameId) ?? ToNormalizedName(nameId);
 

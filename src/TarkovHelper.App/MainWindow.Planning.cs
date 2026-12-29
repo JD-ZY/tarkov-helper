@@ -170,8 +170,8 @@ public partial class MainWindow
             AddQuestPlan(quest, "Any map: ");
         }
 
-        AddSection(RaidPlanNeedsPanel, "Keys to bring", plan.Keys.DefaultIfEmpty("None"));
-        AddSection(RaidPlanNeedsPanel, "Items to bring", plan.ItemsToBring.DefaultIfEmpty("None"));
+        AddSection(RaidPlanNeedsPanel, "Keys to bring", plan.Keys.Select(k => k.Label).DefaultIfEmpty("None"));
+        AddSection(RaidPlanNeedsPanel, "Items to bring", plan.ItemsToBring.Select(i => i.Label).DefaultIfEmpty("None"));
 
         AddSection(RaidPlanNeedsPanel, "Bosses", (_mapDetails.GetValueOrDefault(map)?.Bosses ?? new())
             .Where(b => !b.IsTriggered)

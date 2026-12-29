@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.Core.Logs;
@@ -25,13 +26,22 @@ public sealed class GameLogWatcher : IDisposable
 
     private static readonly Regex ScenePathPattern = new(
         @"scene preset path:(?<scenePath>maps\/[a-zA-Z0-9_]+\.bundle) rcid:(?<rcid>[a-zA-Z0-9_]+)\.scenespreset\.asset",
-        RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex MatchFoundLocationPattern = new(
         @"Location: (?<map>[^,]+)", RegexOptions.Compiled);
 
     private static readonly Regex MatchFoundRaidIdPattern = new(
         @"shortId: (?<raidId>[A-Z0-9]{6})", RegexOptions.Compiled);
+
+    // The PMC's ID, logged when the game starts or the mode is switched. A
+    // Scav has an ID of its own, one off from it, so a raid with a different
+    // ID is a Scav raid.
+    private static readonly Regex SelectedProfilePattern = new(
+        @"Select(ed)?Profile\w* ProfileId:\s*(?<id>[0-9a-f]{24})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex RaidProfilePattern = new(
+        @"Profileid: (?<id>[0-9a-f]{24})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // backend.log records the game's web requests. Creating a character is
     // the only thing that calls profile/create, and the host says which mode
@@ -57,17 +67,18 @@ public sealed class GameLogWatcher : IDisposable
     private DateTime _sessionTimestamp;
     private bool _disposed;
 
-    // Set from the "scene preset path:...rcid:<id>.scenespreset.asset" line
+    // Set from the "scene preset path:..." line
     // and cleared once MapLoaded actually fires for it - lets PvE/Practice
     // raids (verified against a real PvE application.log: the whole
     // "TRACE-NetworkGameCreate profileStatus, Location: ..., RaidMode: ...
     // shortId: ..." line that regular PvP raids emit is simply absent -
     // PvE logs "TRACE-NetworkGameMatching" instead and never emits that
-    // line at all) still get a MapLoaded event, using rcid as the map
-    // nameId once GameStarted confirms the raid actually began.
+    // line at all) still get a MapLoaded event, using the scene as the map
+    // once GameStarted confirms the raid actually began.
     private string? _pendingMapNameId;
     private bool _mapLoadedFiredForPendingMap;
     private GameMode? _currentGameMode;
+    private string? _pmcProfileId;
 
     // GameStarting is the countdown before a raid, and only PMCs get one. Of
     // 200 real raids 56 had none, and those loaded Scav gear.
@@ -323,14 +334,15 @@ public sealed class GameLogWatcher : IDisposable
             var message = match.Groups["message"].Value;
             var json = match.Groups["json"].Success ? match.Groups["json"].Value : null;
 
+            var time = ParseLogTime($"{match.Groups["date"].Value} {match.Groups["time"].Value}");
+
             if (isApplicationLog)
             {
-                HandleApplicationLine(message);
+                HandleApplicationLine(message, time);
             }
             else
             {
-                HandleNotificationLine(
-                    message, json, ParseLogTime($"{match.Groups["date"].Value} {match.Groups["time"].Value}"));
+                HandleNotificationLine(message, json, time);
             }
         }
     }
@@ -357,8 +369,14 @@ public sealed class GameLogWatcher : IDisposable
             ? time
             : default;
 
-    private void HandleApplicationLine(string message)
+    private void HandleApplicationLine(string message, DateTime time)
     {
+        if (SelectedProfilePattern.Match(message) is { Success: true } selected)
+        {
+            _pmcProfileId = selected.Groups["id"].Value;
+            return;
+        }
+
         // Verified against a real application.log: EFT logs a line like
         // "application|Session mode: Pve" (also seen: "PvpSeason") once per
         // matchmaking/backend attach - well before the raid's own map/mode
@@ -393,11 +411,12 @@ public sealed class GameLogWatcher : IDisposable
             var m = ScenePathPattern.Match(message);
             if (m.Success)
             {
+                var scenePath = m.Groups["scenePath"].Value;
+                _pendingMapNameId = MapNameResolver.FromScenePath(scenePath) ?? m.Groups["rcid"].Value;
                 if (!_isReplaying)
                 {
-                    MapLoading?.Invoke(this, new MapLoadingEventArgs { ScenePath = m.Groups["scenePath"].Value });
+                    MapLoading?.Invoke(this, new MapLoadingEventArgs { ScenePath = scenePath, MapNameId = _pendingMapNameId, Time = time });
                 }
-                _pendingMapNameId = m.Groups["rcid"].Value;
                 _hasCountdown = false;
                 _mapLoadedFiredForPendingMap = false;
             }
@@ -409,6 +428,7 @@ public sealed class GameLogWatcher : IDisposable
             var locationMatch = MatchFoundLocationPattern.Match(message);
             var raidIdMatch = MatchFoundRaidIdPattern.Match(message);
             var isOnline = message.Contains("RaidMode: Online");
+            var profileMatch = RaidProfilePattern.Match(message);
 
             _mapLoadedFiredForPendingMap = true;
             if (!_isReplaying)
@@ -418,6 +438,7 @@ public sealed class GameLogWatcher : IDisposable
                     MapNameId = locationMatch.Success ? locationMatch.Groups["map"].Value : _pendingMapNameId,
                     IsOnline = isOnline,
                     RaidId = raidIdMatch.Success ? raidIdMatch.Groups["raidId"].Value : null,
+                    IsKnownScav = profileMatch.Success && _pmcProfileId is not null && profileMatch.Groups["id"].Value != _pmcProfileId,
                 });
             }
             return;
@@ -438,7 +459,7 @@ public sealed class GameLogWatcher : IDisposable
             // PvE/Practice raids never emit TRACE-NetworkGameCreate, so
             // MapLoaded would otherwise never fire for them - GameStarted
             // always does fire (verified in the real PvE log), so fall
-            // back to it here using the rcid captured off the scene-preset
+            // back to it here using the map captured off the scene-preset
             // line. IsOnline/RaidId aren't derivable from this line alone
             // (PvE and Practice both skip TRACE-NetworkGameCreate, so
             // there's no way to tell them apart here) - default IsOnline

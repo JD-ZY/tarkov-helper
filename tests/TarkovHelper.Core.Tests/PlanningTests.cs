@@ -174,9 +174,64 @@ public class PlanningTests : IDisposable
 
         Assert.Equal(new[] { "mark" }, Assert.Single(plan.Quests).Objectives);
         Assert.Equal(new[] { "shoot (x5)" }, Assert.Single(plan.AnyMapQuests).Objectives);
-        Assert.Equal(new[] { "key a or key b (here)" }, plan.Keys);
-        Assert.Equal(new[] { "1x MS2000 (here)" }, plan.ItemsToBring);
+        Assert.Equal(new[] { "key a or key b (here)" }, plan.Keys.Select(k => k.Label));
+        Assert.Equal(new[] { "1x MS2000 (here)" }, plan.ItemsToBring.Select(i => i.Label));
         Assert.Equal(new Dictionary<string, int> { ["customs"] = 1, ["woods"] = 1 }, RaidPlanner.CountQuestsByMap(quests));
+    }
+
+    [Fact]
+    public void RaidBriefing_SaysWhatMattersOnThatMap()
+    {
+        var mark = Objective("mark");
+        mark.Description = "Mark the van on Factory with a marker";
+        mark.MarkerItem = MakeItem("MS2000");
+        mark.RequiredKeys.Add(new List<Item> { MakeItem("key a") });
+        var visit = Objective("visit");
+        mark.Maps.Add(new GameMap { NormalizedName = "factory" });
+        visit.Maps.Add(new GameMap { NormalizedName = "factory" });
+        var quest = Quest("here", mark, visit);
+        quest.IsActive = true;
+        var details = new MapDetails
+        {
+            Bosses =
+            {
+                new BossSpawn { Name = "Cultists", Chance = 0.02 },
+                new BossSpawn { Name = "Tagilla", Chance = 0.2 },
+                new BossSpawn { Name = "Raiders", Chance = 1, IsTriggered = true },
+            },
+        };
+
+        var briefing = RaidBriefing.Build(new[] { quest }, "night-factory", details, GameMode.Regular)!;
+
+        Assert.Equal("Night Factory: 1 quest", briefing.Title);
+        Assert.Equal("Bring: key a, 1x MS2000", briefing.ToBring);
+        Assert.Equal(
+            new[] { new BriefingLine("here", "Mark the van with a marker (+1 more)"), new BriefingLine("Bosses", "Tagilla 20%, Cultists 2%") },
+            briefing.Lines);
+        Assert.Equal("Bosses (normal PvP chances)", RaidBriefing.Build(new[] { quest }, "night-factory", details, GameMode.PvpSeason)!.Lines[^1].Name);
+
+        // Nothing to do there and no bosses.
+        Assert.Null(RaidBriefing.Build(new[] { quest }, "woods", null, GameMode.Regular));
+    }
+
+    [Fact]
+    public void RaidBriefing_StaysShort()
+    {
+        var quests = Enumerable.Range(1, 12).Select(i =>
+        {
+            var visit = Objective("visit");
+            visit.Maps.Add(new GameMap { NormalizedName = "customs" });
+            visit.RequiredKeys.Add(new List<Item> { MakeItem($"key {i:00}") });
+            var quest = Quest($"quest {i:00}", visit);
+            quest.IsActive = true;
+            return quest;
+        });
+
+        var briefing = RaidBriefing.Build(quests, "customs", null, GameMode.Regular)!;
+
+        Assert.Equal("Bring: key 01, key 02, key 03, key 04, key 05, key 06, key 07, key 08, key 09, key 10 and 2 more", briefing.ToBring);
+        Assert.Equal(6, briefing.Lines.Count);
+        Assert.Equal("Also", briefing.Lines[^1].Name);
     }
 
     private static Ammo MakeAmmo(int penetration, params AmmoTraderOffer[] offers) => new()

@@ -112,6 +112,8 @@ public partial class MainWindow : AppWindow
         _screenCapture?.Dispose();
         _overlay?.Close();
         _card?.Close();
+        _briefingTimer.Stop();
+        _briefingCard?.Close();
         _mapWindow?.Close();
     }
 
@@ -269,6 +271,7 @@ public partial class MainWindow : AppWindow
 
     private void StartLogWatcher()
     {
+        _briefingTimer.Tick += (_, _) => UpdateBriefing(WindowTools.FindGameInFront());
         _logWatcher.GameModeChanged += (_, e) => Dispatcher.Invoke(async () =>
         {
             if (_currentGameMode != e.Mode)
@@ -278,7 +281,11 @@ public partial class MainWindow : AppWindow
             }
         });
 
-        _logWatcher.MapLoading += (_, _) => Dispatcher.Invoke(() => RaidStatusText.Text = "Loading a map...");
+        _logWatcher.MapLoading += (_, e) => Dispatcher.Invoke(() =>
+        {
+            RaidStatusText.Text = MapNameResolver.ToNormalizedName(e.MapNameId) is { } map ? $"Loading {MapNames.Display(map)}..." : "Loading a map...";
+            StartBriefing(e);
+        });
 
         _logWatcher.MapLoaded += (_, e) => Dispatcher.Invoke(() =>
         {
@@ -288,6 +295,11 @@ public partial class MainWindow : AppWindow
             _currentMapNormalizedName = normalizedName;
             _currentMapVariantName = e.MapNameId is not null ? MapNameResolver.ToVariantName(e.MapNameId) : null;
             _currentRaid = null;
+            if (e.IsKnownScav)
+            {
+                // Quests are for the PMC.
+                StopBriefing();
+            }
             ForgetRaidExtracts();
             _map.ForgetPosition();
             _map.SetRaid(_currentMapVariantName, _currentRaid);
@@ -298,7 +310,11 @@ public partial class MainWindow : AppWindow
             }
         });
 
-        _logWatcher.RaidStarting += (_, _) => Dispatcher.Invoke(() => RaidStatusText.Text = "Raid starting...");
+        _logWatcher.RaidStarting += (_, _) => Dispatcher.Invoke(() =>
+        {
+            RaidStatusText.Text = "Raid starting...";
+            StopBriefing();
+        });
 
         _logWatcher.RaidStarted += (_, e) => Dispatcher.Invoke(() =>
         {
@@ -306,6 +322,7 @@ public partial class MainWindow : AppWindow
             _map.SetRaid(_currentMapVariantName, _currentRaid);
             RaidStatusText.Text = (_currentMapNormalizedName is { } map ? $"In raid: {MapNames.Display(map)}" : "In raid") + (e.IsScav ? " (Scav)" : string.Empty);
             _isInRaid = true;
+            StopBriefing();
         });
 
         _logWatcher.RaidExited += (_, _) => Dispatcher.Invoke(() =>

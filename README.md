@@ -16,6 +16,8 @@ your quests and raids by itself, and shows you where you are on the map.
 - Double-tap O and it shows only the extracts you've been given this raid.
 - Your quest steps, boss areas, mines and snipers, locked doors, loot, and where
   other PMCs may have started.
+- While a map loads, a card shows your quests there, what to bring and which bosses
+  there may be.
 - An optional small map on top of the game, for people with one screen. It's off
   until you turn it on, with **Home** or in Settings.
 - Quest steps tick themselves off when the game says you've finished one.

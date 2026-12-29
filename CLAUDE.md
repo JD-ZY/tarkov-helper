@@ -165,6 +165,20 @@ game's code or memory.
   from the data's `fleaMarket`. Items can need a higher level than the flea
   itself (`minLevelForFlea`).
 
+## The briefing while a map loads
+
+`MainWindow.Briefing.cs` shows `RaidBriefing` (Core, a short `RaidPlan` plus
+bosses) on a card over the game.
+
+- `scene preset path:` is the first line about a raid, 30 seconds to several
+  minutes before it starts. It names the map by its file, see
+  `MapNameResolver.FromScenePath`. In PvE it's the only line that names it.
+- Nothing says that early whether it's a Scav raid. The profile ID in the later
+  `profileStatus` line does (a Scav's is one off the PMC's), and then the card
+  goes away. PvE doesn't have that line.
+- Checked against 214 real raids in the logs. Where the card sits on the
+  loading screen was never tried on the real game.
+
 ## Which extracts the player has
 
 Neither tarkov.dev nor the logs say. The game lists them at the top right when

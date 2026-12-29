@@ -67,4 +67,7 @@ public class DisplaySettings
     // Show what an item is worth on top of the game when it's looked up,
     // instead of bringing the app to the front.
     public bool ShowCardInGame { get; set; } = true;
+
+    // A card over the game while a map loads, with what to do there.
+    public bool ShowBriefing { get; set; } = true;
 }

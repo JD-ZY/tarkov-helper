@@ -48,6 +48,11 @@ public class CharacterCreatedEventArgs : EventArgs
 public class MapLoadingEventArgs : EventArgs
 {
     public required string ScenePath { get; init; }
+    public required string MapNameId { get; init; }
+
+    // When EFT logged it. Opening the app reads the whole log, so this can be
+    // a raid from hours ago.
+    public DateTime Time { get; init; }
 }
 
 public class MapLoadedEventArgs : EventArgs
@@ -55,6 +60,10 @@ public class MapLoadedEventArgs : EventArgs
     public string? MapNameId { get; init; }
     public bool IsOnline { get; init; }
     public string? RaidId { get; init; }
+
+    // Known this early for most raids, but never for PvE and offline ones.
+    // RaidStartedEventArgs.IsScav is there for all of them.
+    public bool IsKnownScav { get; init; }
 }
 
 public class RaidStartedEventArgs : EventArgs

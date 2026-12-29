@@ -573,6 +573,8 @@
                                               ToolTip="Tarkov shows the list when a raid starts and when you double-tap O. Only looks at that corner of the screen, and only while Tarkov is in front." />
                                     <CheckBox x:Name="CardCheckBox" Content="Show item lookups on top of the game" Click="OnDisplaySettingChanged" Margin="0,3"
                                               ToolTip="A small card for a few seconds. Turn this off to bring the app to the front instead." />
+                                    <CheckBox x:Name="BriefingCheckBox" Content="Show my quests, what to bring and bosses while a map loads" Click="OnDisplaySettingChanged" Margin="0,3"
+                                              ToolTip="A card at the left of Tarkov's screen. It goes away before the raid starts, and as soon as it's clear you're playing as a Scav." />
                                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                         <TextBlock Text="When I take a screenshot, bring the map to the front" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <ComboBox x:Name="BringMapComboBox" Width="230" SelectionChanged="OnDisplaySettingChanged" AutomationProperties.Name="Bring the map to the front">

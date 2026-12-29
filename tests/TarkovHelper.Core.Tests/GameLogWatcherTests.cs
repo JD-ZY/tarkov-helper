@@ -63,6 +63,46 @@ public class GameLogWatcherTests
         Assert.Equal("maps/factory_day.bundle", received!.ScenePath);
     }
 
+    // Lines as the game writes them. Interchange's is capitalised unlike the
+    // others, so it used to be missed, and night Factory's name wasn't known.
+    [Theory]
+    [InlineData("maps/shopping_mall.bundle rcid:Shopping_Mall.ScenesPreset.asset", "Interchange")]
+    [InlineData("maps/city_preset.bundle rcid:city.scenespreset.asset", "TarkovStreets")]
+    [InlineData("maps/factory_night_preset.bundle rcid:factory_night.scenespreset.asset", "factory4_night")]
+    [InlineData("maps/new_preset.bundle rcid:new_map.scenespreset.asset", "new_map")]
+    public void SceneLoadingLine_NamesTheMapWithoutANetworkLine(string scene, string expected)
+    {
+        var watcher = new GameLogWatcher();
+        MapLoadingEventArgs? loading = null;
+        MapLoadedEventArgs? loaded = null;
+        watcher.MapLoading += (_, e) => loading = e;
+        watcher.MapLoaded += (_, e) => loaded = e;
+
+        watcher.ProcessChunk($"2026-12-28 22:00:57.004|1.4.0.0.49581|Info|application|scene preset path:{scene}\n", isApplicationLog: true);
+        watcher.ProcessChunk(TimestampPrefix + "application|GameStarted:1(1) real:1(1) diff:1\n", isApplicationLog: true);
+
+        Assert.Equal(expected, loading!.MapNameId);
+        Assert.Equal(new DateTime(2026, 12, 28, 22, 0, 57, 4), loading.Time);
+        Assert.Equal(expected, loaded!.MapNameId);
+    }
+
+    [Theory]
+    [InlineData("0123456789abcdef01234567", false)]
+    [InlineData("0123456789abcdef01234568", true)]
+    public void MatchFoundLine_KnowsAScavByItsProfile(string raidProfile, bool isScav)
+    {
+        var watcher = new GameLogWatcher();
+        MapLoadedEventArgs? received = null;
+        watcher.MapLoaded += (_, e) => received = e;
+
+        watcher.ProcessChunk(
+            TimestampPrefix + "application|PrepareSelectedProfileLocally ProfileId:0123456789abcdef01234567 AccountId:1\n" +
+            TimestampPrefix + $"application|TRACE-NetworkGameCreate profileStatus: 'Profileid: {raidProfile}, Status: Busy, RaidMode: Online, Location: bigmap, shortId: A1B2C3'\n",
+            isApplicationLog: true);
+
+        Assert.Equal(isScav, received!.IsKnownScav);
+    }
+
     // Verified against a real live PvE application.log: PvE (and, by the
     // same code path, Practice) raids never emit the "TRACE-NetworkGameCreate
     // profileStatus, Location: ..., RaidMode: ..., shortId: ..." line at
