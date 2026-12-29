@@ -138,6 +138,8 @@ tarkov.dev's data that are easy to get wrong:
 - Many hand-ins accept any one of several items; show those as one choice.
 - About 170 quests have a requirement tarkov.dev can't describe
   (`otherRequirements` of type `globalVariable`). Never claim those are open.
+- 23 quests are in the data once for USEC and once for BEAR. Until the player fills
+  in their side, only one of the two may be counted.
 - Every Customs extract has `switch` set, so that field means nothing.
 - tarkov.dev doesn't say which extracts PvP Season has open; the UI warns about it.
 - The logs only record whole quests, never individual objectives. See
