@@ -23,6 +23,7 @@ public enum MarkerKind
     Note,
     Transit,
     Extract,
+    QuestSpot,
     Quest,
 }
 
@@ -48,7 +49,8 @@ public sealed class MapMarker
     public MapNote? Note { get; init; }
 }
 
-public sealed record HazardShape(SKPath Outline, SKColor Color, bool IsDashed = false);
+// An area drawn on the map: mines, mortar strikes, where a quest step is.
+public sealed record AreaShape(SKPath Outline, SKColor Color, bool IsDashed = false, byte Fill = 55);
 
 public sealed record BossArea(SKPoint Center, float Radius, List<string> Names);
 
@@ -95,7 +97,7 @@ public sealed class MapScene
     public float UnitsPerMetre { get; private set; } = 1;
 
     public List<MapMarker> Markers { get; set; } = new();
-    public List<HazardShape> Hazards { get; set; } = new();
+    public List<AreaShape> Areas { get; set; } = new();
     public List<BossArea> Bosses { get; set; } = new();
     public List<PlaceName> PlaceNames { get; set; } = new();
     public List<SKPoint> Trail { get; set; } = new();
@@ -153,7 +155,7 @@ public sealed class MapScene
             canvas.DrawImage(sharp.Image, ToScreen(sharp.Area, view), smooth, null);
         }
 
-        DrawHazards(canvas, view, picture);
+        DrawAreas(canvas, view, picture);
         DrawTrail(canvas, view);
         DrawBossAreas(canvas, view, picture);
 
@@ -198,9 +200,9 @@ public sealed class MapScene
         return new SKRect(topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y);
     }
 
-    private void DrawHazards(SKCanvas canvas, MapViewport view, MapPicture picture)
+    private void DrawAreas(SKCanvas canvas, MapViewport view, MapPicture picture)
     {
-        if (Hazards.Count == 0)
+        if (Areas.Count == 0)
         {
             return;
         }
@@ -212,9 +214,9 @@ public sealed class MapScene
         canvas.Translate(view.Width / 2 - view.Center.X * view.Scale, view.Height / 2 - view.Center.Y * view.Scale);
         canvas.Scale(view.Scale);
         using var dashes = SKPathEffect.CreateDash(new[] { 7 / view.Scale, 5 / view.Scale }, 0);
-        foreach (var (outline, color, isDashed) in Hazards)
+        foreach (var (outline, color, isDashed, fillAlpha) in Areas)
         {
-            using var fill = new SKPaint { Color = color.WithAlpha(isDashed ? (byte)22 : (byte)55), IsAntialias = true };
+            using var fill = new SKPaint { Color = color.WithAlpha(fillAlpha), IsAntialias = true };
             using var edge = new SKPaint
             {
                 Color = color.WithAlpha(170), IsAntialias = true, IsStroke = true, StrokeWidth = 1.2f / view.Scale, PathEffect = isDashed ? dashes : null,
@@ -297,7 +299,7 @@ public sealed class MapScene
         var icon = IconOf(marker.Kind);
         if (icon.Length == 0)
         {
-            var size = marker.Kind switch { MarkerKind.Item => 5f, MarkerKind.BestLoot => 4f, _ => 2.8f };
+            var size = marker.Kind switch { MarkerKind.Item => 5f, MarkerKind.QuestSpot or MarkerKind.BestLoot => 4f, _ => 2.8f };
             canvas.DrawCircle(place, size, fill);
             canvas.DrawCircle(place, size, edge);
             return;

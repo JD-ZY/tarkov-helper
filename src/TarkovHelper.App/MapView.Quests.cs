@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using TarkovHelper.Core;
 using TarkovHelper.Core.Models;
+using TarkovHelper.Core.Position;
 
 namespace TarkovHelper.App;
 
@@ -46,7 +47,7 @@ public partial class MapView
                 .Select(s => (Step: s, Place: NearestPlaceFor(s))).ToList()))
             .ToList();
         foreach (var (quest, steps) in onMap.Where(q => q.Steps.Count > 0)
-            .OrderBy(q => position is { } from ? q.Steps.Min(s => s.Place is { } p ? PmcSpawns.Distance(p, ToPoint(from)) : float.MaxValue) : 0))
+            .OrderBy(q => position is { } from ? q.Steps.Min(s => s.Place is { } p ? DistanceTo(p, from) : float.MaxValue) : 0))
         {
             AddQuestHeading(quest.Name);
             foreach (var (step, place) in steps)
@@ -66,10 +67,10 @@ public partial class MapView
 
     // Of the places on this map where a step can be done. Null if it isn't
     // tied to one.
-    private MapPoint? NearestPlaceFor(TaskObjective step)
+    private ObjectivePlace? NearestPlaceFor(TaskObjective step)
     {
         var places = _currentMapName is null ? new() : ObjectiveMarkerFactory.PlacesFor(step, _currentMapName);
-        return PositionOnShownMap is { } position ? places.MinBy(p => PmcSpawns.Distance(p, ToPoint(position))) : places.FirstOrDefault();
+        return PositionOnShownMap is { } position ? places.MinBy(p => DistanceTo(p, position)) : places.FirstOrDefault();
     }
 
     // For the small map on top of the game.
@@ -83,11 +84,13 @@ public partial class MapView
             }
 
             var nearest = ObjectiveMarkerFactory.BuildForMap(_quests, map)
-                .Select(m => (m.QuestName, Place: new MapPoint { X = m.X, Y = m.Y, Z = m.Z }))
-                .MinBy(m => PmcSpawns.Distance(m.Place, ToPoint(position)));
-            return nearest.Place is null ? null : (nearest.QuestName, DescribeFrom(position, nearest.Place));
+                .MinBy(m => DistanceTo(m.Place, position));
+            return nearest is null ? null : (nearest.QuestName, DescribeFrom(position, nearest.Place));
         }
     }
+
+    private static float DistanceTo(ObjectivePlace place, PlayerPosition player) =>
+        place.Contains(player) ? 0 : PmcSpawns.Distance(place.NearestTo(player), ToPoint(player));
 
     private void AddQuestText(string text) =>
         QuestPanel.Children.Add(new TextBlock
@@ -106,7 +109,7 @@ public partial class MapView
             Margin = new Thickness(0, QuestPanel.Children.Count == 0 ? 0 : 14, 0, 4),
         });
 
-    private void AddStep(QuestTask quest, TaskObjective step, MapPoint? place)
+    private void AddStep(QuestTask quest, TaskObjective step, ObjectivePlace? place)
     {
         var box = new CheckBox
         {

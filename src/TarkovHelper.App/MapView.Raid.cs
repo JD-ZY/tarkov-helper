@@ -152,11 +152,10 @@ public partial class MapView
 
     private static MapPoint ToPoint(PlayerPosition position) => new() { X = position.X, Y = position.Y, Z = position.Z };
 
-    private static string DescribeFrom(PlayerPosition player, MapPoint place)
-    {
-        var from = RelativePosition.Of(place.X, place.Z, player);
-        return $"{from.Arrow} {from.Metres} m, {from.Direction}";
-    }
+    private static string DescribeFrom(PlayerPosition player, MapPoint place) => RelativePosition.Of(place.X, place.Z, player).Text;
+
+    private static string DescribeFrom(PlayerPosition player, ObjectivePlace place) =>
+        place.Contains(player) ? "You're in the right place" : RelativePosition.Of(place.NearestTo(player), player).Text;
 
     // Extracts
 

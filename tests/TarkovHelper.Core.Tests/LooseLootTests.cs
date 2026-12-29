@@ -60,7 +60,7 @@ public class LooseLootTests
             },
         };
 
-        Assert.Equal(new[] { 5f, 500f }, ObjectiveMarkerFactory.PlacesFor(step, "customs").Select(p => p.X));
+        Assert.Equal(new[] { 0f, 500f }, ObjectiveMarkerFactory.PlacesFor(step, "customs").Select(p => p.X));
         Assert.Empty(ObjectiveMarkerFactory.PlacesFor(step, "factory"));
     }
 }

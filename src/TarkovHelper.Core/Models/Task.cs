@@ -1,10 +1,11 @@
+using TarkovHelper.Core.Position;
+
 namespace TarkovHelper.Core.Models;
 
 // EFT's three session kinds (verified against a real application.log's
 // "Session mode: ..." lines). Each is a separate in-game character with its
-// own quest progress. tarkov.dev only has two data sets, so Regular and
-// PvpSeason show the same quests - but their progress must stay separate:
-// they used to be merged into one mode here, which mixed quests from a
+// own quest progress, and tarkov.dev has separate data for each. Regular and
+// PvpSeason used to be merged into one mode here, which mixed quests from a
 // player's permanent PvP character into their seasonal one.
 public enum GameMode
 {
@@ -36,12 +37,20 @@ public class Item
 // An exact in-raid location for an objective, when the game data provides
 // one - not every objective has this (e.g. "hand item to trader" doesn't
 // happen in-raid at all), only ones tied to a physical spot on a map.
-public class ObjectiveZone
+public class ObjectiveZone : MapPoint
 {
     public string? MapNormalizedName { get; set; }
-    public float X { get; set; }
-    public float Y { get; set; }
-    public float Z { get; set; }
+
+    // The area that counts, seen from above. Empty for a spot where an item
+    // can be.
+    public List<MapPoint> Outline { get; set; } = new();
+    public float Top { get; set; }
+    public float Bottom { get; set; }
+
+    public bool Contains(PlayerPosition player) =>
+        player.Y >= Bottom && player.Y <= Top + PlayerHeight && MapPoint.IsInside(Outline, player.X, player.Z);
+
+    private const float PlayerHeight = 1.5f;
 }
 
 // TaskObjective is a GraphQL interface; only fields common to every

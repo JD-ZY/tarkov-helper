@@ -7,6 +7,21 @@ public class MapPoint
     // Height, for telling which floor it's on.
     public float Y { get; set; }
     public float Z { get; set; }
+
+    // Seen from above. Counts how many edges are crossed going one way.
+    public static bool IsInside(IReadOnlyList<MapPoint> outline, float x, float z)
+    {
+        var isInside = false;
+        for (var i = 0; i < outline.Count; i++)
+        {
+            var (a, b) = (outline[i], outline[(i + 1) % outline.Count]);
+            if (a.Z > z != b.Z > z && x < (b.X - a.X) * (z - a.Z) / (b.Z - a.Z) + a.X)
+            {
+                isInside = !isInside;
+            }
+        }
+        return isInside;
+    }
 }
 
 // Something with a name in one spot: a switch, a transit, a BTR stop...

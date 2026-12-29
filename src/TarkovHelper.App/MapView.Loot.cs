@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using TarkovHelper.Core;
 using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
+using TarkovHelper.Core.Position;
 
 namespace TarkovHelper.App;
 
@@ -79,7 +80,7 @@ public partial class MapView
         {
             var spots = here.GetValueOrDefault(shown);
             var nearest = PositionOnShownMap is { } position && spots > 0
-                ? DescribeFrom(position, _looseLoot.SpotsFor(new HashSet<string> { shown }, ShownDetailsName!).MinBy(s => PmcSpawns.Distance(s, ToPoint(position)))!)
+                ? RelativePosition.Of(_looseLoot.SpotsFor(new HashSet<string> { shown }, ShownDetailsName!).MinBy(s => PmcSpawns.Distance(s, ToPoint(position)))!, position).Text
                 : null;
             ShownItemText.Text = $"{_itemNames.GetValueOrDefault(shown) ?? "Item"}: {spots switch { 0 => "not on this map", 1 => "1 spot", _ => $"{spots} spots" }}" +
                 (nearest is not null ? $", nearest {nearest}" : string.Empty);

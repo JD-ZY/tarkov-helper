@@ -1096,6 +1096,9 @@ public partial class JsonTarkovDevClient
                 X = z.Position!.X,
                 Y = z.Position.Y,
                 Z = z.Position.Z,
+                Outline = (z.Outline ?? new List<JsonPositionDto>()).Select(p => new MapPoint { X = p.X, Y = p.Y, Z = p.Z }).ToList(),
+                Top = z.Top,
+                Bottom = z.Bottom,
             });
 
         var possibleLocations = (o.PossibleLocations ?? new List<JsonPossibleLocationDto>())
@@ -1503,6 +1506,15 @@ public partial class JsonTarkovDevClient
 
         [JsonPropertyName("position")]
         public JsonPositionDto? Position { get; set; }
+
+        [JsonPropertyName("outline")]
+        public List<JsonPositionDto>? Outline { get; set; }
+
+        [JsonPropertyName("top")]
+        public float Top { get; set; }
+
+        [JsonPropertyName("bottom")]
+        public float Bottom { get; set; }
     }
 
     private class JsonMapDto

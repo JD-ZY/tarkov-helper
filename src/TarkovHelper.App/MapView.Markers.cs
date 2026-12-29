@@ -5,6 +5,7 @@ using SkiaSharp;
 using TarkovHelper.Core;
 using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
+using TarkovHelper.Core.Position;
 
 namespace TarkovHelper.App;
 
@@ -132,11 +133,15 @@ public partial class MapView
             markers.AddRange(details.Transits.Select(t => Marker(MarkerKind.Transit, t, t.Name, MapScene.SharedColor, "Walk to another map")));
         }
 
-        if (_display.ShowQuests && _currentMapName is not null)
+        var quests = _display.ShowQuests && _currentMapName is not null ? ObjectiveMarkerFactory.BuildForMap(_quests, _currentMapName) : new();
+        foreach (var quest in quests)
         {
-            markers.AddRange(ObjectiveMarkerFactory.BuildForMap(_quests, _currentMapName).Select(m => Marker(
-                MarkerKind.Quest, new MapPoint { X = m.X, Y = m.Y, Z = m.Z }, m.QuestName, MapScene.QuestColor,
-                string.Join("\n", m.Keys.Select(k => $"Needs {RaidPlanner.ChoiceName(k)}").Prepend(m.ObjectiveDescription)))));
+            var text = string.Join("\n", quest.Keys.Select(k => $"Needs {RaidPlanner.ChoiceName(k)}").Prepend(quest.ObjectiveDescription));
+            markers.Add(Marker(MarkerKind.Quest, quest.Place, quest.QuestName, MapScene.QuestColor, text));
+
+            // Any that the marker itself would cover add nothing.
+            markers.AddRange(quest.Place.Spots.Where(s => PmcSpawns.Distance(s, quest.Place) > 4)
+                .Select(s => Marker(MarkerKind.QuestSpot, s, quest.QuestName, MapScene.QuestColor, text + "\nOne of several places for this step")));
         }
 
         if (_display.ShowNotes)
@@ -211,12 +216,14 @@ public partial class MapView
         }
 
         Scene.Markers = markers;
-        Scene.Hazards.ForEach(h => h.Outline.Dispose());
-        Scene.Hazards = _display.ShowDangers
-            ? details.Hazards.Select(h => new HazardShape(OutlineOf(h), h.Type == "sniper" ? MapScene.SniperColor : MapScene.MineColor)).ToList()
+        Scene.Areas.ForEach(h => h.Outline.Dispose());
+        Scene.Areas = _display.ShowDangers
+            ? details.Hazards.Select(h => new AreaShape(OutlineOf(h.Outline), h.Type == "sniper" ? MapScene.SniperColor : MapScene.MineColor)).ToList()
             : new();
         var mortars = _display.ShowMortars && IsSeason ? details.MortarZones : new();
-        Scene.Hazards.AddRange(mortars.Select(z => new HazardShape(OutlineOf(z), MapScene.MortarColor, IsDashed: true)));
+        Scene.Areas.AddRange(mortars.Select(z => new AreaShape(OutlineOf(z.Outline), MapScene.MortarColor, IsDashed: true, Fill: 22)));
+        Scene.Areas.AddRange(quests.SelectMany(q => q.Place.Spots).Where(s => s.Outline.Count > 2)
+            .Select(s => new AreaShape(OutlineOf(s.Outline), MapScene.QuestColor, Fill: 40)));
         Scene.Bosses = _display.ShowBosses ? BossAreas(details) : new();
         Scene.PlaceNames = _display.ShowPlaceNames
             ? CurrentCalibration.Pois.Select(p => new PlaceName(Scene.ToMap(p.X, p.Z), p.Text, p.RotationDegrees, p.Size)).ToList()
@@ -244,12 +251,12 @@ public partial class MapView
         ItemId = itemId,
     };
 
-    private SKPath OutlineOf(HazardZone hazard)
+    private SKPath OutlineOf(List<MapPoint> outline)
     {
         var builder = new SKPathBuilder();
-        for (var i = 0; i < hazard.Outline.Count; i++)
+        for (var i = 0; i < outline.Count; i++)
         {
-            var point = Scene.ToMap(hazard.Outline[i].X, hazard.Outline[i].Z);
+            var point = Scene.ToMap(outline[i].X, outline[i].Z);
             if (i == 0)
             {
                 builder.MoveTo(point);
@@ -311,7 +318,8 @@ public partial class MapView
         }
         if (PositionOnShownMap is { } position)
         {
-            lines.Add(DescribeFrom(position, marker.World));
+            var hasHeight = marker.Kind is not (MarkerKind.Extract or MarkerKind.Transit or MarkerKind.Note);
+            lines.Add(hasHeight ? RelativePosition.Of(marker.World, position).Text : DescribeFrom(position, marker.World));
         }
 
         MarkerTipName.Text = marker.Name;

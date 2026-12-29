@@ -1,4 +1,5 @@
 using TarkovHelper.Core.Models;
+using TarkovHelper.Core.Position;
 
 namespace TarkovHelper.Core.Tests;
 
@@ -31,8 +32,8 @@ public class ObjectiveMarkerFactoryTests
 
         var marker = Assert.Single(markers);
         Assert.Equal("Debut", marker.QuestName);
-        Assert.Equal(100f, marker.X);
-        Assert.Equal(200f, marker.Z);
+        Assert.Equal(100f, marker.Place.X);
+        Assert.Equal(200f, marker.Place.Z);
     }
 
     [Fact]
@@ -106,7 +107,7 @@ public class ObjectiveMarkerFactoryTests
     }
 
     [Fact]
-    public void ClusteredNearbyZones_CollapseIntoSingleCenteredMarker()
+    public void ClusteredNearbyZones_CollapseIntoTheMiddleOne()
     {
         var task = MakeTask("Find quest item", isActive: true, isComplete: false,
             MakeObjective("Find the item", ("groundzero", 10f, 10f), ("groundzero", 15f, 15f), ("groundzero", 5f, 5f)));
@@ -114,8 +115,36 @@ public class ObjectiveMarkerFactoryTests
         var markers = ObjectiveMarkerFactory.BuildForMap(new[] { task }, "groundzero");
 
         var marker = Assert.Single(markers);
-        Assert.Equal(10f, marker.X, 3);
-        Assert.Equal(10f, marker.Z, 3);
+        Assert.Equal(10f, marker.Place.X, 3);
+        Assert.Equal(10f, marker.Place.Z, 3);
+    }
+
+    [Fact]
+    public void Marker_IsOnARealSpotAndKeepsTheOthers()
+    {
+        var step = MakeObjective("Find the item", ("factory", 0f, 0f), ("factory", 30f, 0f));
+
+        var place = Assert.Single(ObjectiveMarkerFactory.PlacesFor(step, "factory"));
+
+        Assert.Contains(place.X, new[] { 0f, 30f });
+        Assert.Equal(2, place.Spots.Count);
+        Assert.Equal(30f, place.NearestTo(new PlayerPosition(25, 0, 0, 0, default)).X);
+    }
+
+    [Theory]
+    [InlineData(5, 1.5f, 5, true)]
+    [InlineData(15, 1.5f, 5, false)]
+    [InlineData(5, 9, 5, false)]
+    public void Zone_ContainsAPlayerInItAndOnTheRightFloor(float x, float y, float z, bool expected)
+    {
+        var zone = new ObjectiveZone
+        {
+            Bottom = 0,
+            Top = 3,
+            Outline = new() { new() { X = 0, Z = 0 }, new() { X = 10, Z = 0 }, new() { X = 10, Z = 10 }, new() { X = 0, Z = 10 } },
+        };
+
+        Assert.Equal(expected, zone.Contains(new PlayerPosition(x, y, z, 0, default)));
     }
 
     [Fact]
@@ -145,7 +174,7 @@ public class ObjectiveMarkerFactoryTests
         var markers = ObjectiveMarkerFactory.BuildForMap(new[] { task }, "ground-zero");
 
         Assert.Equal(2, markers.Count);
-        Assert.Contains(markers, m => m.ObjectiveDescription.StartsWith("Find") && Math.Abs(m.X - 88.3f) < 2f && Math.Abs(m.Z - 225.3f) < 2f);
-        Assert.Contains(markers, m => m.ObjectiveDescription.StartsWith("Visit") && m.X == 55.26f && m.Z == 252.75f);
+        Assert.Contains(markers, m => m.ObjectiveDescription.StartsWith("Find") && Math.Abs(m.Place.X - 88.3f) < 2f && Math.Abs(m.Place.Z - 225.3f) < 2f);
+        Assert.Contains(markers, m => m.ObjectiveDescription.StartsWith("Visit") && m.Place.X == 55.26f && m.Place.Z == 252.75f);
     }
 }

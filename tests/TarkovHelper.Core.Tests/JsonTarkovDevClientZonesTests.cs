@@ -51,6 +51,8 @@ public class JsonTarkovDevClientZonesTests
 
         Assert.Equal(156.2f, zone.X, precision: 1);
         Assert.Equal(-83.59f, zone.Z, precision: 1);
+        Assert.Equal(4, zone.Outline.Count);
+        Assert.Equal(28.52f, zone.Top, precision: 1);
     }
 
     [Fact]

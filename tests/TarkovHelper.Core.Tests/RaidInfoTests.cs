@@ -32,6 +32,19 @@ public class RaidInfoTests
     }
 
     [Theory]
+    [InlineData(20, 11.5f, "↑ 20 m, ahead")]
+    [InlineData(20, 13.5f, "↑ 20 m, ahead, 3 m up")]
+    [InlineData(20, 7.5f, "↑ 20 m, ahead, 3 m down")]
+    [InlineData(300, 60f, "↑ 300 m, ahead")]
+    public void Height_IsMentionedOnlyForAnotherFloorNearby(float ahead, float y, string expected)
+    {
+        // Standing on a floor at 10.5.
+        var player = new PlayerPosition(0, 11.95f, 0, 0, Start);
+
+        Assert.Equal(expected, RelativePosition.Of(new MapPoint { Y = y, Z = ahead }, player).Text);
+    }
+
+    [Theory]
     [InlineData("factory4_night", "night-factory")]
     [InlineData("Sandbox_high", "ground-zero-21")]
     [InlineData("laboratory_dark", "the-lab-dark")]

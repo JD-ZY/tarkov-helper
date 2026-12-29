@@ -1,4 +1,17 @@
+using TarkovHelper.Core.Position;
+
 namespace TarkovHelper.Core.Models;
+
+// Where a step can be done. The point itself is the spot in the middle.
+public class ObjectivePlace : MapPoint
+{
+    // All of them, close to each other.
+    public List<ObjectiveZone> Spots { get; init; } = new();
+
+    public bool Contains(PlayerPosition player) => Spots.Any(s => s.Contains(player));
+
+    public ObjectiveZone NearestTo(PlayerPosition player) => Spots.MinBy(s => MathF.Pow(s.X - player.X, 2) + MathF.Pow(s.Z - player.Z, 2))!;
+}
 
 public class ObjectiveMarker
 {
@@ -7,9 +20,7 @@ public class ObjectiveMarker
 
     // What opens the way to it. Any one of each list will do.
     public List<List<Item>> Keys { get; init; } = new();
-    public required float X { get; init; }
-    public float Y { get; init; }
-    public required float Z { get; init; }
+    public required ObjectivePlace Place { get; init; }
 }
 
 public static class ObjectiveMarkerFactory
@@ -44,9 +55,7 @@ public static class ObjectiveMarkerFactory
                     QuestName = task.Name,
                     ObjectiveDescription = objective.Description,
                     Keys = objective.RequiredKeys,
-                    X = place.X,
-                    Y = place.Y,
-                    Z = place.Z,
+                    Place = place,
                 }));
             }
         }
@@ -55,10 +64,19 @@ public static class ObjectiveMarkerFactory
     }
 
     // Where a step can be done on a map, or empty if nothing says.
-    public static List<MapPoint> PlacesFor(TaskObjective objective, string mapNormalizedName) =>
+    public static List<ObjectivePlace> PlacesFor(TaskObjective objective, string mapNormalizedName) =>
         ClusterZones(objective.Zones.Where(z => z.MapNormalizedName == mapNormalizedName).ToList())
-            .Select(c => new MapPoint { X = c.Average(z => z.X), Y = c.Average(z => z.Y), Z = c.Average(z => z.Z) })
+            .Select(PlaceOf)
             .ToList();
+
+    // One of the real spots: their average can be 15 metres from all of them,
+    // in a different room or in the street outside.
+    private static ObjectivePlace PlaceOf(List<ObjectiveZone> zones)
+    {
+        var center = new ObjectiveZone { X = zones.Average(z => z.X), Z = zones.Average(z => z.Z) };
+        var middle = zones.MinBy(z => Distance(z, center))!;
+        return new ObjectivePlace { X = middle.X, Y = middle.Y, Z = middle.Z, Spots = zones };
+    }
 
     // Simple greedy clustering: each zone joins the first existing cluster
     // within ClusterDistance of ANY of its members, else starts a new one.

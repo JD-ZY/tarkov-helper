@@ -30,7 +30,7 @@ public class ExtractRow
     public RelativePosition? FromPlayer { get; }
 
     // Empty until the player's position is known.
-    public string Distance => FromPlayer is { } from ? $"{from.Arrow} {from.Metres} m, {from.Direction}" : string.Empty;
+    public string Distance => FromPlayer?.Text ?? string.Empty;
 
     public string Name => Extract.Name;
 
