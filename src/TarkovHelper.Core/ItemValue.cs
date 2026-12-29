@@ -66,6 +66,10 @@ public static class ItemValue
             (trader is null ? string.Empty : $" Otherwise {trader.TraderName}.");
     }
 
+    // What a full inventory square of it sells for, before any fee.
+    public static long PerSlot(ItemDetails item) =>
+        (long)Math.Max(item.FleaPriceRub ?? 0, item.BestTraderOffer?.PriceRub ?? 0) * item.StackSize / item.Slots;
+
     // Ammo and the like share a square, so there it's a full stack that counts.
     private static string PerSlot(ItemDetails item, int price)
     {

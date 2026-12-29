@@ -5,10 +5,9 @@ namespace TarkovHelper.App;
 
 public class HideoutStationRow : INotifyPropertyChanged
 {
-    public HideoutStationRow(HideoutStation station)
-    {
-        Station = station;
-    }
+    public sealed record NeededItem(string? ItemId, string Text);
+
+    public HideoutStationRow(HideoutStation station) => Station = station;
 
     public HideoutStation Station { get; }
 
@@ -22,7 +21,7 @@ public class HideoutStationRow : INotifyPropertyChanged
         {
             Station.CurrentLevel = Math.Clamp(value, 0, MaxLevel);
 
-            // Empty name = every property: the "next level" columns follow
+            // Empty name = every property: what the next level needs follows
             // from this one.
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
         }
@@ -30,41 +29,15 @@ public class HideoutStationRow : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public string NextLevelStatus => CurrentLevel >= MaxLevel
-        ? "Max level"
-        : $"Level {CurrentLevel + 1} of {MaxLevel}";
+    private HideoutLevel? Next => Station.Levels.Find(l => l.Level == CurrentLevel + 1);
 
-    public string NextLevelRequirements
-    {
-        get
-        {
-            var next = Station.Levels.FirstOrDefault(l => l.Level == CurrentLevel + 1);
-            if (next is null)
-            {
-                return string.Empty;
-            }
+    public string NextLevelStatus => Next is null ? "Fully built" : $"For level {CurrentLevel + 1} of {MaxLevel}:";
 
-            var parts = new List<string>();
+    public List<NeededItem> NextItems => (Next?.ItemRequirements ?? new())
+        .Select(r => new NeededItem(r.Item.Id, $"{r.Count:N0}x {r.Item.Name}" + (r.FoundInRaid ? " (found in raid)" : string.Empty)))
+        .ToList();
 
-            if (next.ItemRequirements.Count > 0)
-            {
-                parts.Add(string.Join(", ", next.ItemRequirements.Select(r =>
-                    $"{r.Count}x {r.Item.Name}" + (r.FoundInRaid ? " (FIR)" : string.Empty))));
-            }
-
-            if (next.StationRequirements.Count > 0)
-            {
-                parts.Add(string.Join(", ", next.StationRequirements.Select(r =>
-                    $"{r.StationName ?? r.StationId} lvl {r.Level}")));
-            }
-
-            if (next.TraderRequirements.Count > 0)
-            {
-                parts.Add(string.Join(", ", next.TraderRequirements.Select(r =>
-                    $"{r.TraderName} lvl {r.Level}")));
-            }
-
-            return string.Join(" | ", parts);
-        }
-    }
+    public string NextOther => string.Join("\n", (Next?.StationRequirements ?? new())
+        .Select(r => $"{r.StationName ?? r.StationId} level {r.Level}")
+        .Concat((Next?.TraderRequirements ?? new()).Select(r => $"{r.TraderName} loyalty level {r.Level}")));
 }

@@ -33,6 +33,23 @@ public class MapFloorTests
         Assert.Equal(expected, MapCoordinateTransform.SelectLayer(x, y, z, Streets())?.Name);
 
     [Fact]
+    public void FloorsFromTop_PutsTheGroundBetweenTheFloorsAndTheCellar()
+    {
+        var map = new MapCalibration
+        {
+            HeightRange = new MapHeightExtent { MinHeight = 0, MaxHeight = 10 },
+            Layers =
+            {
+                new MapLayer { Name = "2nd", Extents = { new MapHeightExtent { MinHeight = 4, MaxHeight = 8 } } },
+                new MapLayer { Name = "Cellar", Extents = { new MapHeightExtent { MinHeight = -10000, MaxHeight = 0 } } },
+                new MapLayer { Name = "3rd", Extents = { new MapHeightExtent { MinHeight = 8, MaxHeight = 10000 } } },
+            },
+        };
+
+        Assert.Equal(new[] { "3rd", "2nd", null, "Cellar" }, map.FloorsFromTop().Select(f => f?.Name));
+    }
+
+    [Fact]
     public void Labels_KeepTheirRotationAndSize()
     {
         Assert.Equal((-90f, 80f), (Streets().Pois[0].RotationDegrees, Streets().Pois[0].Size));
@@ -179,5 +196,60 @@ public sealed class MapImageRepositoryTests : IDisposable
         var tiles = await repo.LoadTilesAsync("lab", "https://example.com/{z}/{x}/{y}.png", "2nd", 3, grid);
 
         Assert.Equal(new[] { (0, 0), (0, 1), (1, 1) }, tiles.Keys.Order());
+    }
+}
+
+public sealed class ItemPictureRepositoryTests : IDisposable
+{
+    private sealed class Handler(Func<string, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<string> Asked { get; } = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            lock (Asked)
+            {
+                Asked.Add(Path.GetFileName(request.RequestUri!.LocalPath));
+            }
+            return Task.FromResult(respond(request.RequestUri!.ToString()));
+        }
+    }
+
+    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public async Task OnlyGetsWhatTheAppDoesNotComeWith_AndOnlyOnce()
+    {
+        var shipped = Directory.CreateDirectory(Path.Combine(_folder, "shipped")).FullName;
+        File.WriteAllText(Path.Combine(shipped, "old.webp"), "x");
+        var handler = new Handler(url => url.Contains("none")
+            ? new(HttpStatusCode.NotFound)
+            : new(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[] { 1 }) });
+        var repo = new ItemPictureRepository(_folder, shipped, new HttpClient(handler));
+
+        for (var i = 0; i < 2; i++)
+        {
+            var got = await repo.DownloadMissingAsync(new[] { "old", "new", "none", "../bad" });
+
+            Assert.Equal(new[] { "new" }, got);
+            Assert.True(File.Exists(repo.PathOf("new")));
+        }
+        Assert.Equal(new[] { "new-grid-image.webp", "none-grid-image.webp" }, handler.Asked.Order());
+    }
+
+    [Fact]
+    public async Task NoInternet_IsNotRememberedAsNoPicture()
+    {
+        var isOnline = false;
+        var handler = new Handler(_ => isOnline
+            ? new(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[] { 1 }) }
+            : throw new HttpRequestException());
+        var repo = new ItemPictureRepository(_folder, _folder, new HttpClient(handler));
+
+        Assert.Empty(await repo.DownloadMissingAsync(new[] { "new" }));
+        isOnline = true;
+        Assert.Single(await repo.DownloadMissingAsync(new[] { "new" }));
     }
 }

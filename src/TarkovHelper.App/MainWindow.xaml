@@ -1,338 +1,713 @@
-<Window x:Class="TarkovHelper.App.MainWindow"
+<local:AppWindow x:Class="TarkovHelper.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:TarkovHelper.App"
-        mc:Ignorable="d"
-        Title="Tarkov Helper" Height="720" Width="1150">
-    <Grid Margin="10">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        Title="TARKOV HELPER" Height="820" Width="1280" MinWidth="960" MinHeight="600" Icon="assets/app.ico"
+        WindowStartupLocation="CenterScreen">
+    <local:AppWindow.InputBindings>
+        <KeyBinding Key="F" Modifiers="Ctrl" Command="ApplicationCommands.Find" />
+    </local:AppWindow.InputBindings>
+    <local:AppWindow.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Find" Executed="OnFindItem" />
+    </local:AppWindow.CommandBindings>
 
-        <!-- Hidden until UpdateChecker finds a newer GitHub release than
-             this build's own Version - see MainWindow.CheckForUpdatesAsync. -->
-        <Border x:Name="UpdateBanner" Grid.Row="0" Background="#2a3a4a" BorderBrush="#4a6a8a"
-                BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="UpdateBannerText" Foreground="White" VerticalAlignment="Center" />
-                <Button x:Name="UpdateRestartButton" Content="Restart to update" Margin="15,0,0,0"
-                        Click="OnUpdateRestartClick" Visibility="Collapsed" />
-                <TextBlock x:Name="UpdateProgressText" Foreground="#a0c0e0" Margin="15,0,0,0" VerticalAlignment="Center" />
+    <local:AppWindow.TitleBarContent>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,10,0">
+                <Border Style="{StaticResource Chip}" ToolTip="Which of your characters the app is showing. It follows the mode you pick in Tarkov.">
+                    <TextBlock x:Name="ModeText" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                </Border>
+                <Border Style="{StaticResource Chip}" Margin="6,0,0,0">
+                    <TextBlock x:Name="RaidStatusText" Text="Waiting for Tarkov" MaxWidth="260" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </Border>
             </StackPanel>
+            <Button Click="OnFindItemClick" Width="260" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Padding="10,5"
+                    Margin="24,0,10,0" WindowChrome.IsHitTestVisibleInChrome="True" Foreground="{StaticResource DimBrush}" ToolTip="Ctrl+F">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,9,0" />
+                    <TextBlock Text="Look up an item..." />
+                </StackPanel>
+            </Button>
+        </DockPanel>
+    </local:AppWindow.TitleBarContent>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="206" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <!-- Tag is the icon. -->
+                <StackPanel DockPanel.Dock="Top" Margin="0,10,0,0">
+                    <RadioButton x:Name="QuestsNav" Content="Quests" Tag="&#xE7C1;" Style="{StaticResource NavButton}" IsChecked="True" Checked="OnNavChecked" />
+                    <RadioButton x:Name="MapNav" Content="Map" Tag="&#xE707;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                    <RadioButton x:Name="RaidPlanNav" Content="Raid plan" Tag="&#xE9D5;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                    <RadioButton x:Name="ItemsNav" Content="Items" Tag="&#xE7B8;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                    <RadioButton x:Name="KeepListNav" Content="Keep list" Tag="&#xE734;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                    <RadioButton x:Name="KeysNav" Content="Keys" Tag="&#xE8D7;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                    <RadioButton x:Name="AmmoNav" Content="Ammo" Tag="&#xF272;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                    <RadioButton x:Name="HideoutNav" Content="Hideout" Tag="&#xE80F;" Style="{StaticResource NavButton}" Checked="OnNavChecked" />
+                </StackPanel>
+
+                <RadioButton x:Name="SettingsNav" DockPanel.Dock="Bottom" Content="Settings" Tag="&#xE713;" Style="{StaticResource NavButton}" Margin="0,0,0,8" Checked="OnNavChecked" />
+
+                <!-- Tarkov doesn't record these where the app can read them. -->
+                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1" Padding="16,12" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="86" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="CharacterTitle" Text="My character" Style="{StaticResource SectionTitle}" FontSize="13" Grid.ColumnSpan="2" Margin="0,0,0,8" />
+                        <TextBlock Grid.Row="1" Text="Level" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="PlayerLevelBox" MaxLength="2" TextChanged="OnCharacterChanged" Tag="-" AutomationProperties.Name="Level"
+                                 ToolTip="Hides quests you're too low for" />
+                        <TextBlock Grid.Row="2" Text="Side" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
+                        <ComboBox Grid.Row="2" Grid.Column="1" x:Name="FactionComboBox" SelectedIndex="0" SelectionChanged="OnCharacterChanged" Margin="0,6" AutomationProperties.Name="Side"
+                                  ToolTip="Hides quests only the other side gets">
+                            <ComboBoxItem Content="-" />
+                            <ComboBoxItem Content="BEAR" />
+                            <ComboBoxItem Content="USEC" />
+                        </ComboBox>
+                        <TextBlock Grid.Row="3" Text="Trader level" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
+                        <ComboBox Grid.Row="3" Grid.Column="1" x:Name="TraderLevelComboBox" SelectedIndex="0" SelectionChanged="OnCharacterChanged" AutomationProperties.Name="Trader level"
+                                  ToolTip="Your highest trader loyalty level. Used for which quests you can start and which ammo you can buy.">
+                            <ComboBoxItem Content="1" />
+                            <ComboBoxItem Content="2" />
+                            <ComboBoxItem Content="3" />
+                            <ComboBoxItem Content="4" />
+                        </ComboBox>
+                    </Grid>
+                </Border>
+                <Border />
+            </DockPanel>
         </Border>
 
-        <WrapPanel Grid.Row="1" Margin="0,0,0,10">
-            <TextBlock Text="Tarkov Helper" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
-            <Button x:Name="OpenMapButton" Content="Open map" Padding="10,3" Margin="15,0,0,0" VerticalAlignment="Center" Click="OnOpenMapClick" />
-            <TextBlock x:Name="StatusText" Text="" Margin="15,0,0,0" VerticalAlignment="Center" Foreground="Gray"
-                       MaxWidth="330" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-            <Border Background="#222" CornerRadius="4" Margin="15,0,0,0" Padding="8,3">
-                <TextBlock x:Name="RaidStatusText" Text="Raid tracking: not started" Foreground="LightGray" />
-            </Border>
-            <Border Background="#222" CornerRadius="4" Margin="8,0,0,0" Padding="8,3">
-                <TextBlock x:Name="PositionText" Text="Position: no screenshot yet" Foreground="LightGray" />
-            </Border>
-            <Button x:Name="ChooseScreenshotsFolderButton" Content="Choose screenshots folder..." Margin="8,0,0,0"
-                    Click="OnChooseScreenshotsFolderClick" Visibility="Collapsed" />
-            <CheckBox x:Name="AlwaysOnTopCheckBox" Content="Always on top" Margin="15,0,0,0"
-                      VerticalAlignment="Center" Checked="OnAlwaysOnTopChanged" Unchecked="OnAlwaysOnTopChanged" />
-            <Button x:Name="ItemLookupHotkeyButton" Content="Item lookup: Alt+Left Click" Margin="15,0,0,0"
-                    Click="OnChangeItemLookupHotkeyClick" ToolTip="Click, then press the key or mouse button you want to use for item lookup" />
-        </WrapPanel>
-
-        <!-- Manual alternative to the Alt+Click hover hotkey - type an
-             item name, pick a match from the dropdown, and get the exact
-             same price/hideout-need result the hotkey produces (see
-             ShowItemLookupResult, shared by both paths).
-
-             Real bug this fixes: IsTextSearchEnabled="True" turns on
-             ComboBox's OWN built-in type-ahead, which competes with the
-             hand-rolled filtering in OnItemSearchTextChanged below -
-             every keystroke, WPF's built-in search jumped the dropdown
-             to/selected whatever item's DisplayMemberPath text happened
-             to start matching so far, which visibly overwrote the text
-             the user was still typing after only 2 characters (confirmed
-             directly: typing a 3rd character replaced the box's content
-             instead of appending to it). This app already filters
-             ItemsSource itself on every text change, so WPF's competing
-             built-in search must be off, not on. -->
-        <WrapPanel Grid.Row="2" Margin="0,0,0,10">
-            <TextBlock Text="Look up an item:" VerticalAlignment="Center" Margin="0,0,5,0" />
-            <ComboBox x:Name="ItemSearchComboBox" Width="240" IsEditable="True" IsTextSearchEnabled="False"
-                      StaysOpenOnEdit="True" TextBoxBase.TextChanged="OnItemSearchTextChanged"
-                      SelectionChanged="OnItemSearchSelectionChanged"
-                      DisplayMemberPath="Name" ToolTip="Type an item name, then pick it from the dropdown to see prices and whether to keep it" />
-            <TextBlock Text="My level:" VerticalAlignment="Center" Margin="25,0,5,0" />
-            <TextBox x:Name="PlayerLevelBox" Width="40" MaxLength="2" TextChanged="OnCharacterChanged"
-                     ToolTip="Tarkov doesn't record your level where this app can read it. Enter it to hide quests you're too low for." />
-            <TextBlock Text="Faction:" VerticalAlignment="Center" Margin="15,0,5,0" />
-            <ComboBox x:Name="FactionComboBox" Width="90" SelectedIndex="0" SelectionChanged="OnCharacterChanged"
-                      ToolTip="Hides quests that only the other faction gets">
-                <ComboBoxItem Content="Not set" />
-                <ComboBoxItem Content="BEAR" />
-                <ComboBoxItem Content="USEC" />
-            </ComboBox>
-            <TextBlock Text="Best trader level:" VerticalAlignment="Center" Margin="15,0,5,0" />
-            <ComboBox x:Name="TraderLevelComboBox" Width="45" SelectedIndex="0" SelectionChanged="OnCharacterChanged"
-                      ToolTip="Your highest trader loyalty level. Used for which quests you can start and which ammo you can buy.">
-                <ComboBoxItem Content="1" />
-                <ComboBoxItem Content="2" />
-                <ComboBoxItem Content="3" />
-                <ComboBoxItem Content="4" />
-            </ComboBox>
-            <Button x:Name="QuestScreenHotkeyButton" Content="Read quest screen: End" Margin="25,0,0,0" Click="OnChangeQuestScreenHotkeyClick"
-                    ToolTip="In Tarkov, open a quest so its name and steps are showing, then press this key to tick off the steps you've done. Click here to change the key." />
-            <CheckBox x:Name="QuestPopupsCheckBox" Content="Tick steps during raids" Margin="15,0,0,0" VerticalAlignment="Center"
-                      Click="OnQuestPopupsChanged"
-                      ToolTip="Looks at the bottom right corner of Tarkov's screen once a second for its &quot;Subtask completed&quot; pop-ups. Only while Tarkov is the window in front." />
-            <CheckBox x:Name="ExtractListCheckBox" Content="Show only my extracts" Margin="15,0,0,0" VerticalAlignment="Center"
-                      Click="OnReadExtractListChanged"
-                      ToolTip="Reads the list of extracts Tarkov shows when a raid starts and when you double-tap O, so the map can hide the rest. Only looks at that corner of the screen, and only while Tarkov is the window in front." />
-        </WrapPanel>
-
-        <TabControl x:Name="MainTabControl" Grid.Row="3">
-            <TabItem x:Name="QuestsTabItem" Header="Quests &amp; Item Lookup">
-                <Grid Margin="0,10,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <WrapPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10">
-                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0" />
-                        <TextBox x:Name="SearchBox" Width="220" TextChanged="OnFilterChanged" />
-                        <CheckBox x:Name="ItemLookupModeCheckBox" Content="Search as item (what quests need this)" Margin="10,0,0,0"
-                                  VerticalAlignment="Center" Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
-                        <TextBlock Text="Show:" VerticalAlignment="Center" Margin="15,0,5,0" />
-                        <!-- Order matches MainWindow's QuestView enum. -->
-                        <ComboBox x:Name="QuestViewComboBox" Width="150" SelectedIndex="0" SelectionChanged="OnFilterChanged">
-                            <ComboBoxItem Content="My active quests" />
-                            <ComboBoxItem Content="What can I do next?" />
-                            <ComboBoxItem Content="All quests" />
-                        </ComboBox>
-                        <CheckBox x:Name="HideCompleteCheckBox" Content="Hide completed" Margin="15,0,0,0"
-                                  VerticalAlignment="Center" IsChecked="True" Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
-                        <Button x:Name="RefreshButton" Content="Refresh from tarkov.dev" Margin="15,0,0,0" Click="OnRefreshClick" />
-                    </WrapPanel>
-
-                    <StackPanel Grid.Row="1" Grid.ColumnSpan="2">
-                        <!-- Only visible right after an item-lookup hotkey match - a
-                             prominent, high-contrast banner (unlike the small gray
-                             top-bar StatusText) so a price/hideout-need result is
-                             easy to actually notice, not something you have to
-                             hunt for. -->
-                        <Border x:Name="ItemLookupResultBanner" Background="#2a3a2a" BorderBrush="#4a7a4a"
-                                BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock x:Name="ItemLookupResultName" FontSize="15" FontWeight="Bold" Foreground="White" />
-                                <TextBlock x:Name="ItemLookupResultVerdict" FontWeight="Bold" Foreground="#ffd75a" Margin="0,2,0,0" TextWrapping="Wrap" />
-                                <TextBlock x:Name="ItemLookupResultValue" Foreground="White" Margin="0,2,0,0" TextWrapping="Wrap" />
-                                <TextBlock x:Name="ItemLookupResultPrices" Foreground="#a0e0a0" Margin="0,2,0,0" TextWrapping="Wrap" />
-                                <TextBlock x:Name="ItemLookupResultHideout" Foreground="LightGray" Margin="0,2,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Result of the last quest screen reading. -->
-                        <Border x:Name="QuestScreenBanner" Background="#2a3a4a" BorderBrush="#4a6a8a"
-                                BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
-                            <TextBlock x:Name="QuestScreenBannerText" Foreground="White" TextWrapping="Wrap" />
-                        </Border>
+        <DockPanel Grid.Column="1">
+            <!-- Hidden until UpdateChecker finds a newer release. -->
+            <Border x:Name="UpdateBanner" DockPanel.Dock="Top" Background="{StaticResource AccentDarkBrush}" BorderBrush="{StaticResource AccentBrush}"
+                    BorderThickness="0,0,0,1" Padding="16,8" Visibility="Collapsed">
+                <DockPanel>
+                    <Button x:Name="UpdateRestartButton" DockPanel.Dock="Right" Content="Restart to update" Style="{StaticResource PrimaryButton}"
+                            Click="OnUpdateRestartClick" Visibility="Collapsed" />
+                    <Button x:Name="UpdateNotesButton" DockPanel.Dock="Right" Content="What's new" Margin="0,0,8,0" Click="OnUpdateNotesClick" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="UpdateBannerText" TextWrapping="Wrap" />
+                        <ProgressBar x:Name="UpdateProgressBar" Maximum="1" Margin="0,6,20,0" Visibility="Collapsed" />
                     </StackPanel>
+                </DockPanel>
+            </Border>
 
-                    <DataGrid x:Name="QuestGrid" Grid.Row="2" SelectionChanged="OnQuestSelectionChanged" AutoGenerateColumns="False" IsReadOnly="False"
-                              CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">
-                        <DataGrid.Columns>
-                            <DataGridCheckBoxColumn Header="Done" Binding="{Binding IsComplete, UpdateSourceTrigger=PropertyChanged}" Width="50" />
-                            <DataGridTextColumn Header="Quest" Binding="{Binding Name}" Width="Auto" MaxWidth="260" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Steps" Binding="{Binding Steps, Mode=OneWay}" Width="Auto" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Trader" Binding="{Binding TraderName}" Width="Auto" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Map" Binding="{Binding MapName}" Width="Auto" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Min Lvl" Binding="{Binding MinPlayerLevel}" Width="Auto" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Items Needed" Binding="{Binding ItemsNeeded}" Width="*" IsReadOnly="True" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+            <!-- What the last reading of the game's screen found. -->
+            <Border x:Name="QuestScreenBanner" DockPanel.Dock="Top" Background="#17222C" BorderBrush="#35506A" BorderThickness="0,0,0,1" Padding="16,8" Visibility="Collapsed">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="10"
+                            Background="Transparent" BorderThickness="0" ToolTip="Dismiss" Click="OnDismissMessageClick" />
+                    <TextBlock x:Name="QuestScreenBannerText" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
 
-                    <Border x:Name="QuestDetailsPanel" Grid.Row="2" Grid.Column="1" Width="300" Margin="10,0,0,0" Padding="10,8"
-                            BorderBrush="#B0B0B0" BorderThickness="1" Background="White" Visibility="Collapsed">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel TextElement.Foreground="Black">
-                                <TextBlock x:Name="QuestDetailsName" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
-                                <TextBlock x:Name="QuestDetailsSummary" Foreground="Gray" TextWrapping="Wrap" />
-                                <Button x:Name="QuestWikiButton" Content="Open wiki guide" Padding="8,3" Margin="0,8,0,0"
-                                        HorizontalAlignment="Left" Click="OnQuestWikiClick" />
-                                <StackPanel x:Name="QuestDetailsBody" />
+            <TabControl x:Name="Pages" Style="{StaticResource PageHolder}" SelectedIndex="0">
+                <!-- Quests -->
+                <TabItem x:Name="QuestsPage">
+                    <Grid Margin="24,18,24,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="5*" MinWidth="380" />
+                            <ColumnDefinition Width="4*" MinWidth="320" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel Margin="0,0,20,0">
+                            <TextBlock DockPanel.Dock="Top" Text="Quests" Style="{StaticResource PageTitle}" />
+                            <TextBlock DockPanel.Dock="Top" x:Name="StatusText" Style="{StaticResource PageHint}" />
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+                                <RadioButton x:Name="ActiveQuestsButton" Content="Active" Style="{StaticResource ChoiceButton}" GroupName="QuestView" IsChecked="True" Checked="OnFilterChanged" Height="33" Margin="0,0,-1,8" />
+                                <RadioButton x:Name="NextQuestsButton" Content="Can start" Style="{StaticResource ChoiceButton}" GroupName="QuestView" Checked="OnFilterChanged" Height="33" Margin="0,0,-1,8"
+                                             ToolTip="Quests you should be able to accept now, going by your level and what you've finished" />
+                                <RadioButton x:Name="AllQuestsButton" Content="All" Style="{StaticResource ChoiceButton}" GroupName="QuestView" Checked="OnFilterChanged" Height="33" Margin="0,0,10,8" />
+                                <TextBox x:Name="SearchBox" Width="170" Height="33" TextChanged="OnFilterChanged" Tag="Search quests" Margin="0,0,8,8" />
+                                <ComboBox x:Name="QuestTraderComboBox" Width="130" Height="33" SelectionChanged="OnFilterChanged" Margin="0,0,8,8" AutomationProperties.Name="Trader" />
+                                <ComboBox x:Name="QuestMapComboBox" Width="150" Height="33" SelectionChanged="OnFilterChanged" Margin="0,0,10,8" DisplayMemberPath="Label" AutomationProperties.Name="Map" />
+                                <CheckBox x:Name="HideCompleteCheckBox" Content="Hide finished" IsChecked="True" Click="OnFilterChanged" VerticalAlignment="Center" Margin="0,0,0,8" />
+                            </WrapPanel>
+                            <TextBlock x:Name="CountText" DockPanel.Dock="Bottom" Style="{StaticResource PageHint}" Margin="0,8,0,0" />
+                            <Border Style="{StaticResource Card}" Padding="0">
+                                <Grid>
+                                    <TextBlock x:Name="NoQuestsText" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="40" />
+                                    <ListBox x:Name="QuestList" SelectionChanged="OnQuestSelectionChanged">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <Border Width="7" Height="7" CornerRadius="4" DockPanel.Dock="Left" Margin="2,6,12,0" VerticalAlignment="Top">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Background" Value="#555B60" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsComplete}" Value="True">
+                                                                        <Setter Property="Background" Value="{StaticResource GoodBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                    </Border>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Foreground="{StaticResource AccentBrush}" Margin="10,1,4,0" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Summary}" Foreground="{StaticResource DimBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+                        </DockPanel>
+                        <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20,16,8,16">
+                            <Grid>
+                                <TextBlock x:Name="NoQuestText" Text="Pick a quest to see what to do and what it gives." Foreground="{StaticResource DimBrush}"
+                                           TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="30" />
+                                <ScrollViewer x:Name="QuestDetailsPanel" Visibility="Collapsed">
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock x:Name="QuestDetailsName" Style="{StaticResource PageTitle}" FontSize="20" />
+                                        <TextBlock x:Name="QuestDetailsSummary" Style="{StaticResource PageHint}" Margin="0,3,0,12" />
+                                        <WrapPanel>
+                                            <Button x:Name="QuestMapButton" Content="Show on map" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" Click="OnQuestMapClick" />
+                                            <Button x:Name="QuestWikiButton" Content="Wiki guide" Margin="0,0,8,8" Click="OnQuestWikiClick" />
+                                            <Button x:Name="QuestDoneButton" Content="Mark as finished" Margin="0,0,0,8" Click="OnQuestDoneClick"
+                                                    ToolTip="Finished quests are picked up from Tarkov by themselves. Use this for ones from before you had this app." />
+                                        </WrapPanel>
+                                        <StackPanel x:Name="QuestDetailsBody" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- Map -->
+                <TabItem x:Name="MapPage">
+                    <Grid>
+                        <StackPanel x:Name="MapElsewherePanel" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="The map is open in its own window." FontSize="16" Foreground="{StaticResource DimBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+                                <Button Content="Go to it" Style="{StaticResource PrimaryButton}" Click="OnGoToMapWindowClick" />
+                                <Button Content="Put it back here" Margin="8,0,0,0" Click="OnDockMapClick" />
                             </StackPanel>
+                        </StackPanel>
+                        <ContentControl x:Name="MapHolder" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    </Grid>
+                </TabItem>
+
+                <!-- Raid plan -->
+                <TabItem x:Name="RaidPlanPage">
+                    <DockPanel Margin="24,18,24,16">
+                        <TextBlock DockPanel.Dock="Top" Text="Raid plan" Style="{StaticResource PageTitle}" />
+                        <TextBlock DockPanel.Dock="Top" Text="What to do on a map, and what to bring. Steps you've already done aren't shown." Style="{StaticResource PageHint}" />
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                            <TextBlock Text="I'm going to" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox x:Name="RaidPlanMapComboBox" Width="260" Height="33" DisplayMemberPath="Label" SelectionChanged="OnRaidPlanMapChanged" AutomationProperties.Name="Map to plan for" />
+                            <Button Content="Open map" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Click="OnRaidPlanOpenMapClick" />
+                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="5*" />
+                                <ColumnDefinition Width="4*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Card}" Padding="18,10,8,14" Margin="0,0,14,0">
+                                <ScrollViewer>
+                                    <StackPanel x:Name="RaidPlanQuestsPanel" Margin="0,0,10,0" />
+                                </ScrollViewer>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18,10,8,14">
+                                <ScrollViewer>
+                                    <StackPanel x:Name="RaidPlanNeedsPanel" Margin="0,0,10,0" />
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- Items -->
+                <TabItem x:Name="ItemsPage">
+                    <Grid Margin="24,18,24,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="4*" MinWidth="320" />
+                            <ColumnDefinition Width="5*" MinWidth="340" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel Margin="0,0,20,0">
+                            <TextBlock DockPanel.Dock="Top" Text="Items" Style="{StaticResource PageTitle}" />
+                            <TextBlock DockPanel.Dock="Top" x:Name="ItemsHintText" Style="{StaticResource PageHint}" />
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <ComboBox x:Name="ItemSortComboBox" DockPanel.Dock="Right" Width="150" Height="33" Margin="8,0,0,0" SelectedIndex="0" SelectionChanged="OnItemFilterChanged" AutomationProperties.Name="Order">
+                                    <ComboBoxItem Content="By name" />
+                                    <ComboBoxItem Content="Most valuable" />
+                                    <ComboBoxItem Content="Only ones I need" />
+                                </ComboBox>
+                                <TextBox x:Name="ItemSearchBox" Height="33" Tag="Search items" TextChanged="OnItemFilterChanged" />
+                            </DockPanel>
+                            <TextBlock x:Name="ItemCountText" DockPanel.Dock="Bottom" Style="{StaticResource PageHint}" Margin="0,8,0,0" />
+                            <Border Style="{StaticResource Card}" Padding="0">
+                                <ListBox x:Name="ItemList" SelectionChanged="OnItemSelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Height="40">
+                                                <Border Width="40" Height="40" Background="{StaticResource WindowBrush}" Margin="0,0,12,0">
+                                                    <Image Source="{Binding Id, Converter={StaticResource ItemIcons}}" Stretch="Uniform" />
+                                                </Border>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Price}" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" Margin="10,0,4,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Keep}" Style="{StaticResource OptionalText}" Foreground="{StaticResource AccentBrush}" FontSize="12" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Border>
+                        </DockPanel>
+                        <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20,16,8,16">
+                            <Grid>
+                                <TextBlock x:Name="NoItemText" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="30" />
+                                <ScrollViewer x:Name="ItemDetailsPanel" Visibility="Collapsed">
+                                    <StackPanel Margin="0,0,12,0">
+                                        <DockPanel>
+                                            <Border Width="72" Height="72" Background="{StaticResource WindowBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Margin="0,0,16,0">
+                                                <Image x:Name="ItemDetailsIcon" Stretch="Uniform" Margin="3" />
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock x:Name="ItemDetailsName" Style="{StaticResource PageTitle}" FontSize="19" />
+                                                <TextBlock x:Name="ItemDetailsSummary" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Border x:Name="ItemVerdictPanel" CornerRadius="3" Padding="12,9" Margin="0,14,0,0" Background="{StaticResource ControlBrush}" BorderThickness="3,0,0,0">
+                                            <StackPanel>
+                                                <TextBlock x:Name="ItemVerdictText" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="ItemValueText" Style="{StaticResource OptionalText}" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel x:Name="ItemDetailsBody" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- Keep list -->
+                <TabItem x:Name="KeepListPage">
+                    <DockPanel Margin="24,18,24,16">
+                        <TextBlock DockPanel.Dock="Top" Text="Keep list" Style="{StaticResource PageTitle}" />
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageHint}"
+                                   Text="Don't sell these: quests and hideout upgrades you haven't done need them. Set your levels on the Hideout page to keep this right. A quest step counts in full until it's done, even if you've handed some of its items in." />
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <TextBox x:Name="KeepListSearchBox" Width="240" Height="33" Tag="Search items" TextChanged="OnKeepListFilterChanged" />
+                            <CheckBox x:Name="KeepListSoonCheckBox" Content="Only what I can use soon" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnKeepListFilterChanged"
+                                      ToolTip="Active quests, quests you can start now, and the next level of each hideout station" />
+                            <TextBlock x:Name="KeepListStatusText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
+                        </WrapPanel>
+                        <DataGrid x:Name="KeepListGrid" MouseDoubleClick="OnKeepListDoubleClick" ToolTipService.InitialShowDelay="900" ToolTip="Double-click for prices and where to get it">
+                            <DataGrid.Resources>
+                                <Style x:Key="Wrap" TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                </Style>
+                            </DataGrid.Resources>
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="54" MinWidth="54" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Image Source="{Binding ItemId, Converter={StaticResource ItemIcons}}" Height="32" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="260" MinWidth="180" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="Keep" Binding="{Binding Count}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Found in raid" Binding="{Binding FoundInRaid}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="For quests" Binding="{Binding Quests}" Width="*" MinWidth="150" ElementStyle="{StaticResource Wrap}" />
+                                <DataGridTextColumn Header="For hideout" Binding="{Binding Hideout}" Width="*" MinWidth="130" ElementStyle="{StaticResource Wrap}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- Keys -->
+                <TabItem x:Name="KeysPage">
+                    <DockPanel Margin="24,18,24,16">
+                        <TextBlock DockPanel.Dock="Top" Text="Keys" Style="{StaticResource PageTitle}" />
+                        <TextBlock DockPanel.Dock="Top" Text="What each key opens and which of your quests need it. Click a map to see its doors there." Style="{StaticResource PageHint}" />
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <TextBox x:Name="KeySearchBox" Width="240" Height="33" Tag="Search keys" TextChanged="OnKeyFilterChanged" />
+                            <ComboBox x:Name="KeyMapComboBox" Width="170" Height="33" Margin="8,0,0,0" DisplayMemberPath="Label" SelectionChanged="OnKeyFilterChanged" AutomationProperties.Name="Map" />
+                            <CheckBox x:Name="KeyQuestsCheckBox" Content="Only for my quests" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnKeyFilterChanged"
+                                      ToolTip="Keys that a quest you haven't finished needs" />
+                            <TextBlock x:Name="KeyStatusText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
+                        </WrapPanel>
+                        <DataGrid x:Name="KeyGrid" MouseDoubleClick="OnKeyDoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="54" MinWidth="54" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Image Source="{Binding Id, Converter={StaticResource ItemIcons}}" Height="32" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Key" Binding="{Binding Name}" Width="280" MinWidth="200" />
+                                <DataGridTemplateColumn Header="Opens" Width="220" MinWidth="150" SortMemberPath="FirstMap">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ItemsControl ItemsSource="{Binding Maps}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="{Binding Label}" Tag="{Binding NormalizedName}" Style="{StaticResource LinkButton}" Click="OnKeyMapClick" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Needed for" Binding="{Binding Quests}" Width="*" MinWidth="150">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsNeededNow}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Flea price" Binding="{Binding Price}" SortMemberPath="PriceRub" Width="110" MinWidth="90" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- Ammo -->
+                <TabItem x:Name="AmmoPage">
+                    <DockPanel Margin="24,18,24,16">
+                        <TextBlock DockPanel.Dock="Top" Text="Ammo" Style="{StaticResource PageTitle}" />
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageHint}"
+                                   Text="2 to 6 are armour classes, before the armour has been hit: ● goes through, ◐ sometimes does, ○ is stopped. A rule of thumb from the community, not an official figure." />
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <TextBox x:Name="AmmoSearchBox" Width="220" Height="33" Tag="Search ammo" TextChanged="OnAmmoFilterChanged" />
+                            <ComboBox x:Name="AmmoCaliberComboBox" Width="170" Height="33" Margin="8,0,0,0" SelectionChanged="OnAmmoFilterChanged" AutomationProperties.Name="Calibre" />
+                            <CheckBox x:Name="AmmoBuyableCheckBox" Content="Only ammo I can buy" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnAmmoFilterChanged"
+                                      ToolTip="From traders at your trader level. Leaves out ammo locked behind a quest you haven't finished, and doesn't count the flea market." />
+                            <TextBlock x:Name="AmmoStatusText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
+                        </WrapPanel>
+                        <DataGrid x:Name="AmmoGrid" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                            <DataGrid.Resources>
+                                <Style x:Key="Rating" TargetType="TextBlock">
+                                    <!-- One font for all three, or they come out in different sizes. -->
+                                    <Setter Property="FontFamily" Value="Segoe UI Symbol" />
+                                    <Setter Property="FontSize" Value="15" />
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value="●">
+                                            <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="Text" Value="◐">
+                                            <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="Text" Value="○">
+                                            <Setter Property="Foreground" Value="#6B7075" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.Resources>
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="54" MinWidth="54" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Image Source="{Binding AmmoData.Id, Converter={StaticResource ItemIcons}}" Height="28" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Round" Binding="{Binding Name}" Width="120" MinWidth="110" />
+                                <DataGridTextColumn Header="Damage" Binding="{Binding Damage}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Penetration" Binding="{Binding PenetrationPower}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="2" Binding="{Binding Class2}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
+                                <DataGridTextColumn Header="3" Binding="{Binding Class3}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
+                                <DataGridTextColumn Header="4" Binding="{Binding Class4}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
+                                <DataGridTextColumn Header="5" Binding="{Binding Class5}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
+                                <DataGridTextColumn Header="6" Binding="{Binding Class6}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
+                                <DataGridTextColumn Header="Armour dmg" Binding="{Binding ArmorDamage}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Speed (m/s)" Binding="{Binding InitialSpeed}" Width="Auto" />
+                                <DataGridTextColumn Header="Tracer" Binding="{Binding Tracer}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Sold by" Binding="{Binding TraderOffers}" Width="*" MinWidth="150">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                            <DataGrid.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.ContainerStyle>
+                                        <Style TargetType="GroupItem">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="GroupItem">
+                                                        <StackPanel>
+                                                            <Border Background="{StaticResource ControlBrush}" Padding="12,7">
+                                                                <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" FontSize="14" />
+                                                            </Border>
+                                                            <ItemsPresenter />
+                                                        </StackPanel>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </GroupStyle.ContainerStyle>
+                                </GroupStyle>
+                            </DataGrid.GroupStyle>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- Hideout -->
+                <TabItem x:Name="HideoutPage">
+                    <DockPanel Margin="24,18,12,16">
+                        <TextBlock DockPanel.Dock="Top" Text="Hideout" Style="{StaticResource PageTitle}" />
+                        <TextBlock DockPanel.Dock="Top" x:Name="HideoutStatusText" Style="{StaticResource PageHint}" />
+                        <ScrollViewer>
+                            <ItemsControl x:Name="HideoutList" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Card}" Width="318" Margin="0,0,12,12">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <Button Content="&#xE738;" Style="{StaticResource IconButton}" Width="28" Height="28" FontSize="11" Click="OnHideoutDownClick" ToolTip="One level down" />
+                                                        <TextBlock Text="{Binding CurrentLevel}" Width="30" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16" />
+                                                        <Button Content="&#xE710;" Style="{StaticResource IconButton}" Width="28" Height="28" FontSize="11" Click="OnHideoutUpClick" ToolTip="One level up" />
+                                                    </StackPanel>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
+                                                        <TextBlock Text="{Binding NextLevelStatus}" Foreground="{StaticResource DimBrush}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding NextItems}" Margin="0,8,0,0" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="0,2">
+                                                                <Border Width="28" Height="28" Background="{StaticResource WindowBrush}" Margin="0,0,9,0">
+                                                                    <Image Source="{Binding ItemId, Converter={StaticResource ItemIcons}}" />
+                                                                </Border>
+                                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock Text="{Binding NextOther}" Style="{StaticResource OptionalText}" Foreground="{StaticResource DimBrush}" Margin="0,6,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </ScrollViewer>
-                    </Border>
+                    </DockPanel>
+                </TabItem>
 
-                    <TextBlock x:Name="CountText" Grid.Row="3" Grid.ColumnSpan="2" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="Gray" />
-                </Grid>
-            </TabItem>
+                <!-- Settings -->
+                <TabItem x:Name="SettingsPage">
+                    <ScrollViewer>
+                        <StackPanel Margin="24,18,24,24" MaxWidth="780" HorizontalAlignment="Left">
+                            <TextBlock Text="Settings" Style="{StaticResource PageTitle}" Margin="0,0,0,12" />
 
-            <TabItem Header="Raid plan">
-                <Grid Margin="0,10,0,0" Background="White" TextElement.Foreground="Black">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Keys" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Style="{StaticResource PageHint}" Text="These work while Tarkov is in front. Click one, then press the key or mouse button you want. The game still gets the key too." />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="190" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition />
+                                            <RowDefinition />
+                                            <RowDefinition />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock Text="Look up the item under the mouse" />
+                                            <TextBlock Text="Shows what it's worth and whether to keep it." Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Button x:Name="ItemLookupHotkeyButton" Grid.Column="1" Click="OnChangeItemLookupHotkeyClick" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Row="1" Margin="0,12,16,0">
+                                            <TextBlock Text="Read the quest that's open in Tarkov" />
+                                            <TextBlock Text="Ticks off the steps you've done. Open the quest so its name and steps are both showing first." Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Button x:Name="QuestScreenHotkeyButton" Grid.Row="1" Grid.Column="1" Click="OnChangeQuestScreenHotkeyClick" VerticalAlignment="Center" Margin="0,12,0,0" />
+                                        <StackPanel Grid.Row="2" Margin="0,12,16,0">
+                                            <TextBlock Text="Show or hide the small map in game" />
+                                            <TextBlock Text="See below." Foreground="{StaticResource DimBrush}" />
+                                        </StackPanel>
+                                        <Button x:Name="OverlayHotkeyButton" Grid.Row="2" Grid.Column="1" Click="OnChangeOverlayHotkeyClick" VerticalAlignment="Center" Margin="0,12,0,0" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
-                    <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="10,10,10,0">
-                        <TextBlock Text="I'm going to:" VerticalAlignment="Center" Margin="0,0,5,0" />
-                        <ComboBox x:Name="RaidPlanMapComboBox" Width="230" DisplayMemberPath="Label" SelectionChanged="OnRaidPlanMapChanged" />
-                        <TextBlock Text="Steps you've ticked off in the quest's details aren't shown." Foreground="Gray"
-                                   VerticalAlignment="Center" Margin="15,0,0,0" />
-                    </StackPanel>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,0">
-                        <StackPanel x:Name="RaidPlanQuestsPanel" />
+                            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="During a raid" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Style="{StaticResource PageHint}" Text="The app looks at Tarkov's screen, the way you do, and reads its log files. It never changes the game or looks at its memory or network traffic." />
+                                    <CheckBox x:Name="QuestPopupsCheckBox" Content="Tick off quest steps by themselves" Click="OnQuestPopupsChanged" Margin="0,3"
+                                              ToolTip="Looks at the bottom right corner of Tarkov's screen once a second for its &quot;Subtask completed&quot; pop-ups. Only while Tarkov is in front." />
+                                    <CheckBox x:Name="ExtractListCheckBox" Content="Read which extracts I have from Tarkov's list" Click="OnReadExtractListChanged" Margin="0,3"
+                                              ToolTip="Tarkov shows the list when a raid starts and when you double-tap O. Only looks at that corner of the screen, and only while Tarkov is in front." />
+                                    <CheckBox x:Name="CardCheckBox" Content="Show item lookups on top of the game" Click="OnDisplaySettingChanged" Margin="0,3"
+                                              ToolTip="A small card for a few seconds. Turn this off to bring the app to the front instead." />
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <TextBlock Text="When I take a screenshot, bring the map to the front" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <ComboBox x:Name="BringMapComboBox" Width="230" SelectionChanged="OnDisplaySettingChanged" AutomationProperties.Name="Bring the map to the front">
+                                            <ComboBoxItem Content="Only with one screen" />
+                                            <ComboBoxItem Content="Always" />
+                                            <ComboBoxItem Content="Never" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Small map in game" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Style="{StaticResource PageHint}"
+                                               Text="A map in the corner, over the game. It moves when you take a screenshot, and clicks go straight through it. Tarkov has to be in borderless mode. It's an ordinary window that never touches the game, but Battlestate Games doesn't approve any app like this, so using it is up to you." />
+                                    <CheckBox x:Name="OverlayCheckBox" Content="Show the small map" Click="OnDisplaySettingChanged" />
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="80" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="30" />
+                                            <RowDefinition Height="30" />
+                                            <RowDefinition Height="30" />
+                                            <RowDefinition Height="44" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Size" VerticalAlignment="Center" />
+                                        <Slider x:Name="OverlaySizeSlider" Grid.Column="1" Minimum="180" Maximum="600" LargeChange="40" ValueChanged="OnDisplaySettingChanged" AutomationProperties.Name="Size" />
+                                        <TextBlock x:Name="OverlaySizeText" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource DimBrush}" />
+                                        <TextBlock Grid.Row="1" Text="See-through" VerticalAlignment="Center" />
+                                        <Slider x:Name="OverlaySeeThroughSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="0.7" LargeChange="0.1" ValueChanged="OnDisplaySettingChanged" AutomationProperties.Name="See-through" />
+                                        <TextBlock x:Name="OverlayOpacityText" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource DimBrush}" />
+                                        <TextBlock Grid.Row="2" Text="How far it shows" VerticalAlignment="Center" />
+                                        <Slider x:Name="OverlayRangeSlider" Grid.Row="2" Grid.Column="1" Minimum="80" Maximum="1000" LargeChange="50" ValueChanged="OnDisplaySettingChanged" AutomationProperties.Name="How far it shows" />
+                                        <TextBlock x:Name="OverlayRangeText" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource DimBrush}" />
+                                        <TextBlock Grid.Row="3" Text="Where" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ComboBox x:Name="OverlayPlaceComboBox" Width="170" SelectionChanged="OnDisplaySettingChanged" AutomationProperties.Name="Where">
+                                                <ComboBoxItem Content="Top left" />
+                                                <ComboBoxItem Content="Left" />
+                                                <ComboBoxItem Content="Bottom left" />
+                                                <ComboBoxItem Content="Right" />
+                                            </ComboBox>
+                                            <Button Content="Try it" Margin="10,0,0,0" Click="OnTryOverlayClick" ToolTip="Shows it for a few seconds, without the game" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Screenshots" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Style="{StaticResource PageHint}" Text="Tarkov puts your position in the name of every screenshot you take (Print Screen by default). That's how the map knows where you are." />
+                                    <DockPanel>
+                                        <Button x:Name="ChooseScreenshotsFolderButton" DockPanel.Dock="Right" Content="Choose folder..." Click="OnChooseScreenshotsFolderClick" Margin="12,0,0,0" />
+                                        <TextBlock x:Name="PositionText" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="The app" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                                    <CheckBox x:Name="AlwaysOnTopCheckBox" Content="Keep the app on top of other windows" Click="OnDisplaySettingChanged" Margin="0,3" />
+                                    <CheckBox x:Name="MapWindowCheckBox" Content="Open the map in its own window" Click="OnMapWindowSettingClick" Margin="0,3" />
+                                    <WrapPanel Margin="0,12,0,0">
+                                        <Button x:Name="RefreshButton" Content="Refresh game data" Click="OnRefreshClick" Margin="0,0,8,8"
+                                                ToolTip="Prices refresh every 3 hours and everything else every day. This gets it all now." />
+                                        <Button Content="Show the guide" Click="OnShowGuideClick" Margin="0,0,8,8" />
+                                        <Button x:Name="CheckUpdateButton" Content="Check for updates" Click="OnCheckUpdateClick" Margin="0,0,8,8" />
+                                        <Button Content="Open data folder" Click="OnOpenDataFolderClick" Margin="0,0,8,8" ToolTip="Your progress, settings and the app's log" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="RefreshStatusText" Style="{StaticResource OptionalText}" Foreground="{StaticResource DimBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock x:Name="AboutText" Style="{StaticResource PageHint}" Margin="2,18,0,0" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Source code" Style="{StaticResource LinkButton}" Tag="https://github.com/JD-ZY/tarkov-helper" Click="OnWebLinkClick" Margin="2,0,18,0" />
+                                <Button Content="Report a problem" Style="{StaticResource LinkButton}" Tag="https://github.com/JD-ZY/tarkov-helper/issues" Click="OnWebLinkClick" Margin="0,0,18,0" />
+                                <Button Content="tarkov.dev" Style="{StaticResource LinkButton}" Tag="https://tarkov.dev" Click="OnWebLinkClick" />
+                            </StackPanel>
+                        </StackPanel>
                     </ScrollViewer>
-                    <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="10,0">
-                        <StackPanel x:Name="RaidPlanNeedsPanel" />
-                    </ScrollViewer>
-                </Grid>
-            </TabItem>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
 
-            <TabItem Header="Keep list">
-                <Grid Margin="0,10,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <WrapPanel Margin="0,0,0,5">
-                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0" />
-                        <TextBox x:Name="KeepListSearchBox" Width="220" TextChanged="OnKeepListFilterChanged" />
-                        <CheckBox x:Name="KeepListSoonCheckBox" Content="Only what I can use soon" Margin="15,0,0,0" VerticalAlignment="Center"
-                                  Checked="OnKeepListFilterChanged" Unchecked="OnKeepListFilterChanged"
-                                  ToolTip="Active quests, quests you can start now, and the next level of each hideout station" />
-                        <TextBlock x:Name="KeepListStatusText" Margin="15,0,0,0" VerticalAlignment="Center" Foreground="Gray" />
-                    </WrapPanel>
-                    <TextBlock Grid.Row="1" Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,10"
-                               Text="Don't sell these: your remaining quests and hideout upgrades need them. Set your levels in the Hideout tab to keep this accurate. A quest step counts in full until it's ticked off, even if you've handed some of its items in." />
-
-                    <DataGrid x:Name="KeepListGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
-                              CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">
-                        <DataGrid.Resources>
-                            <Style x:Key="Wrap" TargetType="TextBlock">
-                                <Setter Property="TextWrapping" Value="Wrap" />
-                            </Style>
-                        </DataGrid.Resources>
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="240" ElementStyle="{StaticResource Wrap}" />
-                            <DataGridTextColumn Header="Keep" Binding="{Binding Count}" Width="Auto" />
-                            <DataGridTextColumn Header="Found in raid" Binding="{Binding FoundInRaid}" Width="Auto" />
-                            <DataGridTextColumn Header="For quests" Binding="{Binding Quests}" Width="*" ElementStyle="{StaticResource Wrap}" />
-                            <DataGridTextColumn Header="For hideout" Binding="{Binding Hideout}" Width="*" ElementStyle="{StaticResource Wrap}" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
-            </TabItem>
-
-            <TabItem Header="Ammo">
-                <Grid Margin="0,10,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
-                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0" />
-                        <TextBox x:Name="AmmoSearchBox" Width="220" TextChanged="OnAmmoSearchTextChanged"
-                                 ToolTip="Filter by round name or caliber" />
-                        <CheckBox x:Name="AmmoBuyableCheckBox" Content="Only ammo I can buy" Margin="15,0,0,0"
-                                  VerticalAlignment="Center" Checked="OnAmmoBuyableChanged" Unchecked="OnAmmoBuyableChanged"
-                                  ToolTip="From traders at the level set at the top. Leaves out ammo locked behind a quest you haven't finished, and doesn't include the flea market." />
-                        <TextBlock x:Name="AmmoStatusText" Text="" Margin="15,0,0,0" VerticalAlignment="Center" Foreground="Gray" />
-                        <Button x:Name="RefreshAmmoButton" Content="Refresh from tarkov.dev" Margin="15,0,0,0" Click="OnRefreshAmmoClick" />
-                    </WrapPanel>
-
-                    <DataGrid x:Name="AmmoGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
-                              CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="Auto" MaxWidth="220" />
-                            <DataGridTextColumn Header="Good for" Binding="{Binding GoodFor}" Width="Auto">
-                                <DataGridTextColumn.HeaderStyle>
-                                    <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                                        <Setter Property="ToolTip" Value="A rough guide for undamaged armour, based on a community rule of thumb. Armour gets weaker as it's hit." />
-                                    </Style>
-                                </DataGridTextColumn.HeaderStyle>
-                            </DataGridTextColumn>
-                            <DataGridTextColumn Header="Damage" Binding="{Binding Damage}" Width="Auto" />
-                            <DataGridTextColumn Header="Armor Dmg" Binding="{Binding ArmorDamage}" Width="Auto" />
-                            <DataGridTextColumn Header="Penetration" Binding="{Binding PenetrationPower}" Width="Auto" />
-                            <DataGridTextColumn Header="Velocity (m/s)" Binding="{Binding InitialSpeed}" Width="Auto" />
-                            <DataGridTextColumn Header="Tracer" Binding="{Binding Tracer}" Width="Auto" />
-                            <DataGridTextColumn Header="Trader Availability" Binding="{Binding TraderOffers}" Width="*" />
-                        </DataGrid.Columns>
-                        <DataGrid.GroupStyle>
-                            <GroupStyle>
-                                <GroupStyle.ContainerStyle>
-                                    <Style TargetType="{x:Type GroupItem}">
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="{x:Type GroupItem}">
-                                                    <Expander IsExpanded="True" Background="#222" Foreground="White" Padding="4,2">
-                                                        <Expander.Header>
-                                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="White" />
-                                                        </Expander.Header>
-                                                        <ItemsPresenter />
-                                                    </Expander>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </GroupStyle.ContainerStyle>
-                            </GroupStyle>
-                        </DataGrid.GroupStyle>
-                    </DataGrid>
-                </Grid>
-            </TabItem>
-
-            <TabItem Header="Hideout">
-                <Grid Margin="0,10,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-                        <TextBlock x:Name="HideoutStatusText" Text="" VerticalAlignment="Center" Foreground="Gray" />
-                        <Button x:Name="RefreshHideoutButton" Content="Refresh from tarkov.dev" Margin="15,0,0,0" Click="OnRefreshHideoutClick" />
-                    </StackPanel>
-
-                    <DataGrid x:Name="HideoutGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="False"
-                              CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single"
-                              CellEditEnding="OnHideoutCellEditEnding">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Station" Binding="{Binding Name}" Width="160" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Current Level" Binding="{Binding CurrentLevel, UpdateSourceTrigger=LostFocus}" Width="100" />
-                            <DataGridTextColumn Header="Progress" Binding="{Binding NextLevelStatus}" Width="130" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Next Level Requires" Binding="{Binding NextLevelRequirements}" Width="*" IsReadOnly="True">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="TextWrapping" Value="Wrap" />
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
-            </TabItem>
-        </TabControl>
+        <!-- Shown the first time the app is opened. -->
+        <Grid x:Name="GuidePanel" Grid.ColumnSpan="2" Background="#D90C0D0E" Visibility="Collapsed">
+            <Border Style="{StaticResource Card}" Padding="34,28" Width="620" HorizontalAlignment="Center" VerticalAlignment="Center" BorderBrush="{StaticResource AccentBrush}">
+                <StackPanel>
+                    <TextBlock Text="Welcome to Tarkov Helper" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource PageHint}" FontSize="14" Margin="0,4,0,16" Text="Open it alongside Tarkov. It follows your quests, raids and position by itself." />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="44" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="&#xE77B;" Style="{StaticResource Icon}" FontSize="22" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                        <StackPanel Grid.Column="1" Margin="0,0,0,16">
+                            <TextBlock Text="Set your level and side" Style="{StaticResource SectionTitle}" />
+                            <TextBlock TextWrapping="Wrap" Text="Bottom left. Then set your stations' levels on the Hideout page. Tarkov doesn't share these with other apps." />
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Text="&#xE707;" Style="{StaticResource Icon}" FontSize="22" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,16">
+                            <TextBlock Text="Take a screenshot to see where you are" Style="{StaticResource SectionTitle}" />
+                            <TextBlock TextWrapping="Wrap" Text="Print Screen in a raid puts you on the map, with how far away your extracts are. Double-tap O to have it show only the extracts you've been given." />
+                        </StackPanel>
+                        <TextBlock Grid.Row="2" Text="&#xE7B8;" Style="{StaticResource Icon}" FontSize="22" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,0,16">
+                            <TextBlock Text="Keep it or sell it?" Style="{StaticResource SectionTitle}" />
+                            <TextBlock x:Name="GuideItemText" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="3" Text="&#xE7C1;" Style="{StaticResource Icon}" FontSize="22" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                        <StackPanel Grid.Row="3" Grid.Column="1">
+                            <TextBlock Text="Quest steps you've already done" Style="{StaticResource SectionTitle}" />
+                            <TextBlock x:Name="GuideQuestText" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                    <DockPanel Margin="0,24,0,0">
+                        <Button x:Name="GuideDoneButton" DockPanel.Dock="Right" Content="Get started" Style="{StaticResource PrimaryButton}" Padding="20,8" IsDefault="False" Click="OnGuideDoneClick" />
+                        <TextBlock Text="You can see this again from Settings." Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
-</Window>
+</local:AppWindow>

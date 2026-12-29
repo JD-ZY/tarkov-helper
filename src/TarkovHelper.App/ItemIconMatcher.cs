@@ -21,7 +21,13 @@ public sealed class ItemIconMatcher : IDisposable
     // Keyed by (widthInCells, heightInCells) -> loaded reference icons for
     // that slot size, since a captured cell can only sensibly match icons
     // of the same footprint.
+    //
+    // Icons are only read from disk the first time their size is looked for.
+    // Reading all 5,000 up front made the app slow to start and used a lot
+    // of memory, for something that's only a fallback for reading the name.
     private readonly Dictionary<(int Width, int Height), List<(string Id, string Name, Mat Icon)>> _iconsBySize = new();
+    private readonly Dictionary<(int Width, int Height), List<(string Id, string Name, string Path)>> _filesBySize = new();
+    private readonly object _lock = new();
 
     private ItemIconMatcher() { }
 
@@ -37,30 +43,50 @@ public sealed class ItemIconMatcher : IDisposable
         var imagesFolder = Path.Combine(iconsFolder, "images");
         foreach (var entry in entries)
         {
-            var imagePath = Path.Combine(imagesFolder, entry.FileName);
-            if (!File.Exists(imagePath))
-            {
-                continue;
-            }
-
-            var icon = Cv2.ImRead(imagePath, ImreadModes.Color);
-            if (icon.Empty())
-            {
-                icon.Dispose();
-                continue;
-            }
-
-            var key = (entry.Width, entry.Height);
-            if (!matcher._iconsBySize.TryGetValue(key, out var list))
-            {
-                list = new List<(string, string, Mat)>();
-                matcher._iconsBySize[key] = list;
-            }
-
-            list.Add((entry.Id, entry.Name, icon));
+            matcher.Add(entry.Id, entry.Name, entry.Width, entry.Height, Path.Combine(imagesFolder, entry.FileName));
         }
 
         return matcher;
+    }
+
+    // Also for items newer than this version of the app.
+    public void Add(string id, string name, int width, int height, string imagePath)
+    {
+        lock (_lock)
+        {
+            if (!_filesBySize.TryGetValue((width, height), out var files))
+            {
+                _filesBySize[(width, height)] = files = new List<(string, string, string)>();
+            }
+            files.Add((id, name, imagePath));
+        }
+    }
+
+    // Reads the ones that haven't been yet.
+    private List<(string Id, string Name, Mat Icon)> IconsOf(int width, int height)
+    {
+        lock (_lock)
+        {
+            if (!_iconsBySize.TryGetValue((width, height), out var icons))
+            {
+                _iconsBySize[(width, height)] = icons = new List<(string, string, Mat)>();
+            }
+
+            if (_filesBySize.Remove((width, height), out var files))
+            {
+                foreach (var (id, name, path) in files.Where(f => File.Exists(f.Path)))
+                {
+                    var icon = Cv2.ImRead(path, ImreadModes.Color);
+                    if (icon.Empty())
+                    {
+                        icon.Dispose();
+                        continue;
+                    }
+                    icons.Add((id, name, icon));
+                }
+            }
+            return icons;
+        }
     }
 
     public readonly record struct MatchResult(string ItemId, string ItemName, float Confidence);
@@ -69,8 +95,7 @@ public sealed class ItemIconMatcher : IDisposable
     // distinguish "cell was traced but its size has zero known icons"
     // (a real, diagnosable gap) from other failure modes, without
     // duplicating the same dictionary lookup Match() does internally.
-    public int CountIconsForSize(int width, int height) =>
-        _iconsBySize.TryGetValue((width, height), out var candidates) ? candidates.Count : 0;
+    public int CountIconsForSize(int width, int height) => IconsOf(width, height).Count;
 
     // Matches the given captured cell image against every bundled icon
     // whose slot size (in cells, derived from the cell's own pixel size
@@ -133,11 +158,7 @@ public sealed class ItemIconMatcher : IDisposable
 
         void TryOrientation(Mat source, int width, int height)
         {
-            if (!_iconsBySize.TryGetValue((width, height), out var candidates))
-            {
-                return;
-            }
-
+            var candidates = IconsOf(width, height);
             using var insetSource = InsetCrop(source);
 
             foreach (var (id, name, icon) in candidates)

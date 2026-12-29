@@ -22,7 +22,6 @@ public partial class MainWindow
     private void StartExtractList()
     {
         _extractListReader = new ExtractListReader(TessdataPath);
-        ExtractListCheckBox.IsChecked = _settings.ReadExtractList;
         _extractListTimer.Tick += async (_, _) => await CheckForExtractListAsync();
         _extractListTimer.IsEnabled = _settings.ReadExtractList;
         Closed += (_, _) =>
@@ -47,9 +46,9 @@ public partial class MainWindow
     {
         // The map is unknown if this app was opened partway through a raid,
         // unless the player has picked it by hand.
-        var map = _currentMapNormalizedName ?? _displayedMapNormalizedName;
+        var map = _currentMapNormalizedName ?? _map.CurrentMapName;
         if (_isReadingExtractList || _screenCapture is not { } capture || _extractListReader is not { } reader ||
-            map is null || !_extractsByMap.TryGetValue(map, out var mapExtracts) || FindGameInFront() is not { } window)
+            map is null || !_extractsByMap.TryGetValue(map, out var mapExtracts) || WindowTools.FindGameInFront() is not { } window)
         {
             return;
         }
@@ -83,7 +82,7 @@ public partial class MainWindow
 
             _raidExtracts.Add(rows, mapExtracts);
             _raidExtractsMap = map;
-            _mapWindow?.SetRaidExtracts(map, _raidExtracts);
+            _map.SetRaidExtracts(map, _raidExtracts);
         }
         catch (Exception)
         {
@@ -100,6 +99,6 @@ public partial class MainWindow
         _extractListRaid++;
         _raidExtracts.Clear();
         _raidExtractsMap = null;
-        _mapWindow?.SetRaidExtracts(null, _raidExtracts);
+        _map.SetRaidExtracts(null, _raidExtracts);
     }
 }

@@ -489,15 +489,22 @@ public class JsonTarkovDevClient
             return result;
         }
 
-        // Some have no translation, and an internal name means nothing to a player.
+        // Some have no translation, or the key itself as one, and an internal
+        // name like "tr_woods_eol_01_DESC" means nothing to a player.
         string NameOr(string? key, string fallback) =>
-            key is not null && translations.GetValueOrDefault(key) is { Length: > 0 } name ? name : fallback;
+            key is not null && translations.GetValueOrDefault(key) is { Length: > 0 } name && name != key ? name : fallback;
 
-        List<MapPlace> ToPlaces(List<JsonPlaceDto>? places, Func<JsonPlaceDto, string?> nameKey, string fallback) =>
+        List<MapPlace> ToPlaces(List<JsonPlaceDto>? places, Func<JsonPlaceDto, string?> nameKey, Func<JsonPlaceDto, string> fallback) =>
             (places ?? new List<JsonPlaceDto>())
                 .Where(p => p.Position is not null)
-                .Select(p => ToPlace(p.Position!, NameOr(nameKey(p), fallback)))
+                .Select(p => ToPlace(p.Position!, NameOr(nameKey(p), fallback(p))))
                 .ToList();
+
+        string TransitTo(string? mapId) =>
+            mapId is not null && mapsElement.TryGetProperty(mapId, out var map) &&
+            map.TryGetProperty("normalizedName", out var name) && name.GetString() is { } to
+                ? $"Transit to {MapNames.Display(MapNames.BaseName(to))}"
+                : "Transit";
 
         foreach (var mapProperty in mapsElement.EnumerateObject())
         {
@@ -520,8 +527,8 @@ public class JsonTarkovDevClient
                         s.Sides?.Any(side => side is "pmc" or "all") == true)
                     .Select(s => s.Position!)
                     .ToList())),
-                Transits = ToPlaces(dto.Transits, t => t.Description, "Transit"),
-                Switches = ToPlaces(dto.Switches, s => s.Name, "Switch"),
+                Transits = ToPlaces(dto.Transits, t => t.Description, t => TransitTo(t.Map)),
+                Switches = ToPlaces(dto.Switches, s => s.Name, _ => "Switch"),
                 BtrStops = (dto.BtrStops ?? new List<JsonBtrStopDto>())
                     .Select(b => new MapPlace { Name = NameOr(b.Name, "BTR stop"), X = b.X, Y = b.Y, Z = b.Z })
                     .ToList(),
@@ -1299,6 +1306,10 @@ public class JsonTarkovDevClient
 
         [JsonPropertyName("description")]
         public string? Description { get; set; }
+
+        // Where a transit goes.
+        [JsonPropertyName("map")]
+        public string? Map { get; set; }
 
         [JsonPropertyName("position")]
         public JsonPositionDto? Position { get; set; }

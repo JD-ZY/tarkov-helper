@@ -3,7 +3,10 @@
 Anyone running the app auto-checks GitHub Releases on startup (see
 `UpdateChecker`/`SelfUpdater` in `TarkovHelper.Core`) and offers to
 download+restart if a newer tag is found. For that to work, every release
-must follow this exact shape:
+must follow this exact shape.
+
+If the game has new items, refresh their pictures first and commit them:
+`dotnet run --project tools/IconDownloader -- src/TarkovHelper.App/icons`
 
 1. **Bump the version** in `src/TarkovHelper.App/TarkovHelper.App.csproj`
    (`<Version>1.0.0</Version>`). This is what gets compared against the
@@ -25,6 +28,10 @@ must follow this exact shape:
    ```powershell
    Compress-Archive -Path "publish\TarkovHelper\*" -DestinationPath "publish\TarkovHelper.zip" -Force
    ```
+
+   The files must be at the top of the zip, not in a folder: versions up to
+   1.2.0 unpack it straight over their own files. Unpack it over a copy of the
+   previous release and start that with `--data <some folder>` to check it.
 
 5. **Commit and push** the version bump and any code changes.
 

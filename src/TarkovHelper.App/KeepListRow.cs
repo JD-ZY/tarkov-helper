@@ -8,6 +8,8 @@ public class KeepListRow
 
     public KeepListEntry Entry { get; }
 
+    // The first one, if any of several will do.
+    public string? ItemId => Entry.Items[0].Id;
     public string Name => Entry.Name;
     public int Count => Entry.Count;
     public string FoundInRaid => Entry.FoundInRaidCount == 0 ? string.Empty

@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows;
 using System.Windows.Threading;
 using TarkovHelper.Core;
@@ -11,14 +9,6 @@ namespace TarkovHelper.App;
 // corner of the screen when one is finished.
 public partial class MainWindow
 {
-    private const string GameWindowTitle = "EscapeFromTarkov";
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(IntPtr window, StringBuilder text, int maxCount);
-
     private readonly QuestPopupTracker _questPopups = new();
     private readonly DispatcherTimer _questPopupTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _isReadingQuestPopups;
@@ -33,7 +23,6 @@ public partial class MainWindow
 
     private void StartQuestPopups()
     {
-        QuestPopupsCheckBox.IsChecked = _settings.ReadQuestPopups;
         _questPopupTimer.Tick += async (_, _) => await CheckForQuestPopupsAsync();
         _questPopupTimer.IsEnabled = _settings.ReadQuestPopups;
         Closed += (_, _) => _questPopupTimer.Stop();
@@ -53,7 +42,9 @@ public partial class MainWindow
             return;
         }
 
-        if (FindGameInFront() is not { } window)
+        // Nothing else is ever looked at, and there's no work to do while the
+        // game isn't being played.
+        if (WindowTools.FindGameInFront() is not { } window)
         {
             return;
         }
@@ -82,16 +73,6 @@ public partial class MainWindow
         }
     }
 
-    // The game's window, if it's the one in front. Nothing else is ever looked
-    // at, and there's no work to do while the game isn't being played.
-    private static IntPtr? FindGameInFront()
-    {
-        var window = GetForegroundWindow();
-        var title = new StringBuilder(64);
-        GetWindowText(window, title, title.Capacity);
-        return title.ToString() == GameWindowTitle ? window : null;
-    }
-
     private void ApplyQuestPopups(List<string> lines)
     {
         if (lines.Count == 0 || _allTasksMode != _currentGameMode)
@@ -115,7 +96,7 @@ public partial class MainWindow
                 _questsToCheck.Add(popup.Task.Name);
                 ShowQuestMessage(
                     $"{popup.Task.Name}: you finished a step, but Tarkov doesn't say which one. " +
-                    $"Open the quest and press {_itemLookupInputHook?.QuestScreenBinding} when it's safe.");
+                    $"Open the quest and press {_inputHook?.QuestScreenBinding} when it's safe.");
                 continue;
             }
 
@@ -167,7 +148,7 @@ public partial class MainWindow
         if (_questsToCheck.Count > 0)
         {
             ShowQuestMessage(
-                $"Open these quests in Tarkov and press {_itemLookupInputHook?.QuestScreenBinding} so the app can see what's done: " +
+                $"Open these quests in Tarkov and press {_inputHook?.QuestScreenBinding} so the app can see what's done: " +
                 string.Join(", ", _questsToCheck) + ".");
         }
     }

@@ -9,6 +9,16 @@ public class WindowPlace
     public bool IsMaximized { get; set; }
 }
 
+// Where the small map goes. Not the other corners: the game shows its list of
+// extracts at the top right and its pop-ups at the bottom right.
+public enum OverlayPlace
+{
+    TopLeft,
+    Left,
+    BottomLeft,
+    Right,
+}
+
 public enum MapInFront
 {
     // Only when there's one screen: with two, the map is already visible.
@@ -52,6 +62,9 @@ public class DisplaySettings
     // Metres across.
     public double OverlayRange { get; set; } = 300;
 
-    // "TopLeft", "TopRight", "BottomLeft" or "BottomRight".
-    public string OverlayCorner { get; set; } = "TopLeft";
+    public OverlayPlace OverlayPlace { get; set; }
+
+    // Show what an item is worth on top of the game when it's looked up,
+    // instead of bringing the app to the front.
+    public bool ShowCardInGame { get; set; } = true;
 }

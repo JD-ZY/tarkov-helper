@@ -79,4 +79,14 @@ public class ItemValueTests
         Assert.Equal((2, 40, 19114), (items["gpu"].Slots, items["gpu"].MinFleaLevel, items["gpu"].FleaFeeRub));
         Assert.Equal((2, 15, 0), (items["salewa"].Slots, items["salewa"].MinFleaLevel, items["salewa"].FleaFeeRub));
     }
+
+    [Fact]
+    public void PerSlot_CountsFullStacksAndTheBetterPrice()
+    {
+        var ammo = new ItemDetails { Id = "a", Name = "Ammo", FleaPriceRub = 100, StackSize = 60, BestTraderOffer = new() { TraderName = "Prapor", PriceRub = 120 } };
+        var armor = new ItemDetails { Id = "b", Name = "Armour", FleaPriceRub = 90000, Width = 3, Height = 3 };
+
+        Assert.Equal(7200, ItemValue.PerSlot(ammo));
+        Assert.Equal(10000, ItemValue.PerSlot(armor));
+    }
 }

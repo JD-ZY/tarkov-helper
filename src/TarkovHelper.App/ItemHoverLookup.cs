@@ -74,6 +74,10 @@ public sealed class ItemHoverLookup : IDisposable
         return dpiX;
     }
 
+    // For items newer than this version of the app.
+    public void AddIcon(string id, string name, int width, int height, string imagePath) =>
+        _iconMatcher?.Add(id, name, width, height, imagePath);
+
     // Set after every Resolve() call (icon-match path only) to a short
     // diagnostic of why icon matching didn't produce a usable result -
     // "no highlighted cell detected" (ItemGridDetector.FindHighlightedCellAt found nothing)

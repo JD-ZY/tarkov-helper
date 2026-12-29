@@ -31,6 +31,9 @@ public readonly record struct InputBinding(InputKind Kind, int KeyCode, MouseBut
     // End: Tarkov doesn't use it, and it's nowhere near the movement keys.
     public static readonly InputBinding QuestScreenDefault = new(InputKind.Keyboard, 0x23, MouseButton.Left, ModifierKey.None);
 
+    // Home: next to End, and Tarkov doesn't use it either.
+    public static readonly InputBinding OverlayDefault = new(InputKind.Keyboard, 0x24, MouseButton.Left, ModifierKey.None);
+
     public override string ToString()
     {
         var modifierPrefix = Modifier switch

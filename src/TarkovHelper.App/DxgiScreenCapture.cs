@@ -94,8 +94,8 @@ public sealed class DxgiScreenCapture : IDisposable
         return Capture(capture, display.Width - width, 0, width, Math.Min(size.Height, display.Height));
     }
 
-    // One at a time: the pop-up check runs in the background, item lookup and
-    // the quest screen on the UI thread.
+    // One at a time: the pop-up check, item lookup and the quest screen can
+    // all want one at once.
     private readonly object _captureLock = new();
 
     private Mat? Capture(IScreenCapture capture, int left, int top, int width, int height)
@@ -128,9 +128,7 @@ public sealed class DxgiScreenCapture : IDisposable
 
             // The rest of the pipeline (ItemGridDetector, ItemIconMatcher)
             // works on BGR; captured pixels are always BGRA. Copied a row at
-            // a time rather than pixel by pixel because this runs on the UI
-            // thread, where the mouse hook lives too - a slow full-screen
-            // copy here would make the mouse stutter.
+            // a time because pixel by pixel is slow for a full screen.
             using var bgra = new Mat(zone.Height, zone.Width, MatType.CV_8UC4);
             var pixels = zone.RawBuffer.ToArray();
             for (var y = 0; y < zone.Height; y++)

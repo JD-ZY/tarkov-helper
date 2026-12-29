@@ -14,7 +14,7 @@ auto-update themselves (see "Self-update" below).
   clients, quest/hideout/ammo repositories (fetch + local cache + local
   progress persistence), EFT log parsing, map coordinate transforms, the
   self-updater. This is the project with test coverage.
-- `src/TarkovHelper.App` - WPF UI (MainWindow, MapWindow), screen capture /
+- `src/TarkovHelper.App` - WPF UI (see "The window" below), screen capture /
   OCR for the item-lookup hotkey feature, global input hook.
 - `tests/TarkovHelper.Core.Tests` - xUnit tests for Core only. Run with
   `dotnet test tests/TarkovHelper.Core.Tests/TarkovHelper.Core.Tests.csproj`.
@@ -36,6 +36,33 @@ auto-update themselves (see "Self-update" below).
   `JsonCache`: refetched after 24 hours, falling back to the old copy if that
   fails. A `CacheSchemaVersion` bump in a repository forces a refetch when a
   cached shape goes stale.
+
+- Item pictures come with the app (`icons/`, made by `tools/IconDownloader`) and
+  are also what item recognition matches against. `ItemPictureRepository`
+  downloads the ones for items added since.
+
+## The window
+
+One `MainWindow` with a page per topic, each in its own
+`MainWindow.<Page>.cs`. Colours, fonts and control styles are all in
+`Theme.xaml`; `AppWindow` is the base with our own title bar.
+
+- `MapView` (`.Markers`, `.Quests`, `.Raid`) is the map. The same one is shown
+  as a page or moved into a window of its own (`MainWindow.Map.cs`).
+- `MapPicture` draws a map's floors to bitmaps in the background, because
+  drawing the SVG on every frame is far too slow. `MapScene` draws the markers
+  and is shared with `OverlayMap`.
+- `OverlayMap` and `OverlayCard` are ordinary click-through windows over the
+  game, off (the map) until the player turns it on. Don't hide them from screen
+  capture or otherwise from the anti-cheat.
+- `GlobalInputHook` runs on a thread of its own. On the UI thread, any slow
+  moment in the app made the player's mouse lag in game.
+- Large grids must stay virtualized, grouping included, or a page takes a
+  second to open.
+
+`TarkovHelper.App.exe --data <folder>` runs the app on a copy of the data
+folder, for trying things without touching the player's own progress.
+`MainWindow(folder, watchInput: false)` does the same without the input hook.
 
 ## PvE vs PvP/PvP Season
 
@@ -87,9 +114,6 @@ tarkov.dev's data that are easy to get wrong:
 - The logs only record whole quests, never individual objectives. See
   "Quest steps".
 
-`MainWindow(appDataFolder, watchInput: false)` opens the window on a copy of
-the data without the input hook, which is handy for checking UI changes.
-
 ## Quest steps
 
 Which objectives are done isn't in EFT's logs, registry or any other local
@@ -119,7 +143,7 @@ screen, and neither was the quest view on a trader's page.
 
 ## Raid info on the map, and item value
 
-`MapWindow.RaidInfo.cs` (hazards, bosses), `ExtractRow` (distances), and in
+`MapView.Raid.cs` (position, bosses), `MapScene` (hazards), `ExtractRow` (distances), and in
 Core `MapDetailsRepository`, `CurrentRaid`, `RelativePosition`, `ItemValue`.
 The player only wants things that inform or display: nothing may touch the
 game's code or memory.
@@ -159,11 +183,11 @@ and most Lighthouse, Reserve, Lab and Ground Zero names are untested.
 
 ## Quests and PMC spawns on the map
 
-`MapWindow.Quests.cs` lists the active quests, with tick boxes for the steps on
+`MapView.Quests.cs` lists the active quests, with tick boxes for the steps on
 the map being shown. A suggested walking route was built and taken out again
 because the player didn't want it (December 2026).
 
-PMC spawns (`PmcSpawns`, `MapWindow.Spawns.cs`) are listed per squad member,
+PMC spawns (`PmcSpawns`, `MapView.Raid.cs`) are listed per squad member,
 about five to a group. Checked against 40 real raids: 34 first screenshots were
 within 5m of one. Only shown for the first 5 minutes, and not by itself in PvE,
 where other PMCs are bots.
@@ -184,15 +208,16 @@ The end of a raid is `BEClient exit successfully` in application.log. The
 public) on every app launch, comparing the running build's
 `<Version>` (in `TarkovHelper.App.csproj`) against the release tag
 (`vX.Y.Z`). If newer, it downloads the release's `TarkovHelper.zip` asset
-in the background and `MainWindow` shows a banner with a "Restart to
-update" button.
+in the background, checks it against GitHub's SHA-256, and `MainWindow` shows a
+banner with a "Restart to update" button.
 
 `SelfUpdater` (Core) does the actual swap: a running .exe can't overwrite
-itself on Windows, so it writes a short PowerShell script to a temp file
-that waits for the current process to exit, extracts the new zip over the
-install directory (`-Force`, so it overwrites in place), relaunches the
-exe, then deletes itself. User data lives in `%LocalAppData%\TarkovHelper`,
-separate from the install directory, so it's never touched by an update.
+itself on Windows, so it unpacks the zip into the temp folder and writes a
+short PowerShell script that waits for the current process to exit, copies the
+files over the install directory with robocopy, relaunches the exe, then
+deletes itself. Files the new version no longer has are left behind. User data
+lives in `%LocalAppData%\TarkovHelper`, separate from the install directory, so
+it's never touched by an update.
 
 **Releasing a new version to everyone who has it installed**: see
 `RELEASING.md` for the exact steps - version bump, publish, zip, tag,

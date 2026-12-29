@@ -93,6 +93,23 @@ public class RaidInfoTests
         JsonSerializer.Deserialize<JsonElement>(MapsJson),
         new Dictionary<string, string> { ["bossGluhar"] = "Glukhar", ["PmcBot"] = "Raider", ["bossWedge"] = "The\nWedge" })["reserve"];
 
+    // tarkov.dev gives some new ones their own key as a translation.
+    [Theory]
+    [InlineData("tr_eol_DESC", "Transit to End of the Line")]
+    [InlineData("A way out", "A way out")]
+    public void Transit_WithoutAProperName_SaysWhereItGoes(string translation, string expected)
+    {
+        const string json = """
+            { "data": { "maps": {
+              "a": { "normalizedName": "woods", "transits": [ { "description": "tr_eol_DESC", "map": "b", "position": { "x": 1, "y": 2, "z": 3 } } ] },
+              "b": { "normalizedName": "end-of-the-line" } } } }
+            """;
+        var maps = JsonTarkovDevClient.ParseMapDetails(
+            JsonSerializer.Deserialize<JsonElement>(json), new Dictionary<string, string> { ["tr_eol_DESC"] = translation });
+
+        Assert.Equal(expected, Assert.Single(maps["woods"].Transits).Name);
+    }
+
     [Fact]
     public void MapDetails_HasHazardsWithAnOutline()
     {

@@ -24,20 +24,44 @@
     <UseWindowsForms>true</UseWindowsForms>
     <!-- Bump on every release - UpdateChecker compares this against GitHub
          releases' tag names (vX.Y.Z) to decide whether an update is available. -->
-    <Version>1.2.0</Version>
+    <Version>2.0.0</Version>
+    <ApplicationIcon>assets\app.ico</ApplicationIcon>
+    <Product>Tarkov Helper</Product>
+    <Description>Tarkov Helper</Description>
+    <Authors>JD-ZY</Authors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- Compiled ahead when published, which halves the work of starting up. -->
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- RatEye's licence requires both of these to come with every copy. -->
+    <Resource Include="assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The licences of what the app is built on require these to come with every copy. -->
     <None Include="assets\THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" Link="THIRD_PARTY_NOTICES.md" />
     <None Include="assets\RatEye-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Link="RatEye-LICENSE.txt" />
+    <None Include="assets\licences\*.txt" CopyToOutputDirectory="PreserveNewest" Link="licences\%(Filename)%(Extension)" />
     <None Include="tessdata\eng.traineddata" CopyToOutputDirectory="PreserveNewest" />
     <None Include="icons\manifest.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="icons\images\**\*.webp" CopyToOutputDirectory="PreserveNewest" LinkBase="icons\images" />
   </ItemGroup>
+
+  <!-- Comes with the libraries but is never used: debug symbols, OpenCV's video
+       reader and the 32-bit Tesseract. Together about a third of the download. -->
+  <Target Name="LeaveOutUnusedFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::new('%(Filename)').StartsWith('opencv_videoio_ffmpeg'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::new('%(RelativePath)').StartsWith('x86'))" />
+    </ItemGroup>
+  </Target>
 
 </Project>

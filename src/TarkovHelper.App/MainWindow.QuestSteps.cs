@@ -17,42 +17,12 @@ public partial class MainWindow
     private QuestScreenReader? _questScreenReader;
     private bool _isReadingQuestScreen;
 
-    private void StartQuestScreenHotkey(GlobalInputHook inputHook)
+    private void StartQuestScreen()
     {
         _questScreenReader = new QuestScreenReader(TessdataPath);
         Closed += (_, _) => _questScreenReader.Dispose();
-
-        if (_settings.QuestScreenBinding is { } savedBinding)
-        {
-            inputHook.QuestScreenBinding = ParseSavedBinding(savedBinding);
-        }
-
         StartQuestPopups();
         StartExtractList();
-        inputHook.QuestScreenActivated += async (_, _) => await ReadQuestScreenAsync();
-        ShowQuestScreenHotkey();
-    }
-
-    private void ShowQuestScreenHotkey() =>
-        QuestScreenHotkeyButton.Content = $"Read quest screen: {_itemLookupInputHook?.QuestScreenBinding}";
-
-    private void OnChangeQuestScreenHotkeyClick(object sender, RoutedEventArgs e)
-    {
-        if (_itemLookupInputHook is not { } inputHook)
-        {
-            return;
-        }
-
-        QuestScreenHotkeyButton.Content = "Press any key or click...";
-        QuestScreenHotkeyButton.IsEnabled = false;
-        inputHook.CaptureNextInput(captured => Dispatcher.Invoke(() =>
-        {
-            inputHook.QuestScreenBinding = captured;
-            _settings.SetQuestScreenBinding(
-                captured.Kind.ToString(), captured.KeyCode, captured.MouseButtonValue.ToString(), captured.Modifier.ToString());
-            ShowQuestScreenHotkey();
-            QuestScreenHotkeyButton.IsEnabled = true;
-        }));
     }
 
     private async Task ReadQuestScreenAsync()
@@ -123,11 +93,7 @@ public partial class MainWindow
         OnStepsKnown(task, match.Steps.Select(s => s.Objective));
         SetSteps(task, match.Steps.Select(s => (s.Objective.Id!, s.IsComplete)).ToList());
 
-        if (QuestGrid.Items.OfType<QuestListItem>().FirstOrDefault(i => i.Task == task) is { } row)
-        {
-            QuestGrid.SelectedItem = row;
-            QuestGrid.ScrollIntoView(row);
-        }
+        SelectQuestRow(task);
 
         var done = match.Steps.Count(s => s.IsComplete);
         ShowQuestScreenResult(
@@ -142,6 +108,10 @@ public partial class MainWindow
     private void ShowQuestScreenResult(string message, bool success)
     {
         ShowQuestMessage(message);
+        if (_settings.Display.ShowCardInGame && WindowTools.FindGameInFront() is not null)
+        {
+            ShowCard(success ? "Quest read" : "Quest not read", message);
+        }
         (success ? SystemSounds.Asterisk : SystemSounds.Hand).Play();
     }
 
@@ -150,6 +120,8 @@ public partial class MainWindow
         QuestScreenBannerText.Text = message;
         QuestScreenBanner.Visibility = Visibility.Visible;
     }
+
+    private void OnDismissMessageClick(object sender, RoutedEventArgs e) => QuestScreenBanner.Visibility = Visibility.Collapsed;
 
     private void SetSteps(QuestTask task, IReadOnlyCollection<(string ObjectiveId, bool IsComplete)> steps)
     {
@@ -164,7 +136,7 @@ public partial class MainWindow
 
     private void AddStepCheckBoxes(QuestTask task)
     {
-        AddHeading(QuestDetailsBody, "Steps (tick what you've done)");
+        AddHeading(QuestDetailsBody, "Steps");
         foreach (var objective in task.Objectives)
         {
             var checkBox = new System.Windows.Controls.CheckBox
@@ -172,7 +144,7 @@ public partial class MainWindow
                 Content = new TextBlock { Text = RaidPlanner.DescribeObjective(objective), TextWrapping = TextWrapping.Wrap },
                 IsChecked = objective.IsComplete,
                 IsEnabled = task.Id is not null && objective.Id is not null,
-                Margin = new Thickness(0, 2, 0, 2),
+                Margin = new Thickness(0, 3, 0, 3),
             };
             checkBox.Click += (_, _) =>
             {

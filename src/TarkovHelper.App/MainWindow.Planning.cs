@@ -1,49 +1,26 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using TarkovHelper.Core;
 using TarkovHelper.Core.Maps;
 using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.App;
 
-// The parts of the main window that work out what to do next from quests,
-// hideout and character: quest details, raid plan, keep list and the
-// player's level/faction.
+// What to do next, worked out from quests, hideout and character: the raid
+// plan, the keep list and the player's own details.
 public partial class MainWindow
 {
     private PlayerCharacter _character = new();
     private bool _isShowingCharacter;
-    private Dictionary<string, List<MapExtract>> _extractsByMap = new();
-    private List<KeepListEntry> _keepList = new();
 
-    // Everything derived from quest, hideout or character progress. Called
-    // after any of them changes.
-    private void OnProgressChanged()
-    {
-        ApplyFilter();
-        UpdateObjectiveMarkers();
-        RefreshKeepList();
-        RefreshRaidPlan();
-        ApplyAmmoFilter();
-    }
-
-    private async Task LoadExtractsAsync()
-    {
-        try
-        {
-            _extractsByMap = await _extractRepository.LoadExtractsAsync();
-            RefreshRaidPlan();
-        }
-        catch (Exception)
-        {
-            // The raid plan is still useful without extracts, and says so.
-        }
-    }
+    // The player's character
 
     private void ShowCharacter()
     {
         _character = _characterRepository.Load(_currentGameMode);
+        ModeText.Text = ModeName(_currentGameMode);
+        CharacterTitle.Text = $"My {ModeName(_currentGameMode)} character";
 
         _isShowingCharacter = true;
         PlayerLevelBox.Text = _character.Level?.ToString() ?? string.Empty;
@@ -67,73 +44,39 @@ public partial class MainWindow
         OnProgressChanged();
     }
 
-    private void OnQuestSelectionChanged(object sender, SelectionChangedEventArgs e)
+    // Keep list
+
+    private List<KeepListEntry> _keepList = new();
+
+    // Item ID -> what to say about it in a list.
+    private Dictionary<string, string> _keepNotes = new();
+
+    private void RebuildKeepList()
     {
-        if ((QuestGrid.SelectedItem as QuestListItem)?.Task is not { } task)
-        {
-            QuestDetailsPanel.Visibility = Visibility.Collapsed;
-            return;
-        }
+        // With either half missing, needed items would look safe to sell.
+        _keepList = !_isLoaded || _allStations.Count == 0
+            ? new()
+            : KeepList.Build(_allTasks, _allStations, _character, onlySoon: false);
 
-        QuestDetailsName.Text = task.Name;
-        QuestDetailsSummary.Text = string.Join("  ·  ", new[]
+        _keepNotes = new();
+        foreach (var entry in _keepList.OrderByDescending(e => e.Items.Count))
         {
-            task.Trader.Name,
-            task.Map?.Name ?? "Any map",
-            task.MinPlayerLevel > 1 ? $"Level {task.MinPlayerLevel}+" : null,
-            task.FactionName is "BEAR" or "USEC" ? $"{task.FactionName} only" : null,
-        }.Where(s => !string.IsNullOrEmpty(s)));
-
-        QuestDetailsBody.Children.Clear();
-        if (task.IsComplete)
-        {
-            AddSection(QuestDetailsBody, "Objectives", task.Objectives.Select(RaidPlanner.DescribeObjective));
-        }
-        else
-        {
-            AddStepCheckBoxes(task);
-        }
-        AddSection(QuestDetailsBody, "Keys needed", task.Objectives.Where(o => !o.IsComplete).SelectMany(o => o.RequiredKeys)
-            .Where(k => k.Count > 0).Select(RaidPlanner.ChoiceName).Distinct());
-
-        if (!task.IsActive && !task.IsComplete)
-        {
-            AddSection(QuestDetailsBody, "Before you can start it", task.TaskRequirements
-                .Select(r => r.Task.Id is not null ? _tasksById.GetValueOrDefault(r.Task.Id) : null)
-                .OfType<QuestTask>()
-                .Where(t => !t.IsComplete)
-                .Select(t => $"Quest: {t.Name}")
-                .Concat(task.TraderRequirements.Select(r => $"{r.TraderName} at loyalty level {r.Level}"))
-                .Concat(task.HasHiddenRequirement ? new[] { "Something Tarkov checks but doesn't publish" } : Array.Empty<string>()));
-        }
-
-        QuestWikiButton.Visibility = task.WikiLink is not null ? Visibility.Visible : Visibility.Collapsed;
-        QuestDetailsPanel.Visibility = Visibility.Visible;
-    }
-
-    private void OnQuestWikiClick(object sender, RoutedEventArgs e)
-    {
-        // The link comes from downloaded data and is handed to Windows to
-        // open, so only accept an actual web address.
-        if ((QuestGrid.SelectedItem as QuestListItem)?.Task.WikiLink is { } link &&
-            Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
-        {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            // The entry for just the one item comes last, so it wins.
+            foreach (var item in entry.Items.Where(i => i.Id is not null))
+            {
+                _keepNotes[item.Id!] = entry.Items.Count == 1 ? $"Keep {entry.Count}" : "Worth keeping";
+            }
         }
     }
 
     private void RefreshKeepList()
     {
-        // With either half missing, needed items would look safe to sell.
-        if (!_isLoaded || _allStations.Count == 0)
+        if (_keepList.Count == 0)
         {
-            _keepList = new();
             KeepListGrid.ItemsSource = null;
-            KeepListStatusText.Text = "Waiting for quest and hideout data...";
+            KeepListStatusText.Text = "Waiting for quests and hideout to load...";
             return;
         }
-
-        _keepList = KeepList.Build(_allTasks, _allStations, _character, onlySoon: false);
 
         var shown = KeepListSoonCheckBox.IsChecked == true
             ? KeepList.Build(_allTasks, _allStations, _character, onlySoon: true)
@@ -145,7 +88,7 @@ public partial class MainWindow
             .ToList();
 
         KeepListGrid.ItemsSource = rows;
-        KeepListStatusText.Text = $"{rows.Count} items";
+        KeepListStatusText.Text = $"{rows.Count} {(rows.Count == 1 ? "item" : "items")}";
     }
 
     private void OnKeepListFilterChanged(object sender, RoutedEventArgs e)
@@ -156,13 +99,15 @@ public partial class MainWindow
         }
     }
 
-    private sealed record RaidPlanMapOption(string Label, string NormalizedName);
+    private void OnKeepListDoubleClick(object sender, MouseButtonEventArgs e) => ShowItem(RowAt<KeepListRow>(e.OriginalSource)?.ItemId);
+
+    // Raid plan
 
     private bool _isRefreshingRaidPlanMaps;
 
     // selectMap switches to that map (the raid being loaded); otherwise the
     // current choice is kept.
-    private void RefreshRaidPlan(string? selectMap = null)
+    private void RefreshRaidPlanMaps(string? selectMap = null)
     {
         if (!_isLoaded)
         {
@@ -173,20 +118,16 @@ public partial class MainWindow
         var options = _extractsByMap.Keys.Where(m => MapNames.BaseName(m) == m).Union(questCounts.Keys)
             .Select(m => (Name: m, Count: questCounts.GetValueOrDefault(m)))
             .OrderByDescending(m => m.Count).ThenBy(m => m.Name)
-            .Select(m => new RaidPlanMapOption(
+            .Select(m => new MapChoice(
                 MapNames.Display(m.Name) + m.Count switch { 0 => "", 1 => " (1 quest)", var n => $" ({n} quests)" }, m.Name))
             .ToList();
 
-        var wanted = selectMap
-            ?? (RaidPlanMapComboBox.SelectedItem as RaidPlanMapOption)?.NormalizedName
-            ?? _currentMapNormalizedName;
+        var wanted = selectMap ?? (RaidPlanMapComboBox.SelectedItem as MapChoice)?.NormalizedName ?? _currentMapNormalizedName;
 
         _isRefreshingRaidPlanMaps = true;
         RaidPlanMapComboBox.ItemsSource = options;
         RaidPlanMapComboBox.SelectedItem = options.Find(o => o.NormalizedName == wanted) ?? options.FirstOrDefault();
         _isRefreshingRaidPlanMaps = false;
-
-        ShowRaidPlan();
     }
 
     private void OnRaidPlanMapChanged(object sender, SelectionChangedEventArgs e)
@@ -197,36 +138,50 @@ public partial class MainWindow
         }
     }
 
+    private void OnRaidPlanOpenMapClick(object sender, RoutedEventArgs e)
+    {
+        if ((RaidPlanMapComboBox.SelectedItem as MapChoice)?.NormalizedName is { } map)
+        {
+            _map.PickMap(map);
+        }
+        ShowMap();
+    }
+
     private void ShowRaidPlan()
     {
         RaidPlanQuestsPanel.Children.Clear();
         RaidPlanNeedsPanel.Children.Clear();
-        if ((RaidPlanMapComboBox.SelectedItem as RaidPlanMapOption)?.NormalizedName is not { } map)
+        if ((RaidPlanMapComboBox.SelectedItem as MapChoice)?.NormalizedName is not { } map)
         {
             return;
         }
 
         var plan = RaidPlanner.Build(_allTasks, map);
-
         if (plan.Quests.Count == 0)
         {
             AddSection(RaidPlanQuestsPanel, "No active quests on this map", new[] { "Pick another map, or accept more quests from traders." });
         }
         foreach (var quest in plan.Quests)
         {
-            AddSection(RaidPlanQuestsPanel, $"{quest.Name} ({quest.TraderName})", quest.Objectives);
+            AddQuestPlan(quest, string.Empty);
         }
         foreach (var quest in plan.AnyMapQuests)
         {
-            AddSection(RaidPlanQuestsPanel, $"Any map: {quest.Name} ({quest.TraderName})", quest.Objectives);
+            AddQuestPlan(quest, "Any map: ");
         }
 
         AddSection(RaidPlanNeedsPanel, "Keys to bring", plan.Keys.DefaultIfEmpty("None"));
         AddSection(RaidPlanNeedsPanel, "Items to bring", plan.ItemsToBring.DefaultIfEmpty("None"));
 
+        AddSection(RaidPlanNeedsPanel, "Bosses", (_mapDetails.GetValueOrDefault(map)?.Bosses ?? new())
+            .Where(b => !b.IsTriggered)
+            .OrderByDescending(b => b.Chance)
+            .Select(b => $"{b.Name}: {Math.Round(b.Chance * 100)}%"));
+
         if (_currentGameMode == GameMode.PvpSeason)
         {
-            AddSection(RaidPlanNeedsPanel, "Extracts may differ", new[] { ExtractRow.SeasonWarning });
+            AddHeading(RaidPlanNeedsPanel, "This may be different in the season");
+            AddText(RaidPlanNeedsPanel, ExtractRow.SeasonWarning + " Boss chances are the normal PvP ones too.", "WarnBrush");
         }
 
         var extracts = _extractsByMap.GetValueOrDefault(map) ?? new();
@@ -234,33 +189,17 @@ public partial class MainWindow
         AddSection(RaidPlanNeedsPanel, "Scav extracts", ExtractRow.For(extracts, "scav").Select(r => r.Label).DefaultIfEmpty("No data"));
     }
 
-    private static void AddHeading(System.Windows.Controls.Panel panel, string heading) =>
-        panel.Children.Add(new TextBlock
-        {
-            Text = heading,
-            FontWeight = FontWeights.Bold,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 2),
-        });
-
-    // Adds a heading with bullet points under it, or nothing if there are none.
-    private static void AddSection(System.Windows.Controls.Panel panel, string heading, IEnumerable<string> lines)
+    private void AddQuestPlan(RaidPlanQuest quest, string prefix)
     {
-        var items = lines.ToList();
-        if (items.Count == 0)
+        AddHeading(RaidPlanQuestsPanel, prefix + quest.Name);
+        AddText(RaidPlanQuestsPanel, quest.TraderName, "DimBrush");
+        foreach (var objective in quest.Objectives)
         {
-            return;
-        }
-
-        AddHeading(panel, heading);
-        foreach (var item in items)
-        {
-            panel.Children.Add(new TextBlock
-            {
-                Text = $"•  {item}",
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(6, 1, 0, 1),
-            });
+            // Two pieces, so a long one's next line starts under its first.
+            var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+            row.Children.Add(new TextBlock { Text = "•", Width = 14 });
+            row.Children.Add(new TextBlock { Text = objective, TextWrapping = TextWrapping.Wrap });
+            RaidPlanQuestsPanel.Children.Add(row);
         }
     }
 }

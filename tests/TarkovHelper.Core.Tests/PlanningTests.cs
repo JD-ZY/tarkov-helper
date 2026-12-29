@@ -186,13 +186,12 @@ public class PlanningTests : IDisposable
     };
 
     [Theory]
-    [InlineData(5, "Aim for legs or unarmoured targets")]
-    [InlineData(17, "Aim for legs; sometimes beats class 2 armour")]
-    [InlineData(20, "Good against class 2 armour")]
-    [InlineData(47, "Good against class 4 armour, sometimes class 5")]
-    [InlineData(75, "Good against all armour")]
-    public void Ammo_IsDescribedInPlainWords(int penetration, string expected) =>
-        Assert.Equal(expected, AmmoGuide.Describe(MakeAmmo(penetration)));
+    [InlineData(34, 4, ArmorResult.Stopped)]
+    [InlineData(35, 4, ArmorResult.Sometimes)]
+    [InlineData(40, 4, ArmorResult.GoesThrough)]
+    [InlineData(75, 6, ArmorResult.GoesThrough)]
+    public void Ammo_IsRatedAgainstEachArmorClass(int penetration, int armorClass, ArmorResult expected) =>
+        Assert.Equal(expected, AmmoGuide.Rate(MakeAmmo(penetration), armorClass));
 
     [Fact]
     public void Ammo_CanBuy_ChecksTraderLevelAndQuest()

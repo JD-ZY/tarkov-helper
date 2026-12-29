@@ -116,4 +116,15 @@ public class MapCalibration
     public float[][]? ImageBounds => SvgPath is not null && SvgBounds is { Length: 2 } ? SvgBounds : Bounds;
 
     public List<MapPoi> Pois { get; set; } = new();
+
+    // Highest first, with null for the ground.
+    public List<MapLayer?> FloorsFromTop()
+    {
+        // Whatever reaches far down has a made-up number like -10000.
+        var ground = Math.Max(HeightRange?.MinHeight ?? 0, -100);
+        var below = Layers.Where(l => l.Extents.Count > 0 && Lowest(l) < ground).OrderByDescending(Lowest).ToList();
+        return Layers.Except(below).OrderByDescending(Lowest).Append(null).Concat(below).ToList();
+
+        static float Lowest(MapLayer layer) => layer.Extents.Count == 0 ? 0 : Math.Max(layer.Extents.Min(e => e.MinHeight), -101);
+    }
 }

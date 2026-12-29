@@ -1,0 +1,314 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using SkiaSharp;
+using TarkovHelper.Core;
+using TarkovHelper.Core.Maps;
+using TarkovHelper.Core.Models;
+
+namespace TarkovHelper.App;
+
+// What's drawn on the map: which kinds of thing are switched on, what the
+// mouse is over, and the player's pin.
+public partial class MapView
+{
+    // Not saved: a raid turns it on and off by itself.
+    private readonly CheckBox _spawnsCheckBox = new();
+    private readonly CheckBox _locksCheckBox = new();
+
+    private void SetUpLayers()
+    {
+        var d = _display;
+        AddLayer("Extracts", MapScene.PmcColor, null, d.ShowExtracts, v => d.ShowExtracts = v);
+        AddLayer("Transits to other maps", MapScene.SharedColor, null, d.ShowTransits, v => d.ShowTransits = v);
+        AddLayer("My quests", MapScene.QuestColor, null, d.ShowQuests, v => d.ShowQuests = v);
+        AddLayer("Boss areas", MapScene.BossColor, null, d.ShowBosses, v => d.ShowBosses = v);
+        AddLayer("Mines and snipers", MapScene.MineColor, "Red for mines and traps, orange for snipers", d.ShowDangers, v => d.ShowDangers = v);
+        AddLayer("PMC spawns", MapScene.SpawnColor, "Where PMCs can start. Comes on by itself for the first 5 minutes of a raid.", false, _ => UpdateSpawns(), _spawnsCheckBox);
+        AddLayer("Locked doors", MapScene.PlainColor, "Point at one to see which key it needs", d.ShowLocks, v => d.ShowLocks = v, _locksCheckBox);
+        AddLayer("Switches", MapScene.PlainColor, "Power, alarms and extract levers", d.ShowSwitches, v => d.ShowSwitches = v);
+        AddLayer("Mounted guns and BTR stops", MapScene.PlainColor, null, d.ShowGuns, v => d.ShowGuns = v);
+        AddLayer("Best loot", MapScene.GoodLootColor, "Safes, weapon boxes, bags, PCs and registers", d.ShowBestLoot, v => d.ShowBestLoot = v);
+        AddLayer("Other loot", MapScene.PlainColor, null, d.ShowOtherLoot, v => d.ShowOtherLoot = v);
+        AddLayer("Place names", MapScene.PlainColor, null, d.ShowPlaceNames, v => d.ShowPlaceNames = v);
+        AddLayer("Where I've been", MapScene.PlayerColor, "Joins up the places you took a screenshot this raid", d.ShowTrail, v => d.ShowTrail = v);
+        AddLayer("Keep the map on me", MapScene.PlayerColor, "Moves the map when you take a screenshot while zoomed in", d.FollowPlayer, v => d.FollowPlayer = v);
+    }
+
+    // For when the player asks what a key opens.
+    public void ShowLocks()
+    {
+        _display.ShowLocks = true;
+        _locksCheckBox.IsChecked = true;
+        _saveSettings();
+        UpdateMarkers();
+    }
+
+    private void AddLayer(string name, SKColor color, string? tip, bool isOn, Action<bool> set, CheckBox? box = null)
+    {
+        box ??= new CheckBox();
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new System.Windows.Shapes.Ellipse
+        {
+            Width = 9,
+            Height = 9,
+            Fill = ExtractRow.ToBrush(color),
+            Margin = new Thickness(0, 1, 7, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        row.Children.Add(new TextBlock { Text = name });
+        box.Content = row;
+        box.ToolTip = tip;
+        box.IsChecked = isOn;
+        box.Margin = new Thickness(0, 5, 0, 5);
+        box.Click += (_, _) =>
+        {
+            set(box.IsChecked == true);
+            _saveSettings();
+            UpdateMarkers();
+        };
+        LayerPanel.Children.Add(box);
+    }
+
+    private void UpdateTrail()
+    {
+        var position = PositionOnShownMap;
+        Scene.Player = position;
+        Scene.Trail = _display.ShowTrail && position is not null && Scene.Picture is not null
+            ? _trail.Select(p => Scene.ToMap(p.X, p.Z)).ToList()
+            : new();
+        LocateButton.Visibility = position is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdatePinText();
+    }
+
+    // Everything on the map goes through here, so it only has to be worked
+    // out when something changes and not every time it's drawn.
+    private void UpdateMarkers()
+    {
+        if (Scene.Picture is null || CurrentCalibration is null)
+        {
+            Redraw();
+            return;
+        }
+
+        UpdateTrail();
+        var details = ShownDetails ?? new MapDetails();
+        var markers = new List<MapMarker>();
+
+        if (_display.ShowExtracts)
+        {
+            markers.AddRange(_currentExtracts.Select(row => new MapMarker
+            {
+                Kind = MarkerKind.Extract,
+                World = new MapPoint { X = row.Extract.X, Y = row.Extract.Y, Z = row.Extract.Z },
+                Place = Scene.ToMap(row.Extract.X, row.Extract.Z),
+                Floor = FloorAt(row.Extract.X, row.Extract.Y, row.Extract.Z),
+                Name = row.IsUncertain ? $"{row.Name} (?)" : row.Name,
+                Details = string.Join("\n", new[] { row.Faction switch { "pmc" => "PMC extract", "scav" => "Scav extract", _ => "Extract for PMCs and Scavs" }, row.Note }
+                    .Where(t => t.Length > 0)),
+                Color = row.Faction switch { "pmc" => MapScene.PmcColor, "scav" => MapScene.ScavColor, _ => MapScene.SharedColor },
+                IsHighlighted = row.Extract == _highlightedExtract,
+                Extract = row.Extract,
+            }));
+        }
+
+        if (_display.ShowTransits)
+        {
+            markers.AddRange(details.Transits.Select(t => Marker(MarkerKind.Transit, t, t.Name, MapScene.SharedColor, "Walk to another map")));
+        }
+
+        if (_display.ShowQuests && _currentMapName is not null)
+        {
+            markers.AddRange(ObjectiveMarkerFactory.BuildForMap(_quests, _currentMapName).Select(m => Marker(
+                MarkerKind.Quest, new MapPoint { X = m.X, Y = m.Y, Z = m.Z }, m.QuestName, MapScene.QuestColor, m.ObjectiveDescription)));
+        }
+
+        if (_spawnsCheckBox.IsChecked == true)
+        {
+            markers.AddRange(OtherSpawns().Select(s => Marker(MarkerKind.Spawn, s, "PMC spawn", MapScene.SpawnColor)));
+        }
+
+        if (_display.ShowLocks)
+        {
+            markers.AddRange(details.Locks.Select(l => Marker(
+                MarkerKind.Lock, l, l.KeyName, MapScene.PlainColor,
+                (l.Type == "trunk" ? "Locked car boot" : "Locked door") + (l.NeedsPower ? ", and the power has to be on" : string.Empty) + ". Click for the key.",
+                l.KeyId)));
+        }
+
+        if (_display.ShowSwitches)
+        {
+            markers.AddRange(details.Switches.Select(s => Marker(MarkerKind.Switch, s, s.Name, MapScene.PlainColor, "Switch")));
+        }
+
+        if (_display.ShowGuns)
+        {
+            markers.AddRange(details.MountedGuns.Select(g => Marker(MarkerKind.Gun, g, g.Name, MapScene.PlainColor, "Mounted gun")));
+            markers.AddRange(details.BtrStops.Select(b => Marker(MarkerKind.BtrStop, b, b.Name, MapScene.PlainColor, "BTR stop")));
+        }
+
+        if ((_display.ShowBestLoot || _display.ShowOtherLoot) && _currentMapName is not null)
+        {
+            foreach (var container in _lootContainersByMap?.GetValueOrDefault(_currentMapName) ?? new())
+            {
+                var isBest = LootContainerTiers.GetTier(container.ContainerNormalizedName) == LootTier.High;
+                if (isBest ? _display.ShowBestLoot : _display.ShowOtherLoot)
+                {
+                    markers.Add(Marker(
+                        isBest ? MarkerKind.BestLoot : MarkerKind.OtherLoot,
+                        new MapPoint { X = container.X, Y = container.Y, Z = container.Z },
+                        container.ContainerName,
+                        isBest ? MapScene.GoodLootColor : MapScene.PlainColor));
+                }
+            }
+        }
+
+        Scene.Markers = markers;
+        Scene.Hazards.ForEach(h => h.Outline.Dispose());
+        Scene.Hazards = _display.ShowDangers
+            ? details.Hazards.Select(h => (OutlineOf(h), h.Type == "sniper" ? MapScene.SniperColor : MapScene.MineColor)).ToList()
+            : new();
+        Scene.Bosses = _display.ShowBosses ? BossAreas(details) : new();
+        Scene.PlaceNames = _display.ShowPlaceNames
+            ? CurrentCalibration.Pois.Select(p => new PlaceName(Scene.ToMap(p.X, p.Z), p.Text, p.RotationDegrees, p.Size)).ToList()
+            : new();
+        Redraw();
+    }
+
+    private MapLayer? FloorAt(float x, float y, float z) => MapCoordinateTransform.SelectLayer(x, y, z, CurrentCalibration!);
+
+    private MapMarker Marker(MarkerKind kind, MapPoint place, string name, SKColor color, string? details = null, string? itemId = null) => new()
+    {
+        Kind = kind,
+        World = place,
+        Place = Scene.ToMap(place.X, place.Z),
+        Floor = FloorAt(place.X, place.Y, place.Z),
+        Name = name,
+        Details = details,
+        Color = color,
+        ItemId = itemId,
+    };
+
+    private SKPath OutlineOf(HazardZone hazard)
+    {
+        var builder = new SKPathBuilder();
+        for (var i = 0; i < hazard.Outline.Count; i++)
+        {
+            var point = Scene.ToMap(hazard.Outline[i].X, hazard.Outline[i].Z);
+            if (i == 0)
+            {
+                builder.MoveTo(point);
+            }
+            else
+            {
+                builder.LineTo(point);
+            }
+        }
+        builder.Close();
+        return builder.Detach();
+    }
+
+    // One circle per area, around every spot a boss can appear in, naming all
+    // the bosses that use it.
+    private List<BossArea> BossAreas(MapDetails details) =>
+        details.Bosses
+            .SelectMany(b => b.Locations.Where(l => l.Positions.Count > 0).Select(l => (Boss: b, Location: l)))
+            .GroupBy(x => x.Location.Zone)
+            .Select(area =>
+            {
+                var spots = area.SelectMany(x => x.Location.Positions).Select(p => Scene.ToMap(p.X, p.Z)).ToList();
+                var center = new SKPoint((spots.Min(p => p.X) + spots.Max(p => p.X)) / 2, (spots.Min(p => p.Y) + spots.Max(p => p.Y)) / 2);
+                return new BossArea(
+                    center,
+                    spots.Max(p => SKPoint.Distance(p, center)),
+                    area.OrderBy(x => x.Location.Chance).Select(x => $"{x.Boss.Name} {FormatPercent(x.Location.Chance)}").ToList());
+            })
+            .ToList();
+
+    // The mouse
+
+    private void ShowTipAt(Point mouse)
+    {
+        if (Scene.FindMarker(View, ToSkia(mouse)) is not { } marker)
+        {
+            HideTip();
+            return;
+        }
+
+        MapCanvas.Cursor = marker.ItemId is not null || marker.Extract is not null ? Cursors.Hand : Cursors.Arrow;
+        var lines = new List<string>();
+        if (marker.Details is { Length: > 0 } details)
+        {
+            lines.Add(details);
+        }
+        if (Scene.IsOnOtherFloor(marker))
+        {
+            lines.Add($"On another floor: {marker.Floor?.Name ?? "ground"}");
+        }
+        if (PositionOnShownMap is { } position)
+        {
+            lines.Add(DescribeFrom(position, marker.World));
+        }
+
+        MarkerTipName.Text = marker.Name;
+        MarkerTipText.Text = string.Join("\n", lines);
+        MarkerTipText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        MarkerTip.Visibility = Visibility.Visible;
+        MarkerTip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = MarkerTip.DesiredSize;
+        Canvas.SetLeft(MarkerTip, mouse.X + 16 + size.Width > MapCanvas.ActualWidth ? Math.Max(0, mouse.X - 12 - size.Width) : mouse.X + 16);
+        Canvas.SetTop(MarkerTip, mouse.Y + 16 + size.Height > MapCanvas.ActualHeight ? Math.Max(0, mouse.Y - 12 - size.Height) : mouse.Y + 16);
+    }
+
+    private void HideTip()
+    {
+        MarkerTip.Visibility = Visibility.Collapsed;
+        if (_dragStart is null)
+        {
+            MapCanvas.Cursor = Cursors.Hand;
+        }
+    }
+
+    private void OnMarkerClicked(MapMarker marker)
+    {
+        if (marker.ItemId is { } itemId)
+        {
+            ItemRequested?.Invoke(this, itemId);
+        }
+        else if (marker.Extract is { } extract)
+        {
+            ExtractList.SelectedItem = extract == _highlightedExtract ? null : _currentExtracts.Find(r => r.Extract == extract);
+        }
+    }
+
+    // The pin
+
+    private void OnMapRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (Scene.Picture is null)
+        {
+            return;
+        }
+
+        var mouse = ToSkia(e.GetPosition(MapCanvas));
+        var isOnPin = Scene.Pin is { } pin && SKPoint.Distance(View.ToScreen(Scene.ToMap(pin.X, pin.Z)) + new SKPoint(0, -14), mouse) < 16;
+        Scene.Pin = isOnPin ? null : Scene.ToWorld(View.ToMap(mouse));
+        UpdatePinText();
+        Redraw();
+    }
+
+    private void OnRemovePinClick(object sender, RoutedEventArgs e)
+    {
+        Scene.Pin = null;
+        UpdatePinText();
+        Redraw();
+    }
+
+    private void UpdatePinText()
+    {
+        PinPanel.Visibility = Scene.Pin is null ? Visibility.Collapsed : Visibility.Visible;
+        PinText.Text = Scene.Pin is not { } pin ? string.Empty
+            : PositionOnShownMap is { } position ? $"Pin: {DescribeFrom(position, pin)}"
+            : "Pin: take a screenshot in game to see how far";
+    }
+}

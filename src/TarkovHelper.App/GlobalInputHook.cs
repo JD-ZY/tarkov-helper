@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Windows.Threading;
 
 namespace TarkovHelper.App;
 
@@ -22,6 +23,10 @@ namespace TarkovHelper.App;
 // the grid-detection/template-match crop. Firing on key-down/button-down
 // (not on release, not on hover) keeps that same "capture before the
 // tooltip renders" timing regardless of which physical input is configured.
+//
+// The hooks have a thread of their own. Windows holds up every mouse movement
+// on the PC until the thread that installed a mouse hook has looked at it, so
+// on the UI thread anything slow there made the mouse stutter in the game.
 public sealed class GlobalInputHook : IDisposable
 {
     private const int WhKeyboardLl = 13;
@@ -104,8 +109,19 @@ public sealed class GlobalInputHook : IDisposable
     // well-known pitfall with SetWindowsHookEx in .NET.
     private readonly LowLevelProc _keyboardProc;
     private readonly LowLevelProc _mouseProc;
-    private readonly IntPtr _keyboardHookHandle;
-    private readonly IntPtr _mouseHookHandle;
+    private IntPtr _keyboardHookHandle;
+    private IntPtr _mouseHookHandle;
+
+    private readonly Dispatcher _owner = Dispatcher.CurrentDispatcher;
+    private Dispatcher? _hookDispatcher;
+
+    // The bindings are set on the owner's thread and read on the hooks'.
+    private readonly object _lock = new();
+    private InputBinding _binding = InputBinding.Default;
+    private InputBinding _questScreenBinding = InputBinding.QuestScreenDefault;
+    private InputBinding _overlayBinding = InputBinding.OverlayDefault;
+
+    // All three are raised on the thread that created this.
 
     public event EventHandler? TriggerActivated;
 
@@ -113,19 +129,57 @@ public sealed class GlobalInputHook : IDisposable
     // times for one press.
     public event EventHandler? QuestScreenActivated;
 
+    // Same, for OverlayBinding.
+    public event EventHandler? OverlayActivated;
+
     // Set while the rebind UI is waiting for the user's next input - when
     // non-null, the NEXT key-down or button-down is captured into this
     // callback instead of being checked against Binding, and capture mode
     // turns itself off immediately after (one-shot).
     private Action<InputBinding>? _captureCallback;
 
-    public InputBinding Binding { get; set; } = InputBinding.Default;
-    public InputBinding QuestScreenBinding { get; set; } = InputBinding.QuestScreenDefault;
+    public InputBinding Binding
+    {
+        get { lock (_lock) { return _binding; } }
+        set { lock (_lock) { _binding = value; } }
+    }
+
+    public InputBinding QuestScreenBinding
+    {
+        get { lock (_lock) { return _questScreenBinding; } }
+        set { lock (_lock) { _questScreenBinding = value; } }
+    }
+
+    public InputBinding OverlayBinding
+    {
+        get { lock (_lock) { return _overlayBinding; } }
+        set { lock (_lock) { _overlayBinding = value; } }
+    }
 
     public GlobalInputHook()
     {
         _keyboardProc = KeyboardHookCallback;
         _mouseProc = MouseHookCallback;
+        using var isReady = new ManualResetEventSlim();
+        var thread = new Thread(() =>
+        {
+            Install();
+            _hookDispatcher = Dispatcher.CurrentDispatcher;
+            isReady.Set();
+            Dispatcher.Run();
+            Uninstall();
+        })
+        {
+            Name = "Input hooks",
+            IsBackground = true,
+            Priority = ThreadPriority.AboveNormal,
+        };
+        thread.Start();
+        isReady.Wait();
+    }
+
+    private void Install()
+    {
         using var curProcess = System.Diagnostics.Process.GetCurrentProcess();
         using var curModule = curProcess.MainModule!;
         var moduleHandle = GetModuleHandle(curModule.ModuleName!);
@@ -141,28 +195,51 @@ public sealed class GlobalInputHook : IDisposable
     // instead of being checked against the currently configured Binding.
     // Used by the rebind button - "click a button, it looks out for your
     // next input, that becomes your keybind."
-    public void CaptureNextInput(Action<InputBinding> callback) => _captureCallback = callback;
-
-    public void CancelCapture() => _captureCallback = null;
-
-    private void OnPressed(InputBinding pressed)
+    public void CaptureNextInput(Action<InputBinding> callback)
     {
-        if (_captureCallback is { } callback)
+        lock (_lock)
         {
-            _captureCallback = null;
-            callback(pressed);
-            return;
-        }
-
-        if (pressed == Binding)
-        {
-            TriggerActivated?.Invoke(this, EventArgs.Empty);
-        }
-        if (pressed == QuestScreenBinding)
-        {
-            QuestScreenActivated?.Invoke(this, EventArgs.Empty);
+            _captureCallback = callback;
         }
     }
+
+    public void CancelCapture()
+    {
+        lock (_lock)
+        {
+            _captureCallback = null;
+        }
+    }
+
+    // Runs on the hooks' thread for every key and click on the PC, so it only
+    // passes on the ones that matter.
+    private void OnPressed(InputBinding pressed)
+    {
+        lock (_lock)
+        {
+            if (_captureCallback is { } callback)
+            {
+                _captureCallback = null;
+                Tell(() => callback(pressed));
+                return;
+            }
+
+            if (pressed == _binding)
+            {
+                Tell(() => TriggerActivated?.Invoke(this, EventArgs.Empty));
+            }
+            if (pressed == _questScreenBinding)
+            {
+                Tell(() => QuestScreenActivated?.Invoke(this, EventArgs.Empty));
+            }
+            if (pressed == _overlayBinding)
+            {
+                Tell(() => OverlayActivated?.Invoke(this, EventArgs.Empty));
+            }
+        }
+    }
+
+    private void Tell(Action action) => _owner.BeginInvoke(DispatcherPriority.Send, action);
 
     private IntPtr KeyboardHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
@@ -209,7 +286,9 @@ public sealed class GlobalInputHook : IDisposable
         return CallNextHookEx(_mouseHookHandle, nCode, wParam, lParam);
     }
 
-    public void Dispose()
+    public void Dispose() => _hookDispatcher?.BeginInvokeShutdown(DispatcherPriority.Send);
+
+    private void Uninstall()
     {
         if (_keyboardHookHandle != IntPtr.Zero)
         {
