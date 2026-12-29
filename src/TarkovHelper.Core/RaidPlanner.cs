@@ -106,6 +106,14 @@ public static class RaidPlanner
     private static IEnumerable<TaskObjective> StepsLeft(QuestTask task) =>
         task.Objectives.Where(o => !o.IsComplete && InRaidTypes.Contains(o.Type));
 
+    // The active quests that want this boss, or one of its guards, killed on this map.
+    public static List<string> QuestsAbout(BossSpawn boss, IEnumerable<QuestTask> tasks, string mapNormalizedName) =>
+        tasks.Where(t => t.IsActive && !t.IsComplete &&
+                StepsLeftOn(t, mapNormalizedName).Exists(o => !o.Optional && o.Type == "shoot" && o.TargetIds.Intersect(boss.MobIds).Any()))
+            .Select(t => t.Name)
+            .Distinct()
+            .ToList();
+
     // How many active quests have something left to do on each map.
     public static Dictionary<string, int> CountQuestsByMap(IEnumerable<QuestTask> tasks) =>
         tasks.Where(t => t.IsActive && !t.IsComplete)

@@ -96,6 +96,9 @@ public class BossSpawn
     // 0 if it's there from the start.
     public int FromMinutes { get; set; }
 
+    // The game's own names for it and who comes along.
+    public List<string> MobIds { get; set; } = new();
+
     // Empty if it can be anywhere.
     public List<BossLocation> Locations { get; set; } = new();
 

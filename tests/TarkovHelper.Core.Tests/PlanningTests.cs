@@ -213,6 +213,14 @@ public class PlanningTests : IDisposable
         Assert.Equal(new BriefingLine("The Goons", "reported here 20 min ago"), RaidBriefing.Build(new[] { quest }, "night-factory", details, goons)!.Lines[^1]);
         Assert.Null(RaidBriefing.Build(new[] { quest }, "woods", null, goons));
 
+        // The one a quest is about goes first.
+        var kill = Objective("shoot");
+        kill.TargetIds.Add("sectantWarrior");
+        details.Bosses[0].MobIds.Add("sectantWarrior");
+        var hunt = Quest("hunt", kill);
+        hunt.IsActive = true;
+        Assert.Equal("Cultists 2% (for a quest), Tagilla 20%", RaidBriefing.Build(new[] { hunt }, "factory", details)!.Lines[^1].Text);
+
         // Nothing to do there and no bosses.
         Assert.Null(RaidBriefing.Build(new[] { quest }, "woods", null));
     }

@@ -28,6 +28,7 @@ public partial class MapView
             PopulateMapSelector();
         }
         UpdateQuests();
+        UpdateBosses();
         UpdateMarkers();
     }
 

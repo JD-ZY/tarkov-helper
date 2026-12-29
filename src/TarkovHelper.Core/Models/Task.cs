@@ -82,6 +82,9 @@ public class TaskObjective
     // reference a map (see Maps) but not all have a precise spot.
     public List<ObjectiveZone> Zones { get; set; } = new();
 
+    // Who to kill, by the game's own names for them (see BossSpawn.MobIds).
+    public List<string> TargetIds { get; set; } = new();
+
     // For building a weapon: the weapon itself, then everything that has to
     // be on it.
     public List<Item> Parts { get; set; } = new();

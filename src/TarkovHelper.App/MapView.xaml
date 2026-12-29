@@ -169,6 +169,7 @@
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                 </DockPanel>
                                                 <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Margin="0,6,0,4" />
+                                                <TextBlock Text="{Binding Quests}" Style="{StaticResource OptionalText}" Foreground="{StaticResource AccentBrush}" />
                                                 <TextBlock Text="{Binding Stats}" Style="{StaticResource OptionalText}" />
                                                 <TextBlock Text="{Binding Note}" Style="{StaticResource OptionalText}" Foreground="{StaticResource DimBrush}" />
                                             </StackPanel>

@@ -43,6 +43,9 @@ public sealed class MapMarker
     public MapLayer? Floor { get; init; }
     public bool IsHighlighted { get; init; }
 
+    // Drawn just below its place, because something else is on the very same spot.
+    public bool IsBelow { get; init; }
+
     // The item this is about, e.g. the key to a door.
     public string? ItemId { get; init; }
     public MapExtract? Extract { get; init; }
@@ -164,7 +167,7 @@ public sealed class MapScene
         var visible = Markers.Where(m => onScreen.Contains(m.Place)).OrderBy(m => m.IsHighlighted).ThenBy(m => m.Kind).ToList();
         foreach (var marker in visible)
         {
-            DrawMarker(canvas, view.ToScreen(marker.Place), marker, IsOnOtherFloor(marker), isSmall);
+            DrawMarker(canvas, ToScreen(marker, view), marker, IsOnOtherFloor(marker), isSmall);
         }
 
         DrawPin(canvas, view);
@@ -182,7 +185,7 @@ public sealed class MapScene
 
         const float reach = 11;
         return Markers
-            .Select(m => (Marker: m, Distance: SKPoint.Distance(view.ToScreen(m.Place), mouse)))
+            .Select(m => (Marker: m, Distance: SKPoint.Distance(ToScreen(m, view), mouse)))
             .Where(x => x.Distance <= reach)
             .OrderByDescending(x => x.Marker.Kind >= MarkerKind.Gun)
             .ThenBy(x => x.Distance)
@@ -198,6 +201,12 @@ public sealed class MapScene
         var topLeft = view.ToScreen(new SKPoint(area.Left, area.Top));
         var bottomRight = view.ToScreen(new SKPoint(area.Right, area.Bottom));
         return new SKRect(topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y);
+    }
+
+    private static SKPoint ToScreen(MapMarker marker, MapViewport view)
+    {
+        var place = view.ToScreen(marker.Place);
+        return marker.IsBelow ? new SKPoint(place.X, place.Y + 19) : place;
     }
 
     private void DrawAreas(SKCanvas canvas, MapViewport view, MapPicture picture)
@@ -411,7 +420,7 @@ public sealed class MapScene
     {
         var taken = visible
             .Where(m => m.Kind >= MarkerKind.Note)
-            .Select(m => view.ToScreen(m.Place))
+            .Select(m => ToScreen(m, view))
             .Select(p => SKRect.Create(p.X - 8, p.Y - 8, 16, 16))
             .ToList();
         if (Player is { } player)
@@ -431,7 +440,7 @@ public sealed class MapScene
                 continue;
             }
 
-            var place = view.ToScreen(marker.Place);
+            var place = ToScreen(marker, view);
             var width = font.MeasureText(marker.Name);
             var right = SKRect.Create(place.X + 13, place.Y - size / 2 - 2, width, size + 4);
             var left = SKRect.Create(place.X - 13 - width, right.Top, width, right.Height);

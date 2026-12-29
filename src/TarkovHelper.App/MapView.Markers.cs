@@ -137,7 +137,10 @@ public partial class MapView
         foreach (var quest in quests)
         {
             var text = string.Join("\n", quest.Keys.Select(k => $"Needs {RaidPlanner.ChoiceName(k)}").Prepend(quest.ObjectiveDescription));
-            markers.Add(Marker(MarkerKind.Quest, quest.Place, quest.QuestName, MapScene.QuestColor, text));
+
+            // A step that's about leaving through this very exit.
+            var isAtExit = markers.Exists(m => m.Kind is MarkerKind.Extract or MarkerKind.Transit && PmcSpawns.Distance(m.World, quest.Place) < 2);
+            markers.Add(Marker(MarkerKind.Quest, quest.Place, quest.QuestName, MapScene.QuestColor, text, isBelow: isAtExit));
 
             // Any that the marker itself would cover add nothing.
             markers.AddRange(quest.Place.Spots.Where(s => PmcSpawns.Distance(s, quest.Place) > 4)
@@ -239,8 +242,9 @@ public partial class MapView
 
     private MapLayer? FloorAt(float x, float y, float z) => MapCoordinateTransform.SelectLayer(x, y, z, CurrentCalibration!);
 
-    private MapMarker Marker(MarkerKind kind, MapPoint place, string name, SKColor color, string? details = null, string? itemId = null) => new()
+    private MapMarker Marker(MarkerKind kind, MapPoint place, string name, SKColor color, string? details = null, string? itemId = null, bool isBelow = false) => new()
     {
+        IsBelow = isBelow,
         Kind = kind,
         World = place,
         Place = Scene.ToMap(place.X, place.Z),

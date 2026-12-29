@@ -12,7 +12,7 @@ namespace TarkovHelper.App;
 // which bosses and spawns the map has.
 public partial class MapView
 {
-    private sealed record BossRow(string Name, double Percent, string Chance, string Stats, string Note, string? Picture);
+    private sealed record BossRow(string Name, double Percent, string Chance, string Stats, string Note, string? Picture, string Quests);
 
     // Where someone started stops mattering once they've had time to move.
     private static readonly TimeSpan SpawnsMatterFor = TimeSpan.FromMinutes(5);
@@ -275,7 +275,7 @@ public partial class MapView
         BossList.ItemsSource = details?.Bosses.OrderByDescending(b => b.Chance).Select(ToRow).ToList();
     }
 
-    private static BossRow ToRow(BossSpawn boss)
+    private BossRow ToRow(BossSpawn boss)
     {
         var notes = new List<string>();
         if (boss.IsTriggered)
@@ -318,7 +318,9 @@ public partial class MapView
             stats.Add($"With {string.Join(", ", company)}");
         }
         return new BossRow(
-            boss.Name, boss.Chance * 100, FormatPercent(boss.Chance), string.Join("\n", stats), string.Join(". ", notes), boss.PictureLink);
+            boss.Name, boss.Chance * 100, FormatPercent(boss.Chance), string.Join("\n", stats), string.Join(". ", notes), boss.PictureLink,
+            _currentMapName is not null && RaidPlanner.QuestsAbout(boss, _quests, _currentMapName) is { Count: > 0 } quests
+                ? $"For {string.Join(", ", quests)}" : string.Empty);
     }
 
     private static string DescribeClasses(List<int> classes) =>

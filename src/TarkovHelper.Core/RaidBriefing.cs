@@ -16,7 +16,8 @@ public record RaidBriefing(string Title, string ToBring, List<BriefingLine> Line
     public static RaidBriefing? Build(IEnumerable<QuestTask> tasks, string mapVariantName, MapDetails? details, GoonReport? goons = null)
     {
         var map = MapNames.BaseName(mapVariantName);
-        var plan = RaidPlanner.Build(tasks, map);
+        var active = tasks.Where(t => t.IsActive).ToList();
+        var plan = RaidPlanner.Build(active, map);
 
         // Most steps end in "on Customs", which the title says already.
         var onMap = $" on {MapNames.Display(map)}";
@@ -32,10 +33,11 @@ public record RaidBriefing(string Title, string ToBring, List<BriefingLine> Line
         var bosses = (details?.Bosses ?? new())
             .Where(b => !b.IsTriggered && b.Chance > 0)
             .GroupBy(b => b.Name)
-            .Select(g => (Name: g.Key, Chance: g.Max(b => b.Chance)))
-            .OrderByDescending(b => b.Chance)
+            .Select(g => (Name: g.Key, Chance: g.Max(b => b.Chance), IsWanted: g.Any(b => RaidPlanner.QuestsAbout(b, active, map).Count > 0)))
+            .OrderByDescending(b => b.IsWanted)
+            .ThenByDescending(b => b.Chance)
             .Take(MaxBosses)
-            .Select(b => $"{b.Name} {Math.Round(b.Chance * 100)}%")
+            .Select(b => $"{b.Name} {Math.Round(b.Chance * 100)}%" + (b.IsWanted ? " (for a quest)" : string.Empty))
             .ToList();
         if (bosses.Count > 0)
         {

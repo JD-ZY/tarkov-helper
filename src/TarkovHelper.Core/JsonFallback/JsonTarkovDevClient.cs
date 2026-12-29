@@ -70,11 +70,11 @@ public partial class JsonTarkovDevClient
         var translations = await FetchTranslationDictionaryAsync($"{BaseUrl}/{gameMode}/tasks_en", ct);
         var traderNames = await FetchTraderNamesAsync(gameMode, ct);
         var itemNames = await FetchItemNamesAsync(gameMode, ct);
-        var mapNames = await FetchMapNormalizedNamesAsync(gameMode, ct);
+        var mapsJson = await FetchJsonAsync($"{BaseUrl}/{gameMode}/maps", ct);
 
         var shortNames = await FetchItemNamesAsync(gameMode, ct, " ShortName");
 
-        return ParseTasks(tasksJson, translations, traderNames, itemNames, mapNames, shortNames);
+        return ParseTasks(tasksJson, translations, traderNames, itemNames, ParseMapNormalizedNames(mapsJson), shortNames, ParseExits(mapsJson));
     }
 
     // Every item with its flea and trader prices, keyed by item ID.
@@ -469,6 +469,41 @@ public partial class JsonTarkovDevClient
         return ParseMapNormalizedNames(mapsJson);
     }
 
+    // Where every extract and transit is, by map ID and the name quests use for it.
+    internal static Dictionary<(string Map, string Exit), JsonZoneDto> ParseExits(JsonElement mapsRoot)
+    {
+        var result = new Dictionary<(string Map, string Exit), JsonZoneDto>();
+        if (!mapsRoot.TryGetProperty("data", out var data) || !data.TryGetProperty("maps", out var maps))
+        {
+            return result;
+        }
+
+        var names = ParseMapNormalizedNames(mapsRoot);
+        foreach (var map in maps.EnumerateObject())
+        {
+            if (map.Value.TryGetProperty("extracts", out var extracts))
+            {
+                foreach (var extract in extracts.Deserialize<List<JsonExitDto>>(JsonOptions)!.Where(e => e.Name is not null))
+                {
+                    result.TryAdd((map.Name, extract.Name!), extract.In(map.Name));
+                }
+            }
+            if (map.Value.TryGetProperty("transits", out var transits))
+            {
+                // Quests say "WOO_TRANSIT_17" where the map has "WOO_TRANSIT_17_DESC".
+                foreach (var transit in transits.Deserialize<List<JsonExitDto>>(JsonOptions)!.Where(t => t.Description is not null))
+                {
+                    result.TryAdd((map.Name, transit.Description!.Replace("_DESC", string.Empty, StringComparison.Ordinal)), transit.In(map.Name));
+                    if (transit.Map is not null && names.TryGetValue(transit.Map, out var target))
+                    {
+                        result.TryAdd((map.Name, $"to {MapNames.Display(target)}"), transit.In(map.Name));
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
     // Internal (not private) so tests can feed captured JSON fixtures directly.
     internal static Dictionary<string, string> ParseMapNormalizedNames(JsonElement mapsRoot)
     {
@@ -721,6 +756,7 @@ public partial class JsonTarkovDevClient
                     BodyArmor = ArmorClassesOf(kinds, armorClasses, "Front_plate", "ArmorVest", "TacticalVest"),
                     HeadArmor = ArmorClassesOf(kinds, armorClasses, "Headwear", "FaceCover"),
                     Guards = BuildGuards(spawns, translations),
+                    MobIds = group.Select(b => b.Mob!).Concat(spawns.SelectMany(b => b.Escorts ?? new()).Select(e => e.Mob).OfType<string>()).Distinct().ToList(),
                     PictureLink = kinds.Select(k => k.Picture).FirstOrDefault(p => p is not null),
                     Loot = kinds.SelectMany(k => k.Items ?? new List<JsonMobLootDto>())
                         .Where(i => i.Id is not null && i.Attributes?.Prevalence >= 1)
@@ -946,7 +982,8 @@ public partial class JsonTarkovDevClient
         IReadOnlyDictionary<string, string> traderNames,
         IReadOnlyDictionary<string, string> itemNames,
         IReadOnlyDictionary<string, string>? mapNames = null,
-        IReadOnlyDictionary<string, string>? shortNames = null)
+        IReadOnlyDictionary<string, string>? shortNames = null,
+        IReadOnlyDictionary<(string Map, string Exit), JsonZoneDto>? exits = null)
     {
         mapNames ??= new Dictionary<string, string>();
         var result = new List<QuestTask>();
@@ -1016,7 +1053,8 @@ public partial class JsonTarkovDevClient
                     MarkerItem = o.MarkerItem is not null ? ToItem(o.MarkerItem) : null,
                     Maps = (o.Maps ?? new List<string>()).Select(id => BuildTaskMap(id, mapNames)).OfType<GameMap>()
                         .DistinctBy(m => m.NormalizedName).ToList(),
-                    Zones = BuildZones(o, mapNames),
+                    Zones = BuildZones(o, mapNames, exits, TransitTarget(o.Description is not null ? Translate(o.Description) : string.Empty)),
+                    TargetIds = o.TargetNames ?? new List<string>(),
                     Parts = (o.Item is not null && o.Type == "buildWeapon" ? new[] { o.Item } : Array.Empty<string>())
                         .Concat(o.ContainsAll ?? new List<string>()).Select(ToItem).ToList(),
                     Conditions = DescribeConditions(o, ItemName, ShortName),
@@ -1086,9 +1124,21 @@ public partial class JsonTarkovDevClient
     // the full dataset). Both represent "where might this objective be",
     // so callers that just want "candidate positions for this objective"
     // don't need to know which underlying field they came from.
-    private static List<ObjectiveZone> BuildZones(JsonObjectiveDto o, IReadOnlyDictionary<string, string> mapNames)
+    // "Use the transit from Customs to Factory (In one raid)" is "to Factory".
+    private static string? TransitTarget(string description) =>
+        TransitPattern.Match(description) is { Success: true } match ? match.Groups[1].Value : null;
+
+    private static readonly System.Text.RegularExpressions.Regex TransitPattern = new(@"^Use the transit from .+ (to .+?)(?: \(|$)");
+
+    private static List<ObjectiveZone> BuildZones(
+        JsonObjectiveDto o, IReadOnlyDictionary<string, string> mapNames, IReadOnlyDictionary<(string Map, string Exit), JsonZoneDto>? exits,
+        string? transitTarget)
     {
-        var zones = (o.Zones ?? new List<JsonZoneDto>())
+        // A step about leaving through a certain extract only has its name,
+        // and one about a transit sometimes only its description.
+        var exit = (o.ExitName ?? transitTarget) is not { } name || exits is null ? Array.Empty<JsonZoneDto>()
+            : (o.Maps ?? new List<string>()).Select(m => exits.GetValueOrDefault((m, name))).OfType<JsonZoneDto>();
+        var zones = (o.Zones ?? new List<JsonZoneDto>()).Concat(exit)
             .Where(z => z.Position is not null && z.Map is not null)
             .Select(z => new ObjectiveZone
             {
@@ -1450,6 +1500,13 @@ public partial class JsonTarkovDevClient
         [JsonPropertyName("items")]
         public List<string>? Items { get; set; }
 
+        // The game's own name for the extract or transit to use.
+        [JsonPropertyName("exitName")]
+        public string? ExitName { get; set; }
+
+        [JsonPropertyName("targetNames")]
+        public List<string>? TargetNames { get; set; }
+
         // For "useItem" objectives, instead of items.
         [JsonPropertyName("useAny")]
         public List<string>? UseAny { get; set; }
@@ -1499,7 +1556,19 @@ public partial class JsonTarkovDevClient
         public List<JsonPositionDto>? Positions { get; set; }
     }
 
-    private class JsonZoneDto
+    private class JsonExitDto : JsonZoneDto
+    {
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("description")]
+        public string? Description { get; set; }
+
+        // A transit's own "map" is where it goes.
+        public JsonZoneDto In(string map) => new() { Map = map, Position = Position, Outline = Outline, Top = Top, Bottom = Bottom };
+    }
+
+    internal class JsonZoneDto
     {
         [JsonPropertyName("map")]
         public string? Map { get; set; }
@@ -1838,7 +1907,7 @@ public partial class JsonTarkovDevClient
         public JsonPositionDto? Position { get; set; }
     }
 
-    private class JsonPositionDto
+    internal class JsonPositionDto
     {
         [JsonPropertyName("x")]
         public float X { get; set; }

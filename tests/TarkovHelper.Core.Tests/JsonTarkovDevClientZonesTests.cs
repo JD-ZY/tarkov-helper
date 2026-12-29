@@ -118,6 +118,34 @@ public class JsonTarkovDevClientZonesTests
         Assert.Equal(2, zones.Count);
     }
 
+    // Names as in the real data, where a transit's own "map" is where it goes.
+    [Fact]
+    public void ParseTasks_StepsAboutAnExitGetItsPlace()
+    {
+        var maps = JsonSerializer.Deserialize<JsonElement>("""
+            { "data": { "maps": { "m2": { "normalizedName": "the-lab" }, "m1": {
+                "extracts": [ { "name": "E7_car", "position": { "x": 1, "y": 2, "z": 3 } } ],
+                "transits": [ { "description": "STR_TRANSIT_4_DESC", "map": "m2", "position": { "x": 4, "y": 5, "z": 6 } } ] } } } }
+            """);
+        var tasks = JsonSerializer.Deserialize<JsonElement>("""
+            { "data": { "tasks": { "t": { "id": "t", "trader": "x", "objectives": [
+                { "id": "a", "type": "extract", "maps": ["m1"], "exitName": "E7_car" },
+                { "id": "b", "type": "extract", "maps": ["m1"], "exitName": "STR_TRANSIT_4" },
+                { "id": "c", "type": "extract", "maps": ["m1"], "exitName": "gone" },
+                { "id": "d", "type": "extract", "maps": ["m1"], "description": "Use the transit from Streets of Tarkov to The Lab (In one raid)" } ] } } } }
+            """);
+        var none = new Dictionary<string, string>();
+
+        var steps = JsonTarkovDevClient.ParseTasks(
+            tasks, none, none, none, new Dictionary<string, string> { ["m1"] = "streets-of-tarkov", ["m2"] = "interchange" },
+            exits: JsonTarkovDevClient.ParseExits(maps)).Single().Objectives;
+
+        Assert.Equal(("streets-of-tarkov", 1f), (Assert.Single(steps[0].Zones).MapNormalizedName, steps[0].Zones[0].X));
+        Assert.Equal(("streets-of-tarkov", 4f), (Assert.Single(steps[1].Zones).MapNormalizedName, steps[1].Zones[0].X));
+        Assert.Empty(steps[2].Zones);
+        Assert.Equal(4f, Assert.Single(steps[3].Zones).X);
+    }
+
     // Real bug reported by a user: the quest grid's Map column showed "Any
     // map" for every single quest. Root cause: JsonTaskDto never declared
     // a "map" property at all, so System.Text.Json silently dropped the
