@@ -37,7 +37,8 @@ auto-update themselves (see "Self-update" below).
 - Fetched data is cached in `%LocalAppData%\TarkovHelper\*.json` through
   `JsonCache`: refetched after 24 hours, falling back to the old copy if that
   fails. A `CacheSchemaVersion` bump in a repository forces a refetch when a
-  cached shape goes stale.
+  cached shape goes stale. `QuestStepTests` has the quest one's number in it.
+- `JsonTarkovDevClient` is split by topic (`.Traders.cs`, `.QuestNotes.cs`...).
 
 - Item pictures come with the app (`icons/`, made by `tools/IconDownloader`) and
   are also what item recognition matches against. `ItemPictureRepository`
@@ -59,6 +60,12 @@ One `MainWindow` with a page per topic, each in its own
   capture or otherwise from the anti-cheat.
 - `GlobalInputHook` runs on a thread of its own. On the UI thread, any slow
   moment in the app made the player's mouse lag in game.
+- The player can make everything bigger (`AppWindow.SetScale`). The map picture is
+  scaled back (`MapView.SetTextScale`), or it would go blurry.
+- A tick box in a `DataGrid` needs `UpdateSourceTrigger=PropertyChanged`, or its
+  change isn't passed on until the row is left.
+- `LinkButton` shows its `Content` as text, so bind that and don't put a
+  `TextBlock` in it.
 - Large grids must stay virtualized, grouping included, or a page takes a
   second to open.
 
@@ -79,6 +86,11 @@ The season's own rules:
 - Its flea market only takes euros, and `avg24hPrice` is in them. It's converted
   with the euro's base price. Few items have a season price; the normal PvP one
   is then shown, but always labelled as that (`NormalFleaPriceRub`).
+- `low24hPrice` in the season's items is the normal market's, in roubles. Don't use it.
+- It has its own "UN" extracts, and those replace the normal car extracts. Only one
+  of the two sets is right for a mode (`IsHeldByUn`).
+- The season page's text about UNTAR is written by hand for the season with ID
+  `6ae4930d8814ccf1cd045e5b`, and hidden in any other.
 - The "UN" car extracts cost euros. Which extracts are open isn't in the data.
 - UNTAR soldiers (four `untar*` mobs) are one entry in the boss list. Some of
   their areas have stray spots far from the rest (`BossLocation.Split`).
@@ -99,6 +111,8 @@ The season's own rules:
   faction and trader level in `PlayerCharacterRepository`) are per mode too.
   They're cleared when the file is older than the character
   (`ModeFiles.ClearIfOlderThan`), so don't rewrite those files without reason.
+- A new file with progress in it has to be added to `ProgressCopy.PerMode`, or it's
+  left out when the player saves their progress to a file.
 - `mode` is a required parameter on every `QuestRepository` method on purpose:
   a default value once let PvE progress be saved to the PvP files unnoticed.
 - `MainWindow` reloads quest data whenever `GameModeChanged` fires, so the
@@ -125,6 +139,18 @@ tarkov.dev's data that are easy to get wrong:
 - tarkov.dev doesn't say which extracts PvP Season has open; the UI warns about it.
 - The logs only record whole quests, never individual objectives. See
   "Quest steps".
+
+## What the player has, and gear
+
+- `Stash` holds how many the player has of things on the keep list, and which keys.
+  They enter it themselves. When the keep list needs fewer of something, a quest or
+  hideout level took it, so the count goes down too. That may only be done while
+  quests, hideout and stash are all from the same mode.
+- Loyalty levels are per trader (`PlayerCharacter.LevelWith`). The single
+  `TraderLevel` is from before that and only a fallback.
+- Which headsets fit under a helmet comes from both items' `conflictingItems`.
+  `blocksHeadphones` is false for nearly every helmet that does block them.
+- Shotgun damage in the data is per pellet.
 
 ## Quest steps
 
@@ -176,6 +202,15 @@ game's code or memory.
   from the data's `fleaMarket`. Items can need a higher level than the flea
   itself (`minLevelForFlea`).
 
+- Where a quest step counts is an area with an outline, a floor and a ceiling
+  (`ObjectiveZone`). A marker goes on one of the real spots, never on the average of
+  several. "Extract through X" steps only have the exit's internal name, and some
+  transit steps only their description (`ParseExits`).
+- A screenshot gives the height of the player's head, 1.45 m up (measured on 90 real
+  ones). An extract's height is the middle of its area, which can be 50 m high, so
+  don't say how far up those are.
+- `BossSpawn.MobIds` ties a boss to the quests that want it killed.
+
 ## The briefing while a map loads
 
 `MainWindow.Briefing.cs` shows `RaidBriefing` (Core, a short `RaidPlan` plus
@@ -187,6 +222,8 @@ bosses) on a card over the game.
 - Nothing says that early whether it's a Scav raid. The profile ID in the later
   `profileStatus` line does (a Scav's is one off the PMC's), and then the card
   goes away. PvE doesn't have that line.
+- The same card shows what's left to do when the player presses a key (default
+  Insert), see `RaidBriefing.DuringRaid`.
 - Checked against 214 real raids in the logs. Where the card sits on the
   loading screen was never tried on the real game.
 

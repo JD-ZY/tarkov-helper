@@ -12,10 +12,13 @@ your quests and raids by itself, and shows you where you are on the map.
 
 **During a raid**
 - Take a screenshot (Print Screen) and the map shows where you are, which way
-  you're facing, and how far away each extract is.
+  you're facing, and how far away each extract and quest step is, also when it's on
+  another floor.
 - Double-tap O and it shows only the extracts you've been given this raid.
-- Your quest steps, boss areas, mines and snipers, locked doors, loot, and where
-  other PMCs may have started.
+- The areas your quest steps count in, bosses, mines and snipers, locked doors and
+  which of them you have the key for, where items can lie around, and where other
+  PMCs may have started.
+- Press **Insert** to see what's left to do on this map over the game, nearest first.
 - While a map loads, a card shows your quests there, what to bring and which bosses
   there may be.
 - An optional small map on top of the game, for people with one screen. It's off
@@ -23,14 +26,21 @@ your quests and raids by itself, and shows you where you are on the map.
 - Quest steps tick themselves off when the game says you've finished one.
 
 **Between raids**
-- **Quests:** what's active, what you can start next, rewards, and which keys and
-  items each one needs.
-- **Raid plan:** pick a map to see what to do there and what to bring.
+- **Quests:** what's active, what you can start next, rewards, what each one needs
+  and what makes it fail.
+- **Raid plan:** pick a map to see what to do there, what to bring and which bosses
+  your quests want.
 - **Items:** point at an item in Tarkov and press **Alt+Left Click** to see what it's
   worth and whether a quest or your hideout needs it.
-- **Keep list:** everything you shouldn't sell yet.
+- **Keep list:** everything you shouldn't sell yet, and how many you have.
 - **Keys, ammo and hideout:** what each key opens, which rounds go through which
-  armour, and what your next upgrades need.
+  armour, and which upgrades you can build now.
+- **Gear:** compare weapons, armour, helmets, headsets, bags, medicine and more, and
+  see who sells them to you.
+- **Traders:** what the next loyalty level takes and gives.
+- **Season:** what's different in PvP Season, with a planner for its perks.
+- Search everything with **Ctrl+F**, make the text bigger, or save your progress to a
+  file for another PC.
 
 PvP, PvP Season and PvE each have their own progress, quests, bosses and prices.
 
