@@ -24,7 +24,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <!-- Bump on every release - UpdateChecker compares this against GitHub
          releases' tag names (vX.Y.Z) to decide whether an update is available. -->
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <Product>Tarkov Helper</Product>
     <Description>Tarkov Helper</Description>
