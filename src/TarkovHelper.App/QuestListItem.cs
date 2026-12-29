@@ -4,7 +4,13 @@ namespace TarkovHelper.App;
 
 public class QuestListItem
 {
-    public QuestListItem(QuestTask task) => Task = task;
+    private readonly bool _hasItems;
+
+    public QuestListItem(QuestTask task, bool hasItems)
+    {
+        Task = task;
+        _hasItems = hasItems;
+    }
 
     public QuestTask Task { get; }
     public string Name => Task.Name;
@@ -16,6 +22,7 @@ public class QuestListItem
         Task.Trader.Name,
         Task.Map?.Name ?? "Any map",
         Task.MinPlayerLevel > 1 ? $"Level {Task.MinPlayerLevel}" : null,
+        _hasItems ? "you have the items" : null,
     }.OfType<string>().Where(s => s.Length > 0));
 
     // "2/3" once a step is done. Optional steps don't count: the quest can be

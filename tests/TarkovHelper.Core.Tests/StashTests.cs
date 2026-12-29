@@ -38,6 +38,52 @@ public class StashTests
     }
 
     [Fact]
+    public void AHideoutLevel_IsReadyWithItsItemsStationsAndTraders()
+    {
+        var level = new HideoutLevel
+        {
+            Level = 2,
+            ItemRequirements =
+            {
+                new HideoutItemRequirement { Item = new Item { Id = "bolts" }, Count = 3 },
+                new HideoutItemRequirement { Item = new Item { Id = "5449016a4bdc2d6f028b456f" }, Count = 50000 },
+            },
+            StationRequirements = { new HideoutStationRequirement { StationId = "generator", Level = 1 } },
+            TraderRequirements = { new HideoutTraderRequirement { TraderName = "Mechanic", Level = 2 } },
+        };
+        var generator = new HideoutStation { Id = "generator" };
+        var character = new PlayerCharacter();
+        var stash = new Stash();
+
+        Assert.Equal(HideoutState.Blocked, State());
+        generator.CurrentLevel = 1;
+        Assert.Equal(HideoutState.Blocked, State());
+        character.TraderLevels["Mechanic"] = 2;
+        Assert.Equal(HideoutState.NeedsItems, State());
+        stash.Set("bolts", 3, Array.Empty<KeepListEntry>());
+        Assert.Equal(HideoutState.Ready, State());
+
+        HideoutState State() => HideoutGuide.StateOf(level, new[] { generator }, character, stash);
+    }
+
+    [Fact]
+    public void HasItemsFor_NeedsEverythingAQuestTakes()
+    {
+        var quest = new QuestTask
+        {
+            Name = "Shortage",
+            Objectives = { new TaskObjective { Id = "1", Type = "giveItem", Count = 3, Items = { new Item { Id = "salewa", Name = "Salewa" } } } },
+        };
+        var stash = new Stash();
+        Assert.False(stash.HasItemsFor(quest));
+        stash.Set("salewa", 2, Array.Empty<KeepListEntry>());
+        Assert.False(stash.HasItemsFor(quest));
+        stash.Set("salewa", 3, Array.Empty<KeepListEntry>());
+        Assert.True(stash.HasItemsFor(quest));
+        Assert.False(stash.HasItemsFor(new QuestTask { Name = "Walk" }));
+    }
+
+    [Fact]
     public void Counts_AreKeptPerModeAndClearedForANewCharacter()
     {
         var folder = Directory.CreateTempSubdirectory().FullName;

@@ -634,7 +634,16 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Style="{StaticResource Card}" Width="318" Margin="0,0,12,12">
+                                        <Border Width="318" Margin="0,0,12,12">
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding State}" Value="Ready">
+                                                            <Setter Property="BorderBrush" Value="{StaticResource GoodBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
                                             <StackPanel>
                                                 <DockPanel>
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -647,6 +656,7 @@
                                                         <TextBlock Text="{Binding NextLevelStatus}" Foreground="{StaticResource DimBrush}" />
                                                     </StackPanel>
                                                 </DockPanel>
+                                                <TextBlock Text="{Binding StateText}" Style="{StaticResource OptionalText}" Foreground="{StaticResource GoodBrush}" FontWeight="SemiBold" Margin="0,4,0,0" />
                                                 <ItemsControl ItemsSource="{Binding NextItems}" Margin="0,8,0,0" Focusable="False">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
@@ -654,12 +664,41 @@
                                                                 <Border Width="28" Height="28" Background="{StaticResource WindowBrush}" Margin="0,0,9,0">
                                                                     <Image Source="{Binding ItemId, Converter={StaticResource ItemIcons}}" />
                                                                 </Border>
-                                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                <Button Content="{Binding Text}" Click="OnHideoutItemClick" VerticalAlignment="Center" ToolTip="Prices, where to get it, and how many you have">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                                                                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding HasEnough}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                </Button>
                                                             </DockPanel>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-                                                <TextBlock Text="{Binding NextOther}" Style="{StaticResource OptionalText}" Foreground="{StaticResource DimBrush}" Margin="0,6,0,0" />
+                                                <ItemsControl ItemsSource="{Binding NextRequirements}" Margin="0,6,0,0" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{StaticResource DimBrush}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                                                                                <Setter Property="ToolTip" Value="You don't have this yet" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
                                                 <TextBlock Text="{Binding NextGives}" Style="{StaticResource OptionalText}" Foreground="{StaticResource GoodBrush}" Margin="0,6,0,0" />
                                             </StackPanel>
                                         </Border>

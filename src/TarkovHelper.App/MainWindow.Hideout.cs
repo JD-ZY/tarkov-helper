@@ -44,10 +44,22 @@ public partial class MainWindow
             return;
         }
 
-        HideoutStatusText.Text = $"Your {ModeName(_allStationsMode)} hideout: {_allStations.Sum(s => s.CurrentLevel)} of {_allStations.Sum(s => s.Levels.Count)} levels built. " +
-            "Set each station's level with + and -. Tarkov doesn't record them where this app can read them.";
-        HideoutList.ItemsSource = _allStations.OrderBy(s => s.Name).Select(s => new HideoutStationRow(s, _trades)).ToList();
+        // The ones that can be built come first, but otherwise nothing moves
+        // around while the player is setting levels.
+        var rows = _allStations
+            .Select(s => new HideoutStationRow(s, _allStations, _trades, _character, _stash))
+            .OrderByDescending(r => r.State == HideoutState.Ready)
+            .ThenBy(r => r.Name)
+            .ToList();
+        var ready = rows.Count(r => r.State == HideoutState.Ready);
+        HideoutStatusText.Text = $"Your {ModeName(_allStationsMode)} hideout: {_allStations.Sum(s => s.CurrentLevel)} of {_allStations.Sum(s => s.Levels.Count)} levels built" +
+            (ready > 0 ? $", {ready} ready to build" : string.Empty) + ". " +
+            "Set each station's level with + and -. Tarkov doesn't record them where this app can read them. Items turn green once you've counted enough of them.";
+        HideoutList.ItemsSource = rows;
     }
+
+    private void OnHideoutItemClick(object sender, RoutedEventArgs e) =>
+        ShowItem(((sender as FrameworkElement)?.DataContext as HideoutStationRow.NeededItem)?.ItemId);
 
     private void OnHideoutUpClick(object sender, RoutedEventArgs e) => ChangeHideoutLevel(sender, 1);
 
@@ -60,15 +72,15 @@ public partial class MainWindow
             return;
         }
 
-        var before = row.CurrentLevel;
-        row.CurrentLevel += change;
-        if (row.CurrentLevel == before)
+        var level = Math.Clamp(row.CurrentLevel + change, 0, row.MaxLevel);
+        if (level == row.CurrentLevel)
         {
             return;
         }
 
-        _hideoutRepository.SetStationLevel(row.Station.Id, row.CurrentLevel, _allStationsMode);
+        row.Station.CurrentLevel = level;
+        _hideoutRepository.SetStationLevel(row.Station.Id, level, _allStationsMode);
         RebuildKeepList();
-        HideoutStatusText.Text = $"{row.Name} set to level {row.CurrentLevel}. The keep list has been updated.";
+        RefreshHideout();
     }
 }

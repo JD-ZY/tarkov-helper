@@ -22,6 +22,12 @@ public class Stash
     // For a choice of items, all of them together.
     public int CountFor(KeepListEntry entry) => entry.Items.Sum(i => CountOf(i.Id));
 
+    // Whether the player has everything a quest will take from them. False if
+    // it doesn't take anything.
+    public bool HasItemsFor(QuestTask task) =>
+        !task.IsComplete && Items.Count > 0 && KeepList.ItemsUsedUp(task) is { Count: > 0 } uses &&
+        uses.TrueForAll(u => u.Items.Sum(i => CountOf(i.Id)) >= u.Count);
+
     public void Set(string itemId, int have, IReadOnlyCollection<KeepListEntry> keepList)
     {
         if (have <= 0)

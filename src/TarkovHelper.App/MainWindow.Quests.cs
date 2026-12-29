@@ -84,7 +84,7 @@ public partial class MainWindow
             .OrderByDescending(t => t.IsActive)
             .ThenBy(t => t.MinPlayerLevel ?? 0)
             .ThenBy(t => t.Name)
-            .Select(t => new QuestListItem(t))
+            .Select(t => new QuestListItem(t, _stash.HasItemsFor(t)))
             .ToList();
 
         // The rows are rebuilt every time, so carry the selection (and with
@@ -180,7 +180,8 @@ public partial class MainWindow
                 .Select(i => (i.Name, (Action)(() => ShowItem(i.Id)))));
             AddLinks(QuestDetailsBody, "Items used up", KeepList.ItemsUsedUp(task)
                 .Select(use => (
-                    $"{use.Count}x {RaidPlanner.ChoiceName(use.Items)}" + (use.FoundInRaid ? " (found in raid)" : string.Empty),
+                    $"{use.Count}x {RaidPlanner.ChoiceName(use.Items)}" + (use.FoundInRaid ? " (found in raid)" : string.Empty) +
+                        (use.Items.Sum(i => _stash.CountOf(i.Id)) is > 0 and var have ? $", you have {have}" : string.Empty),
                     (Action)(() => ShowItem(use.Items[0].Id)))));
         }
 

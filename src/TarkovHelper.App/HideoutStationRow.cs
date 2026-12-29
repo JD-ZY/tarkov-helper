@@ -1,62 +1,67 @@
-using System.ComponentModel;
+using TarkovHelper.Core;
 using TarkovHelper.Core.Models;
 
 namespace TarkovHelper.App;
 
-public class HideoutStationRow : INotifyPropertyChanged
+public class HideoutStationRow
 {
-    public sealed record NeededItem(string? ItemId, string Text);
+    public sealed record NeededItem(string? ItemId, string Text, bool HasEnough);
 
-    private readonly List<ItemTrade> _crafts;
+    public sealed record Requirement(string Text, bool IsMissing);
 
-    public HideoutStationRow(HideoutStation station, IEnumerable<ItemTrade> trades)
+    public HideoutStationRow(
+        HideoutStation station, IReadOnlyCollection<HideoutStation> stations, IEnumerable<ItemTrade> trades, PlayerCharacter character, Stash stash)
     {
         Station = station;
-        _crafts = trades.Where(t => t.IsCraft && t.Source == station.Name).ToList();
-    }
-
-    public HideoutStation Station { get; }
-
-    public string Name => Station.Name;
-    public int MaxLevel => Station.Levels.Count > 0 ? Station.Levels.Max(l => l.Level) : 0;
-
-    public int CurrentLevel
-    {
-        get => Station.CurrentLevel;
-        set
+        MaxLevel = station.Levels.Count > 0 ? station.Levels.Max(l => l.Level) : 0;
+        if (station.Levels.Find(l => l.Level == CurrentLevel + 1) is not { } next)
         {
-            Station.CurrentLevel = Math.Clamp(value, 0, MaxLevel);
-
-            // Empty name = every property: what the next level needs follows
-            // from this one.
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+            NextLevelStatus = "Fully built";
+            return;
         }
-    }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+        NextLevelStatus = $"For level {next.Level} of {MaxLevel}:";
+        State = HideoutGuide.StateOf(next, stations, character, stash);
+        StateText = State == HideoutState.Ready ? (next.SkillRequirements.Count > 0 ? "Ready to build, if your skills are high enough" : "Ready to build") : string.Empty;
 
-    private HideoutLevel? Next => Station.Levels.Find(l => l.Level == CurrentLevel + 1);
+        NextItems = next.ItemRequirements
+            .Select(r => new NeededItem(
+                r.Item.Id,
+                $"{r.Count:N0}x {r.Item.Name}" + (r.FoundInRaid ? " (found in raid)" : string.Empty) +
+                    (!KeepList.IsCurrency(r.Item.Id) && stash.CountOf(r.Item.Id) is > 0 and var have && have < r.Count ? $", have {have}" : string.Empty),
+                !KeepList.IsCurrency(r.Item.Id) && HideoutGuide.HasEnough(r, stash)))
+            .ToList();
 
-    public string NextLevelStatus => Next is null ? "Fully built" : $"For level {CurrentLevel + 1} of {MaxLevel}:";
+        NextRequirements = next.StationRequirements
+            .Select(r => new Requirement($"{r.StationName ?? r.StationId} level {r.Level}", !HideoutGuide.IsMet(r, stations)))
+            .Concat(next.TraderRequirements.Select(r => new Requirement($"{r.TraderName} loyalty level {r.Level}", !HideoutGuide.IsMet(r, character))))
+            .Concat(next.SkillRequirements.Select(s => new Requirement(s, false)))
+            .ToList();
+        if (next.BuildSeconds > 0)
+        {
+            NextRequirements.Add(new Requirement($"Takes {DescribeTime(next.BuildSeconds)} to build", false));
+        }
 
-    public List<NeededItem> NextItems => (Next?.ItemRequirements ?? new())
-        .Select(r => new NeededItem(r.Item.Id, $"{r.Count:N0}x {r.Item.Name}" + (r.FoundInRaid ? " (found in raid)" : string.Empty)))
-        .ToList();
-
-    public string NextOther => string.Join("\n", (Next?.StationRequirements ?? new())
-        .Select(r => $"{r.StationName ?? r.StationId} level {r.Level}")
-        .Concat((Next?.TraderRequirements ?? new()).Select(r => $"{r.TraderName} loyalty level {r.Level}"))
-        .Concat(Next?.SkillRequirements ?? new())
-        .Concat(Next is { BuildSeconds: > 0 and var seconds } ? new[] { $"Takes {DescribeTime(seconds)} to build" } : Array.Empty<string>()));
-
-    // What building it is good for.
-    public string NextGives => string.Join("\n", (Next?.Bonuses ?? new())
-        .Concat(_crafts.Count(c => c.Level == CurrentLevel + 1) switch
+        NextGives = string.Join("\n", next.Bonuses.Concat(trades.Count(t => t.IsCraft && t.Source == station.Name && t.Level == next.Level) switch
         {
             0 => Array.Empty<string>(),
             1 => new[] { "1 new thing to craft" },
             var n => new[] { $"{n} new things to craft" },
         }));
+    }
+
+    public HideoutStation Station { get; }
+    public string Name => Station.Name;
+    public int CurrentLevel => Station.CurrentLevel;
+    public int MaxLevel { get; }
+    public string NextLevelStatus { get; }
+    public HideoutState? State { get; }
+    public string StateText { get; } = string.Empty;
+    public List<NeededItem> NextItems { get; } = new();
+    public List<Requirement> NextRequirements { get; } = new();
+
+    // What building it is good for.
+    public string NextGives { get; } = string.Empty;
 
     private static string DescribeTime(int seconds) =>
         seconds < 3600 ? $"{seconds / 60} minutes" : seconds == 3600 ? "1 hour" : $"{seconds / 3600.0:0.#} hours";
