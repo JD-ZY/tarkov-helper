@@ -13,6 +13,7 @@ public enum MarkerKind
     Gun,
     Switch,
     Lock,
+    Padlock,
     BtrStop,
     Spawn,
     Item,
@@ -42,6 +43,8 @@ public sealed class MapMarker
     public MapExtract? Extract { get; init; }
 }
 
+public sealed record HazardShape(SKPath Outline, SKColor Color, bool IsDashed = false);
+
 public sealed record BossArea(SKPoint Center, float Radius, List<string> Names);
 
 public sealed record PlaceName(SKPoint Place, string Text, float Rotation, float Size);
@@ -67,6 +70,7 @@ public sealed class MapScene
     public static readonly SKColor MineColor = new(0xFF, 0x4A, 0x42);
     public static readonly SKColor SniperColor = new(0xFF, 0xA8, 0x36);
     public static readonly SKColor BossColor = new(0xD0, 0x8C, 0xFF);
+    public static readonly SKColor MortarColor = new(0xE4, 0xC7, 0xA8);
     public static readonly SKColor SpawnColor = new(0x5B, 0xA9, 0xFF);
     public static readonly SKColor PlainColor = new(0xC9, 0xC6, 0xBA);
     public static readonly SKColor GoodLootColor = new(0xFF, 0x6B, 0x5E);
@@ -86,7 +90,7 @@ public sealed class MapScene
     public float UnitsPerMetre { get; private set; } = 1;
 
     public List<MapMarker> Markers { get; set; } = new();
-    public List<(SKPath Outline, SKColor Color)> Hazards { get; set; } = new();
+    public List<HazardShape> Hazards { get; set; } = new();
     public List<BossArea> Bosses { get; set; } = new();
     public List<PlaceName> PlaceNames { get; set; } = new();
     public List<SKPoint> Trail { get; set; } = new();
@@ -201,10 +205,14 @@ public sealed class MapScene
         canvas.ClipRect(ToScreen(SKRect.Create(picture.Width, picture.Height), view));
         canvas.Translate(view.Width / 2 - view.Center.X * view.Scale, view.Height / 2 - view.Center.Y * view.Scale);
         canvas.Scale(view.Scale);
-        foreach (var (outline, color) in Hazards)
+        using var dashes = SKPathEffect.CreateDash(new[] { 7 / view.Scale, 5 / view.Scale }, 0);
+        foreach (var (outline, color, isDashed) in Hazards)
         {
-            using var fill = new SKPaint { Color = color.WithAlpha(55), IsAntialias = true };
-            using var edge = new SKPaint { Color = color.WithAlpha(170), IsAntialias = true, IsStroke = true, StrokeWidth = 1.2f / view.Scale };
+            using var fill = new SKPaint { Color = color.WithAlpha(isDashed ? (byte)22 : (byte)55), IsAntialias = true };
+            using var edge = new SKPaint
+            {
+                Color = color.WithAlpha(170), IsAntialias = true, IsStroke = true, StrokeWidth = 1.2f / view.Scale, PathEffect = isDashed ? dashes : null,
+            };
             if (!IsTooBigToFill(outline.Bounds.Width, picture))
             {
                 canvas.DrawPath(outline, fill);
@@ -263,7 +271,7 @@ public sealed class MapScene
         MarkerKind.Extract => "\uE805",
         MarkerKind.Transit => "\uE8AB",
         MarkerKind.Quest => "\uE7C1",
-        MarkerKind.Lock => "\uE72E",
+        MarkerKind.Lock or MarkerKind.Padlock => "\uE72E",
         MarkerKind.Switch => "\uE7E8",
         MarkerKind.Gun => "\uE7C9",
         MarkerKind.BtrStop => "\uE806",
@@ -408,7 +416,7 @@ public sealed class MapScene
         using var font = new SKFont(TextFace, size);
         foreach (var marker in visible.OrderByDescending(m => m.IsHighlighted).ThenByDescending(m => m.Kind))
         {
-            if (marker.Kind is MarkerKind.OtherLoot or MarkerKind.BestLoot or MarkerKind.Spawn or MarkerKind.Item || (marker.Kind < MarkerKind.Transit && (!isClose || isSmall)))
+            if (marker.Kind is MarkerKind.OtherLoot or MarkerKind.BestLoot or MarkerKind.Spawn or MarkerKind.Item or MarkerKind.Padlock || (marker.Kind < MarkerKind.Transit && (!isClose || isSmall)))
             {
                 continue;
             }

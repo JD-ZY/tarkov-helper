@@ -50,6 +50,8 @@ public class DisplaySettings
     public bool ShowDangers { get; set; } = true;
     public bool ShowBosses { get; set; } = true;
     public bool ShowLocks { get; set; }
+    public bool ShowPadlocks { get; set; }
+    public bool ShowMortars { get; set; } = true;
     public bool ShowSwitches { get; set; } = true;
     public bool ShowGuns { get; set; }
     public bool ShowTrail { get; set; } = true;

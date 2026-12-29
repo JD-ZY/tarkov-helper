@@ -42,6 +42,23 @@ public class BossAndExtractDataTests
     private static JsonElement Root(string json) => JsonDocument.Parse(json).RootElement;
 
     [Fact]
+    public void MapDetails_HaveMortarZonesAndPadlocks()
+    {
+        var maps = JsonTarkovDevClient.ParseMapDetails(Root("""
+            { "data": { "maps": {
+                "1": { "normalizedName": "customs",
+                    "artillery": { "zones": [ { "id": "13", "outline": [ { "x": 49.5, "z": -48.5 }, { "x": 248.5, "z": -48.5 }, { "x": 248.5, "z": -195.5 } ] }, { "id": "14" } ] },
+                    "padlocks": [ { "id": "a", "position": { "x": 196.15, "y": 8.68, "z": -130.81 } }, { "id": "b" } ] },
+                "2": { "normalizedName": "the-lab", "artillery": {} } } } }
+            """), new Dictionary<string, string>());
+
+        Assert.Equal(3, Assert.Single(maps["customs"].MortarZones).Outline.Count);
+        Assert.Equal(8.68f, Assert.Single(maps["customs"].Padlocks).Y);
+        Assert.Empty(maps["the-lab"].MortarZones);
+        Assert.Empty(maps["the-lab"].Padlocks);
+    }
+
+    [Fact]
     public void Bosses_HaveHealthArmorAndGuards()
     {
         var classes = JsonTarkovDevClient.ParseArmorClasses(Root("""

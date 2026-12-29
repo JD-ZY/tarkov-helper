@@ -19,6 +19,10 @@ public partial class MapView
     private readonly CheckBox _spawnsCheckBox = new();
     private readonly CheckBox _locksCheckBox = new();
 
+    // Only PvP Season has these.
+    private readonly CheckBox _mortarsCheckBox = new();
+    private readonly CheckBox _padlocksCheckBox = new();
+
     private void SetUpLayers()
     {
         var d = _display;
@@ -27,8 +31,10 @@ public partial class MapView
         AddLayer("My quests", MapScene.QuestColor, null, d.ShowQuests, v => d.ShowQuests = v);
         AddLayer("Boss areas", MapScene.BossColor, null, d.ShowBosses, v => d.ShowBosses = v);
         AddLayer("Mines and snipers", MapScene.MineColor, "Red for mines and traps, orange for snipers", d.ShowDangers, v => d.ShowDangers = v);
+        AddLayer("Mortar strikes", MapScene.MortarColor, "The areas shells can land in this season", d.ShowMortars, v => d.ShowMortars = v, _mortarsCheckBox);
         AddLayer("PMC spawns", MapScene.SpawnColor, "Where PMCs can start. Comes on by itself for the first 5 minutes of a raid.", false, _ => UpdateSpawns(), _spawnsCheckBox);
         AddLayer("Locked doors", MapScene.PlainColor, "Point at one to see which key it needs", d.ShowLocks, v => d.ShowLocks = v, _locksCheckBox);
+        AddLayer("Padlocks", MapScene.PlainColor, "Opened with a multitool, if you have the Lockpicker perk", d.ShowPadlocks, v => d.ShowPadlocks = v, _padlocksCheckBox);
         AddLayer("Switches", MapScene.PlainColor, "Power, alarms and extract levers", d.ShowSwitches, v => d.ShowSwitches = v);
         AddLayer("Mounted guns and BTR stops", MapScene.PlainColor, null, d.ShowGuns, v => d.ShowGuns = v);
         AddLayer("Items I need", MapScene.ItemColor, "Where things for your quests and next hideout upgrades can lie around", d.ShowWantedItems, v => d.ShowWantedItems = v);
@@ -143,6 +149,12 @@ public partial class MapView
                 l.KeyId)));
         }
 
+        if (_display.ShowPadlocks && IsSeason)
+        {
+            markers.AddRange(details.Padlocks.Select(p => Marker(
+                MarkerKind.Padlock, p, "Padlock", MapScene.PlainColor, "A multitool opens it if you have the Lockpicker perk")));
+        }
+
         if (_display.ShowSwitches)
         {
             markers.AddRange(details.Switches.Select(s => Marker(MarkerKind.Switch, s, s.Name, MapScene.PlainColor, "Switch")));
@@ -173,12 +185,20 @@ public partial class MapView
         Scene.Markers = markers;
         Scene.Hazards.ForEach(h => h.Outline.Dispose());
         Scene.Hazards = _display.ShowDangers
-            ? details.Hazards.Select(h => (OutlineOf(h), h.Type == "sniper" ? MapScene.SniperColor : MapScene.MineColor)).ToList()
+            ? details.Hazards.Select(h => new HazardShape(OutlineOf(h), h.Type == "sniper" ? MapScene.SniperColor : MapScene.MineColor)).ToList()
             : new();
+        var mortars = _display.ShowMortars && IsSeason ? details.MortarZones : new();
+        Scene.Hazards.AddRange(mortars.Select(z => new HazardShape(OutlineOf(z), MapScene.MortarColor, IsDashed: true)));
         Scene.Bosses = _display.ShowBosses ? BossAreas(details) : new();
         Scene.PlaceNames = _display.ShowPlaceNames
             ? CurrentCalibration.Pois.Select(p => new PlaceName(Scene.ToMap(p.X, p.Z), p.Text, p.RotationDegrees, p.Size)).ToList()
             : new();
+
+        // A few are partly or wholly past the edge of the map.
+        Scene.PlaceNames.AddRange(mortars
+            .Select(z => Scene.ToMap(z.Outline.Average(p => p.X), z.Outline.Average(p => p.Z)))
+            .Where(p => p.X > 0 && p.Y > 0 && p.X < Scene.Picture.Width && p.Y < Scene.Picture.Height)
+            .Select(p => new PlaceName(p, "Mortar strikes", 0, 75)));
         Redraw();
     }
 

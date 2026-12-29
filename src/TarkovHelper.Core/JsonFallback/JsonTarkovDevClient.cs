@@ -596,6 +596,11 @@ public partial class JsonTarkovDevClient
                     .Where(h => h.HazardType is not null && h.Outline is { Count: >= 3 })
                     .Select(h => new HazardZone { Type = h.HazardType!, Outline = ToPoints(h.Outline) })
                     .ToList(),
+                MortarZones = (dto.Artillery?.Zones ?? new List<JsonHazardDto>())
+                    .Where(z => z.Outline is { Count: >= 3 })
+                    .Select(z => new HazardZone { Type = "mortar", Outline = ToPoints(z.Outline) })
+                    .ToList(),
+                Padlocks = ToPoints((dto.Padlocks ?? new List<JsonSpawnDto>()).Select(p => p.Position).OfType<JsonPositionDto>().ToList()),
                 Bosses = BuildBosses(dto, translations, mobs, armorClasses ?? new Dictionary<string, int>()),
                 Players = dto.Players ?? string.Empty,
                 PmcSpawns = PmcSpawns.Group(ToPoints((dto.Spawns ?? new List<JsonSpawnDto>())
@@ -1493,6 +1498,12 @@ public partial class JsonTarkovDevClient
         [JsonPropertyName("hazards")]
         public List<JsonHazardDto>? Hazards { get; set; }
 
+        [JsonPropertyName("artillery")]
+        public JsonArtilleryDto? Artillery { get; set; }
+
+        [JsonPropertyName("padlocks")]
+        public List<JsonSpawnDto>? Padlocks { get; set; }
+
         [JsonPropertyName("bosses")]
         public List<JsonBossDto>? Bosses { get; set; }
 
@@ -1586,6 +1597,12 @@ public partial class JsonTarkovDevClient
         // "player" is for real players; the rest is for bots.
         [JsonPropertyName("categories")]
         public List<string>? Categories { get; set; }
+    }
+
+    private class JsonArtilleryDto
+    {
+        [JsonPropertyName("zones")]
+        public List<JsonHazardDto>? Zones { get; set; }
     }
 
     private class JsonHazardDto

@@ -46,9 +46,12 @@ public partial class MapView
         UpdateCurrentExtracts();
     }
 
+    private bool IsSeason => _gameMode == GameMode.PvpSeason;
+
     public void SetGameMode(GameMode mode)
     {
         _gameMode = mode;
+        _mortarsCheckBox.Visibility = _padlocksCheckBox.Visibility = IsSeason ? Visibility.Visible : Visibility.Collapsed;
         UpdateCurrentExtracts();
         _ = LoadExtractsAsync(mode);
         _ = LoadMapDetailsAsync(mode);

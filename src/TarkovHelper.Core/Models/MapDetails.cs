@@ -117,6 +117,12 @@ public class MapDetails
     // Ways to walk to another map.
     public List<MapPlace> Transits { get; set; } = new();
     public List<LockedDoor> Locks { get; set; } = new();
+
+    // Only one of PvP Season's perks opens these.
+    public List<MapPoint> Padlocks { get; set; } = new();
+
+    // Where mortar strikes can land, in seasons that have them.
+    public List<HazardZone> MortarZones { get; set; } = new();
     public List<MapPlace> Switches { get; set; } = new();
     public List<MapPlace> MountedGuns { get; set; } = new();
     public List<MapPlace> BtrStops { get; set; } = new();
