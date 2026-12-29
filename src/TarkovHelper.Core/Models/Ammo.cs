@@ -33,7 +33,9 @@ public class Ammo
     // opaque grouping key here rather than parsed into a strong type.
     public required string Caliber { get; init; }
 
+    // Of one pellet, for shotgun shells that have several.
     public required int Damage { get; init; }
+    public int Pellets { get; init; } = 1;
     public required int ArmorDamage { get; init; }
     public required int PenetrationPower { get; init; }
     public required double FragmentationChance { get; init; }

@@ -429,7 +429,7 @@
                     <DockPanel Margin="24,18,24,16">
                         <TextBlock DockPanel.Dock="Top" Text="Ammo" Style="{StaticResource PageTitle}" />
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageHint}"
-                                   Text="2 to 6 are armour classes, before the armour has been hit: ● goes through, ◐ sometimes does, ○ is stopped. A rule of thumb from the community, not an official figure." />
+                                   Text="2 to 6 are armour classes, before the armour has been hit: ● goes through, ◐ sometimes does, ○ is stopped. A rule of thumb from the community, not an official figure. Chest hits is how many it takes to kill a player whose armour doesn't stop them." />
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                             <TextBox x:Name="AmmoSearchBox" Width="220" Height="33" Tag="Search ammo" TextChanged="OnAmmoFilterChanged" />
                             <ComboBox x:Name="AmmoCaliberComboBox" Width="170" Height="33" Margin="8,0,0,0" SelectionChanged="OnAmmoFilterChanged" AutomationProperties.Name="Calibre" />
@@ -464,8 +464,9 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Round" Binding="{Binding Name}" Width="120" MinWidth="110" />
-                                <DataGridTextColumn Header="Damage" Binding="{Binding Damage}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Round" Binding="{Binding NameText}" SortMemberPath="Name" Width="140" MinWidth="110" />
+                                <DataGridTextColumn Header="Damage" Binding="{Binding DamageText}" SortMemberPath="Damage" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Chest hits" Binding="{Binding ChestHitsText}" SortMemberPath="ChestHits" Width="Auto" MinWidth="70" />
                                 <DataGridTextColumn Header="Penetration" Binding="{Binding PenetrationPower}" Width="Auto" MinWidth="70" />
                                 <DataGridTextColumn Header="2" Binding="{Binding Class2}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
                                 <DataGridTextColumn Header="3" Binding="{Binding Class3}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
@@ -473,8 +474,7 @@
                                 <DataGridTextColumn Header="5" Binding="{Binding Class5}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
                                 <DataGridTextColumn Header="6" Binding="{Binding Class6}" SortMemberPath="PenetrationPower" ElementStyle="{StaticResource Rating}" Width="40" MinWidth="40" />
                                 <DataGridTextColumn Header="Armour dmg" Binding="{Binding ArmorDamage}" Width="Auto" MinWidth="70" />
-                                <DataGridTextColumn Header="Speed (m/s)" Binding="{Binding InitialSpeed}" Width="Auto" />
-                                <DataGridTextColumn Header="Tracer" Binding="{Binding Tracer}" Width="Auto" MinWidth="70" />
+                                <DataGridTextColumn Header="Speed" Binding="{Binding InitialSpeed}" Width="Auto" MinWidth="60" />
                                 <DataGridTextColumn Header="Sold by" Binding="{Binding TraderOffers}" Width="*" MinWidth="150">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">

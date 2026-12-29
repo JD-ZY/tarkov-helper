@@ -11,11 +11,14 @@ public class AmmoRow
 
     public string Name => AmmoData.ShortName;
     public string Caliber => Calibers.NameOf(AmmoData.Caliber);
-    public int Damage => AmmoData.Damage;
+    public int Damage => AmmoData.Damage * AmmoData.Pellets;
+    public string DamageText => AmmoData.Pellets > 1 ? $"{AmmoData.Pellets} x {AmmoData.Damage}" : $"{AmmoData.Damage}";
+    public int ChestHits => AmmoGuide.ChestHits(AmmoData.Damage);
+    public string ChestHitsText => AmmoData.Pellets > 1 ? $"{ChestHits} of {AmmoData.Pellets}" : $"{ChestHits}";
     public int ArmorDamage => AmmoData.ArmorDamage;
     public int PenetrationPower => AmmoData.PenetrationPower;
     public double InitialSpeed => AmmoData.InitialSpeed;
-    public string Tracer => AmmoData.Tracer ? "Yes" : "";
+    public string NameText => AmmoData.Tracer ? $"{Name} (tracer)" : Name;
 
     // The page explains the symbols.
     public string Class2 => Symbol(2);

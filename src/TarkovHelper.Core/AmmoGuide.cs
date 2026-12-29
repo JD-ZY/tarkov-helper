@@ -12,6 +12,13 @@ public enum ArmorResult
 // Plain-language reading of ammo stats for players who don't know the numbers.
 public static class AmmoGuide
 {
+    // How much a player's chest can take.
+    private const int ChestHealth = 85;
+
+    // Rounds (or pellets) to the chest it takes to kill a player without
+    // armour, or whose armour it goes straight through.
+    public static int ChestHits(int damage) => damage <= 0 ? 0 : (ChestHealth + damage - 1) / damage;
+
     // Community rule of thumb, not an official formula: a round reliably
     // goes through undamaged armor once its penetration is about 10x the
     // armor's class, and sometimes gets through from about 5 below that.

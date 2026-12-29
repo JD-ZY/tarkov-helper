@@ -7,6 +7,14 @@ namespace TarkovHelper.Core.Tests;
 // Trimmed from json.tarkov.dev's real items.
 public class ItemStatsTests
 {
+    [Theory]
+    [InlineData(85, 1)]
+    [InlineData(84, 2)]
+    [InlineData(43, 2)]
+    [InlineData(42, 3)]
+    [InlineData(0, 0)]
+    public void ChestHits_RoundsUp(int damage, int expected) => Assert.Equal(expected, AmmoGuide.ChestHits(damage));
+
     private static List<string> Describe(string properties) => ItemStats.Describe(JsonDocument.Parse(properties).RootElement);
 
     [Fact]

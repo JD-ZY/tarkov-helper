@@ -16,7 +16,7 @@ public class AmmoRepository
     // for the full rationale (System.Text.Json silently defaults missing
     // fields rather than erroring, so a stale cache doesn't fail, it just
     // quietly omits the new data).
-    private const int CacheSchemaVersion = 1;
+    private const int CacheSchemaVersion = 2;
 
     private readonly JsonTarkovDevClient _client;
     private readonly string _appDataFolder;

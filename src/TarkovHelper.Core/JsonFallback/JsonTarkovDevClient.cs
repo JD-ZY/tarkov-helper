@@ -236,6 +236,7 @@ public partial class JsonTarkovDevClient
                 ShortName = shortName,
                 Caliber = props.Caliber ?? "Unknown",
                 Damage = props.Damage,
+                Pellets = Math.Max(1, props.ProjectileCount ?? 1),
                 ArmorDamage = props.ArmorDamage,
                 PenetrationPower = props.PenetrationPower,
                 FragmentationChance = props.FragmentationChance,
@@ -2016,6 +2017,9 @@ public partial class JsonTarkovDevClient
 
         [JsonPropertyName("damage")]
         public int Damage { get; set; }
+
+        [JsonPropertyName("projectileCount")]
+        public int? ProjectileCount { get; set; }
 
         [JsonPropertyName("armorDamage")]
         public int ArmorDamage { get; set; }
