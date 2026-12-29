@@ -174,7 +174,7 @@ public partial class MainWindow
                 .SelectMany(o => o.RequiredKeys)
                 .Where(k => k.Count > 0)
                 .DistinctBy(RaidPlanner.ChoiceName)
-                .Select(k => (RaidPlanner.ChoiceName(k), (Action)(() => ShowItem(k[0].Id)))));
+                .Select(k => (RaidPlanner.ChoiceName(k) + (_stash.HasAny(k) ? ", you have it" : string.Empty), (Action)(() => ShowItem(k[0].Id)))));
             AddLinks(QuestDetailsBody, "Weapon and parts", task.Objectives.Where(o => !o.IsComplete)
                 .SelectMany(o => o.Parts)
                 .Select(i => (i.Name, (Action)(() => ShowItem(i.Id)))));

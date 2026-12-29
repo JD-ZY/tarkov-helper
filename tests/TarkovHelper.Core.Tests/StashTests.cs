@@ -26,6 +26,17 @@ public class StashTests
     }
 
     [Fact]
+    public void Keys_StayWhateverHappensToTheKeepList()
+    {
+        var stash = new Stash();
+        stash.Set("key", 1, Array.Empty<KeepListEntry>());
+
+        Assert.False(stash.TakeWhatWasHandedIn(new[] { Entry(8, "salewa") }));
+        Assert.True(stash.HasAny(new[] { new Item { Id = "other" }, new Item { Id = "key" } }));
+        Assert.False(stash.HasAny(new[] { new Item { Id = "other" } }));
+    }
+
+    [Fact]
     public void AChoiceOfItems_CountsAllOfThem()
     {
         var keepList = new[] { Entry(1, "ledx"), Entry(4, "ledx", "ophthalmoscope") };

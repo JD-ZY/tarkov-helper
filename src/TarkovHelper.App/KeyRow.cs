@@ -9,7 +9,13 @@ public class KeyRow
 
     private readonly KeyInfo _key;
 
-    public KeyRow(KeyInfo key) => _key = key;
+    public KeyRow(KeyInfo key, bool isOwned)
+    {
+        _key = key;
+        IsOwned = isOwned;
+    }
+
+    public bool IsOwned { get; set; }
 
     public string Id => _key.Id;
     public string Name => _key.Name;

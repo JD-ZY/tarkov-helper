@@ -201,7 +201,7 @@ public partial class MainWindow
         var (verdict, isKeep) = JudgeItem(item.Id);
         ItemVerdictText.Text = verdict;
         ItemVerdictPanel.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, isKeep ? "AccentBrush" : "GoodBrush");
-        ItemHavePanel.Visibility = _keepNotes.ContainsKey(item.Id) ? Visibility.Visible : Visibility.Collapsed;
+        ItemHavePanel.Visibility = _keepNotes.ContainsKey(item.Id) || _mapDetails.Values.Any(m => m.Locks.Exists(l => l.KeyId == item.Id)) ? Visibility.Visible : Visibility.Collapsed;
         ItemHaveText.Text = _stash.CountOf(item.Id).ToString();
         ItemValueText.Text = ItemValue.Describe(item, _character.Level, HasFleaFeeDiscount);
 

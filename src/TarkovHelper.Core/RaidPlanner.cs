@@ -11,8 +11,8 @@ public record RaidPlanQuest(QuestTask Quest, List<TaskObjective> Steps)
 // Something to bring, and the quests it's for.
 public record RaidPlanNeed(string Name, List<string> Quests)
 {
-    // The first one, if any of several will do.
-    public string? ItemId { get; init; }
+    // Any one of these.
+    public List<Item> Items { get; init; } = new();
     public string Label => $"{Name} ({string.Join(", ", Quests)})";
 }
 
@@ -39,7 +39,7 @@ public static class RaidPlanner
     public static RaidPlan Build(IEnumerable<QuestTask> tasks, string mapNormalizedName)
     {
         var plan = new RaidPlan();
-        var ids = new Dictionary<string, string?>();
+        var choices = new Dictionary<string, List<Item>>();
         var keys = new Dictionary<string, List<string>>();
         var items = new Dictionary<string, (int Count, List<string> Quests)>();
 
@@ -72,7 +72,7 @@ public static class RaidPlanner
             foreach (var choice in here.SelectMany(o => o.RequiredKeys).Where(k => k.Count > 0).DistinctBy(ChoiceName))
             {
                 var key = ChoiceName(choice);
-                ids[key] = choice[0].Id;
+                choices[key] = choice;
                 if (!keys.TryGetValue(key, out var quests))
                 {
                     keys[key] = quests = new List<string>();
@@ -89,15 +89,15 @@ public static class RaidPlanner
                 }
 
                 var name = ChoiceName(needed);
-                ids[name] = needed[0].Id;
+                choices[name] = needed;
                 var (count, quests) = items.GetValueOrDefault(name, (0, new List<string>()));
                 quests.Add(task.Name);
                 items[name] = (count + (objective.Count ?? 1), quests);
             }
         }
 
-        plan.Keys.AddRange(keys.Select(k => new RaidPlanNeed(k.Key, k.Value) { ItemId = ids[k.Key] }));
-        plan.ItemsToBring.AddRange(items.Select(i => new RaidPlanNeed($"{i.Value.Count}x {i.Key}", i.Value.Quests.Distinct().ToList()) { ItemId = ids[i.Key] }));
+        plan.Keys.AddRange(keys.Select(k => new RaidPlanNeed(k.Key, k.Value) { Items = choices[k.Key] }));
+        plan.ItemsToBring.AddRange(items.Select(i => new RaidPlanNeed($"{i.Value.Count}x {i.Key}", i.Value.Quests.Distinct().ToList()) { Items = choices[i.Key] }));
         return plan;
     }
 

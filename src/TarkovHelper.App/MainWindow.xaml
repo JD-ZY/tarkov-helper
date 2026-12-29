@@ -414,16 +414,25 @@
                 <TabItem x:Name="KeysPage">
                     <DockPanel Margin="24,18,24,16">
                         <TextBlock DockPanel.Dock="Top" Text="Keys" Style="{StaticResource PageTitle}" />
-                        <TextBlock DockPanel.Dock="Top" Text="What each key opens and which of your quests need it. Click a map to see its doors there." Style="{StaticResource PageHint}" />
+                        <TextBlock DockPanel.Dock="Top" Text="What each key opens and which of your quests need it. Tick the ones you have: the map then shows which doors you can open." Style="{StaticResource PageHint}" />
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                             <TextBox x:Name="KeySearchBox" Width="240" Height="33" Tag="Search keys" TextChanged="OnKeyFilterChanged" />
                             <ComboBox x:Name="KeyMapComboBox" Width="170" Height="33" Margin="8,0,0,0" DisplayMemberPath="Label" SelectionChanged="OnKeyFilterChanged" AutomationProperties.Name="Map" />
                             <CheckBox x:Name="KeyQuestsCheckBox" Content="Only for my quests" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnKeyFilterChanged"
                                       ToolTip="Keys that a quest you haven't finished needs" />
+                            <CheckBox x:Name="KeyOwnedCheckBox" Content="Only ones I have" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnKeyFilterChanged" />
                             <TextBlock x:Name="KeyStatusText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource DimBrush}" />
                         </WrapPanel>
                         <DataGrid x:Name="KeyGrid" MouseDoubleClick="OnKeyDoubleClick">
                             <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Have" Width="64" MinWidth="64" SortMemberPath="IsOwned">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsOwned, UpdateSourceTrigger=PropertyChanged}" Click="OnKeyOwnedClick" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                      ToolTip="I have this key" AutomationProperties.Name="I have this key" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Width="54" MinWidth="54" CanUserSort="False">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>

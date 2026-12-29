@@ -11,13 +11,16 @@ public class StashCount
     public int Needed { get; set; }
 }
 
-// How many the player has of the things on the keep list, which they enter
-// themselves: the game doesn't write it down anywhere.
+// How many the player has of the things on the keep list, and which keys. They
+// enter it themselves: the game doesn't write it down anywhere.
 public class Stash
 {
     public Dictionary<string, StashCount> Items { get; set; } = new();
 
     public int CountOf(string? itemId) => itemId is not null && Items.TryGetValue(itemId, out var count) ? count.Have : 0;
+
+    // Of a choice of keys, any one will do.
+    public bool HasAny(IEnumerable<Item> choice) => choice.Any(i => CountOf(i.Id) > 0);
 
     // For a choice of items, all of them together.
     public int CountFor(KeepListEntry entry) => entry.Items.Sum(i => CountOf(i.Id));

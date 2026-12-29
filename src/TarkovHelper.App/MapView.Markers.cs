@@ -39,7 +39,7 @@ public partial class MapView
         AddLayer("Mines and border snipers", MapScene.MineColor, "Red for mines and traps, orange for where snipers guard the edge of the map", d.ShowDangers, v => d.ShowDangers = v);
         AddLayer("Mortar strikes", MapScene.MortarColor, "The areas shells can land in this season", d.ShowMortars, v => d.ShowMortars = v, _mortarsCheckBox);
         AddLayer("PMC spawns", MapScene.SpawnColor, "Where PMCs can start. Comes on by itself for the first 5 minutes of a raid.", false, _ => UpdateSpawns(), _spawnsCheckBox);
-        AddLayer("Locked doors", MapScene.PlainColor, "Point at one to see which key it needs", d.ShowLocks, v => d.ShowLocks = v, _locksCheckBox);
+        AddLayer("Locked doors", MapScene.PlainColor, "Point at one to see which key it needs. Green ones are for keys you have, which you tick on the Keys page.", d.ShowLocks, v => d.ShowLocks = v, _locksCheckBox);
         AddLayer("Padlocks", MapScene.PlainColor, "Opened with a multitool, if you have the Lockpicker perk", d.ShowPadlocks, v => d.ShowPadlocks = v, _padlocksCheckBox);
         AddLayer("Switches", MapScene.PlainColor, "Power, alarms and extract levers", d.ShowSwitches, v => d.ShowSwitches = v);
         AddLayer("Mounted guns and BTR stops", MapScene.PlainColor, null, d.ShowGuns, v => d.ShowGuns = v);
@@ -138,7 +138,7 @@ public partial class MapView
         var quests = _display.ShowQuests && _currentMapName is not null ? ObjectiveMarkerFactory.BuildForMap(_quests, _currentMapName) : new();
         foreach (var quest in quests)
         {
-            var text = string.Join("\n", quest.Keys.Select(k => $"Needs {RaidPlanner.ChoiceName(k)}").Prepend(quest.ObjectiveDescription));
+            var text = string.Join("\n", quest.Keys.Select(k => DescribeKeys(k)).Prepend(quest.ObjectiveDescription));
 
             // A step that's about leaving through this very exit.
             var isAtExit = markers.Exists(m => m.Kind is MarkerKind.Extract or MarkerKind.Transit && PmcSpawns.Distance(m.World, quest.Place) < 2);
@@ -182,8 +182,9 @@ public partial class MapView
         if (_display.ShowLocks)
         {
             markers.AddRange(details.Locks.Select(l => Marker(
-                MarkerKind.Lock, l, l.KeyName, MapScene.PlainColor,
-                (l.Type == "trunk" ? "Locked car boot" : "Locked door") + (l.NeedsPower ? ", and the power has to be on" : string.Empty) + ". Click for the key.",
+                _stash.CountOf(l.KeyId) > 0 ? MarkerKind.OpenLock : MarkerKind.Lock, l, l.KeyName,
+                _stash.CountOf(l.KeyId) > 0 ? MapScene.ItemColor : MapScene.PlainColor,
+                (_stash.CountOf(l.KeyId) > 0 ? "You have this key. " : string.Empty) + (l.Type == "trunk" ? "Locked car boot" : "Locked door") + (l.NeedsPower ? ", and the power has to be on" : string.Empty) + ". Click for the key.",
                 l.KeyId)));
         }
 

@@ -64,13 +64,23 @@ public partial class MainWindow
         var rows = KeyGuide.Build(_mapDetails, _allTasks, _items, _character)
             .Where(k => (query.Length == 0 || k.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) &&
                 (map is null || k.Doors.ContainsKey(map)) &&
-                (KeyQuestsCheckBox.IsChecked != true || k.Quests.Count > 0))
+                (KeyQuestsCheckBox.IsChecked != true || k.Quests.Count > 0) &&
+                (KeyOwnedCheckBox.IsChecked != true || _stash.CountOf(k.Id) > 0))
             .OrderByDescending(k => k.IsNeededForActiveQuest)
             .ThenBy(k => k.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(k => new KeyRow(k))
+            .Select(k => new KeyRow(k, _stash.CountOf(k.Id) > 0))
             .ToList();
         KeyGrid.ItemsSource = rows;
         KeyStatusText.Text = _mapDetails.Count == 0 ? "Loading..." : $"{rows.Count} keys";
+    }
+
+    // The list stays as it is, so the row doesn't jump away from the mouse.
+    private void OnKeyOwnedClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is KeyRow row)
+        {
+            SetHave(row.Id, row.IsOwned ? 1 : 0);
+        }
     }
 
     private void OnKeyDoubleClick(object sender, MouseButtonEventArgs e) => ShowItem(RowAt<KeyRow>(e.OriginalSource)?.Id);

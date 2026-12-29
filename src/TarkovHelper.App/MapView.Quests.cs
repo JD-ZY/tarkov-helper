@@ -13,6 +13,17 @@ public partial class MapView
 {
     private IReadOnlyCollection<QuestTask> _quests = Array.Empty<QuestTask>();
 
+    private Stash _stash = new();
+
+    public void SetStash(Stash stash)
+    {
+        _stash = stash;
+        UpdateQuests();
+        UpdateMarkers();
+    }
+
+    private string DescribeKeys(List<Item> keys) => $"Needs {RaidPlanner.ChoiceName(keys)}" + (_stash.HasAny(keys) ? " (you have it)" : string.Empty);
+
     // The player ticked a step.
     public event EventHandler<(QuestTask Task, TaskObjective Objective)>? StepDone;
 
@@ -94,7 +105,7 @@ public partial class MapView
 
             var step = nearest.ObjectiveDescription.Replace($" on {MapNames.Display(map)}", string.Empty);
             return (nearest.QuestName, DescribeFrom(position, nearest.Place),
-                string.Join("\n", nearest.Keys.Select(k => $"Needs {RaidPlanner.ChoiceName(k)}").Prepend(step)));
+                string.Join("\n", nearest.Keys.Select(k => DescribeKeys(k)).Prepend(step)));
         }
     }
 
@@ -136,9 +147,9 @@ public partial class MapView
         {
             QuestPanel.Children.Add(new TextBlock
             {
-                Text = $"Needs {RaidPlanner.ChoiceName(keys)}",
+                Text = DescribeKeys(keys),
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = (System.Windows.Media.Brush)FindResource("WarnBrush"),
+                Foreground = (System.Windows.Media.Brush)FindResource(_stash.HasAny(keys) ? "DimBrush" : "WarnBrush"),
                 Margin = new Thickness(26, 0, 0, 2),
             });
         }

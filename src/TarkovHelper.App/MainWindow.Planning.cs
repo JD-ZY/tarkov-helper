@@ -20,6 +20,7 @@ public partial class MainWindow
     {
         _character = _characterRepository.Load(_currentGameMode);
         _stash = _stashRepository.Load(_currentGameMode);
+        _map.SetStash(_stash);
         ModeText.Text = ModeName(_currentGameMode);
         CharacterTitle.Text = $"My {ModeName(_currentGameMode)} character";
 
@@ -151,10 +152,16 @@ public partial class MainWindow
 
         // Some quests want thousands of rounds.
         change *= Keyboard.Modifiers switch { ModifierKeys.Shift => 10, ModifierKeys.Control => 100, _ => 1 };
-        _stash.Set(itemId, _stash.CountOf(itemId) + change, _keepList);
-        _stashRepository.Save(_stash, _currentGameMode);
-        RebuildKeepList();
+        SetHave(itemId, _stash.CountOf(itemId) + change);
         RefreshPage();
+    }
+
+    private void SetHave(string itemId, int count)
+    {
+        _stash.Set(itemId, count, _keepList);
+        _stashRepository.Save(_stash, _currentGameMode);
+        _map.SetStash(_stash);
+        RebuildKeepList();
     }
 
     // Raid plan
@@ -238,6 +245,11 @@ public partial class MainWindow
         }
 
         AddNeeds("Keys to bring", plan.Keys);
+        AddLinks(RaidPlanNeedsPanel, "Your other keys for this map", (_mapDetails.GetValueOrDefault(map)?.Locks ?? new())
+            .Where(l => _stash.CountOf(l.KeyId) > 0 && !plan.Keys.Exists(k => k.Items.Exists(i => i.Id == l.KeyId)))
+            .DistinctBy(l => l.KeyId)
+            .OrderBy(l => l.KeyName)
+            .Select(l => (l.KeyName, (Action)(() => ShowItem(l.KeyId)))));
         AddNeeds("Items to bring", plan.ItemsToBring);
 
         AddLinks(RaidPlanNeedsPanel, "Bosses", (_mapDetails.GetValueOrDefault(map)?.Bosses ?? new())
@@ -299,6 +311,9 @@ public partial class MainWindow
         {
             AddSection(RaidPlanNeedsPanel, heading, new[] { "None" });
         }
-        AddLinks(RaidPlanNeedsPanel, heading, needs.Select(n => (n.Label, (Action)(() => ShowItem(n.ItemId)))));
+        AddLinks(RaidPlanNeedsPanel, heading, needs.Select(n => (
+            n.Label + (!_stash.HasAny(n.Items) ? string.Empty
+                : heading.StartsWith("Keys", StringComparison.Ordinal) ? ", you have it" : $", you have {n.Items.Sum(i => _stash.CountOf(i.Id))}"),
+            (Action)(() => ShowItem(n.Items[0].Id)))));
     }
 }
