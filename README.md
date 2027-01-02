@@ -42,7 +42,8 @@ your quests and raids by itself, and shows you where you are on the map.
   that passes for each weapon quests like Gunsmith ask for. **Insert** can show the
   parts over the game while you're buying them.
 - **Traders:** what the next loyalty level takes and gives.
-- **Season:** what's different in PvP Season, with a planner for its perks.
+- **Season:** what's different in PvP Season, with a planner for its perks. The UN's
+  quests are in the quest list, and the map says what each extract asks for.
 - Search everything with **Ctrl+F**, make the text bigger, or save your progress to a
   file for another PC.
 

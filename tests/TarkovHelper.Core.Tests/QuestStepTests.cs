@@ -183,7 +183,7 @@ public class QuestStepTests : IDisposable
     }
 
     private static async Task<string> DoneSteps(QuestRepository repository, GameMode mode) =>
-        string.Join(',', (await repository.LoadTasksAsync(mode)).Single().Objectives.Where(o => o.IsComplete).Select(o => o.Id));
+        string.Join(',', (await repository.LoadTasksAsync(mode)).Single(t => t.Id == "q").Objectives.Where(o => o.IsComplete).Select(o => o.Id));
 
     [Fact]
     public async Task Steps_AreRememberedPerCharacterAndCanBeUnticked()

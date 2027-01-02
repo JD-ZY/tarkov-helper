@@ -107,7 +107,16 @@ public class QuestRepository
             ParseCache,
             ct);
 
+        var isUntarSeason = UntarSeason.IsOn(mode, DateTime.UtcNow);
+        if (isUntarSeason)
+        {
+            UntarSeason.AddQuestsTo(tasks);
+        }
         ApplyLocalProgress(tasks, mode);
+        if (isUntarSeason)
+        {
+            UntarSeason.RemoveUnhelpfulQuests(tasks);
+        }
         return tasks;
     }
 

@@ -8,9 +8,6 @@ namespace TarkovHelper.App;
 // and working out which perks to pick. Only there for PvP Season.
 public partial class MainWindow
 {
-    // The season the rules about UN soldiers below are for.
-    private const string UntarSeasonId = "6ae4930d8814ccf1cd045e5b";
-
     // Not in tarkov.dev's data. From the 1.4 patch notes and players' guides.
     private static readonly string[] UntarDislikes =
     {
@@ -26,7 +23,7 @@ public partial class MainWindow
     {
         "They leave PMCs alone until you break a rule. After that they're enemies for the rest of the raid, and the UN's extracts are shut to you.",
         "They always shoot Scavs, and that includes you on a Scav run.",
-        "Peacekeeper's first quest gives you a UNTAR radio. With it on you, they check each kill you make and let it go if it was a Scav, or if the other player shot first.",
+        "Peacekeeper sells a UNTAR radio from the start. With it on you, they check each kill you make and let it go if it was a Scav, or if the other player shot first.",
         "Car extracts are theirs and cost euros.",
         "Mortar strikes are back: get indoors when one starts.",
     };
@@ -82,7 +79,7 @@ public partial class MainWindow
         WebPicture.SetLink(SeasonPicture, season.PictureLink);
 
         SeasonInfoPanel.Children.Clear();
-        if (season.Id == UntarSeasonId)
+        if (season.Id == UntarSeason.Id)
         {
             AddSection(SeasonInfoPanel, "UN soldiers turn on you for", UntarDislikes);
             AddSection(SeasonInfoPanel, "Good to know", UntarFacts);

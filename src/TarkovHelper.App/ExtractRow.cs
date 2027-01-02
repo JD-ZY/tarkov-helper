@@ -7,9 +7,10 @@ namespace TarkovHelper.App;
 
 public class ExtractRow
 {
-    // tarkov.dev has the season's prices for them, but not which ones are open.
+    // tarkov.dev leaves out the ones that are shut all season, but not every
+    // raid has all the others.
     public const string SeasonWarning =
-        "PvP Season changes which extracts are open, and this data doesn't include that. " +
+        "You don't get all of these in every raid, and PvP Season asks for something at many of them. " +
         "Check the list in game (double-tap O) before relying on one.";
 
     private ExtractRow(MapExtract extract, PlayerPosition? player, bool isUncertain, string? faction = null)
@@ -38,6 +39,7 @@ public class ExtractRow
     public string Note => string.Join(". ", new[]
     {
         Extract.PaidWith is { } money ? $"Costs {money}: check the price in game" : Extract.RequiredItemName is { } item ? $"Needs {item}" : null,
+        Extract.Rule,
         Extract.IsHeldByUn ? "Held by the UN: shut if they've turned on you" : null,
         IsUncertain ? "May be closed" : null,
     }.OfType<string>());
@@ -69,7 +71,9 @@ public class ExtractRow
     private static List<(MapExtract Extract, string Faction)> Merge(IEnumerable<MapExtract> extracts)
     {
         var merged = new List<(MapExtract Extract, string Faction)>();
-        foreach (var extract in extracts)
+
+        // A PMC's first, as only those have the season's rules.
+        foreach (var extract in extracts.OrderBy(e => e.Faction == "scav"))
         {
             var same = merged.FindIndex(m => m.Extract.Name == extract.Name && Math.Abs(m.Extract.X - extract.X) + Math.Abs(m.Extract.Z - extract.Z) < 20);
             if (same < 0)

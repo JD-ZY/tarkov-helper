@@ -164,6 +164,9 @@ public class QuestTask
 
     public string? PictureLink { get; set; }
 
+    // Something to know about the quest's data, ready to show.
+    public string? Note { get; set; }
+
     // Local-only tracking state, not from the API.
     public bool IsComplete { get; set; }
     public bool IsActive { get; set; }

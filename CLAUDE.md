@@ -92,9 +92,15 @@ The season's own rules:
 - `low24hPrice` in the season's items is the normal market's, in roubles. Don't use it.
 - It has its own "UN" extracts, and those replace the normal car extracts. Only one
   of the two sets is right for a mode (`IsHeldByUn`).
-- The season page's text about UNTAR is written by hand for the season with ID
-  `6ae4930d8814ccf1cd045e5b`, and hidden in any other.
-- The "UN" car extracts cost euros. Which extracts are open isn't in the data.
+- `UntarSeason` (Core) has what tarkov.dev doesn't say about this season, by hand:
+  the UN's quests (under the game's own IDs, and tarkov.dev's version wins once it
+  has one) and what each extract asks for. It stops by itself when the season ends.
+  What guides disagree on or only some say is shown as "Players say". Quests whose
+  steps nobody has published (Roll Call and later) only show once accepted.
+- The season page's text about UNTAR is by hand too, and hidden in other seasons.
+- Extracts for a PMC and a Scav together are switched off in this season.
+- The "UN" car extracts cost euros. The ones shut all season
+  are left out of the data, but not every raid has all the others.
 - UNTAR soldiers (four `untar*` mobs) are one entry in the boss list. Some of
   their areas have stray spots far from the rest (`BossLocation.Split`).
 
@@ -141,7 +147,7 @@ tarkov.dev's data that are easy to get wrong:
 - 23 quests are in the data once for USEC and once for BEAR. Until the player fills
   in their side, only one of the two may be counted.
 - Every Customs extract has `switch` set, so that field means nothing.
-- tarkov.dev doesn't say which extracts PvP Season has open; the UI warns about it.
+- What the season asks for at an extract isn't in tarkov.dev's data (`UntarSeason`).
 - The logs only record whole quests, never individual objectives. See
   "Quest steps".
 

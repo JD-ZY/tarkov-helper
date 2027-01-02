@@ -27,14 +27,21 @@ public class ExtractRepository
         _appDataFolder = appDataFolder;
     }
 
-    public Task<Dictionary<string, List<MapExtract>>> LoadExtractsAsync(GameMode mode, bool forceRefresh = false, CancellationToken ct = default) =>
-        JsonCache.LoadAsync(
+    public async Task<Dictionary<string, List<MapExtract>>> LoadExtractsAsync(GameMode mode, bool forceRefresh = false, CancellationToken ct = default)
+    {
+        var extracts = await JsonCache.LoadAsync(
             Path.Combine(_appDataFolder, $"extracts-cache{ModeFiles.Suffix(mode)}.json"),
             forceRefresh,
             async token => JsonSerializer.Serialize(
                 new CacheEnvelope { SchemaVersion = CacheSchemaVersion, Maps = await _client.GetExtractsByMapAsync(mode, token) }),
             ParseCache,
             ct);
+        if (UntarSeason.IsOn(mode, DateTime.UtcNow))
+        {
+            UntarSeason.ApplyTo(extracts);
+        }
+        return extracts;
+    }
 
     private static Dictionary<string, List<MapExtract>>? ParseCache(string json)
     {

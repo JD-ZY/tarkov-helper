@@ -164,11 +164,15 @@ public partial class MainWindow
         QuestDoneButton.Visibility = task.Id is not null ? Visibility.Visible : Visibility.Collapsed;
 
         QuestDetailsBody.Children.Clear();
+        if (task.Note is { } note)
+        {
+            AddText(QuestDetailsBody, note, "DimBrush");
+        }
         if (task.IsComplete)
         {
             AddSection(QuestDetailsBody, "Steps", task.Objectives.Select(RaidPlanner.DescribeObjective));
         }
-        else
+        else if (task.Objectives.Count > 0)
         {
             AddStepCheckBoxes(task);
             AddLinks(QuestDetailsBody, "Keys needed", task.Objectives.Where(o => !o.IsComplete)

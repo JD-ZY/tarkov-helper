@@ -141,11 +141,11 @@ public class QuestRepositoryTests : IDisposable
 
         // Saved by a version that didn't know the two were the same.
         var tasks = await repo.LoadTasksAsync(GameMode.PvpSeason);
-        Assert.True(tasks.Single().IsActive);
+        Assert.True(tasks.Single(t => t.Id == idInData).IsActive);
         Assert.Equal(0, repo.CountActiveIdsMissingFrom(tasks, GameMode.PvpSeason));
 
         repo.ApplyStatusHistory(new[] { (logged, QuestTaskStatus.Started), (logged, QuestTaskStatus.Finished) }, GameMode.PvpSeason);
-        var finished = (await repo.LoadTasksAsync(GameMode.PvpSeason)).Single();
+        var finished = (await repo.LoadTasksAsync(GameMode.PvpSeason)).Single(t => t.Id == idInData);
         Assert.True(finished.IsComplete);
         Assert.False(finished.IsActive);
     }

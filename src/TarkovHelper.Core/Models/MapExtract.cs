@@ -17,6 +17,10 @@ public class MapExtract
     // PvP Season: the UN's soldiers hold it, and don't let their enemies leave.
     public bool IsHeldByUn { get; set; }
 
+    // What else the season asks for here, ready to show. Not from tarkov.dev,
+    // see UntarSeason.
+    public string? Rule { get; set; }
+
     public float X { get; set; }
     public float Y { get; set; }
     public float Z { get; set; }
